@@ -73,7 +73,7 @@ export default function CreateBerkasRequirementPage() {
       );
       router.push('/spmb/master/berkas-requirement');
     } catch (error: any) {
-      const skipped = error?.response?.data?.data?.dilewati as
+      const skipped = error?.response?.data?.errors?.dilewati as
         | { label: string; alasan: string }[]
         | undefined;
       if (skipped?.length) {

@@ -650,6 +650,22 @@ export const spmbService = {
     return response.data;
   },
 
+  createBerkasRequirementBulk: async (data: {
+    jalur_masuk_ids: number[];
+    items: { label: string; wajib: boolean }[];
+    is_active: boolean;
+  }) => {
+    const response = await api.post('/spmb/master/berkas-requirement', data);
+    return response.data as {
+      message: string;
+      data: {
+        dibuat: BerkasRequirement[];
+        dilewati: { jalur_masuk_id: number; label: string; alasan: 'sudah_ada' | 'terhapus' | 'duplikat_input' }[];
+        ringkasan: { total: number; dibuat: number; dilewati: number };
+      };
+    };
+  },
+
   updateBerkasRequirement: async (id: number, data: Partial<BerkasRequirement>) => {
     const response = await api.put(`/spmb/master/berkas-requirement/${id}`, data);
     return response.data;

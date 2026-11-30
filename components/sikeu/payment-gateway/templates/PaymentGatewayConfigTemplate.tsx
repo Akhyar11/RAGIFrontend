@@ -12,6 +12,7 @@ import { H2hConnectionSection } from '../organisms/H2hConnectionSection';
 import { H2hStatusSection, H2hStatusData } from '../organisms/H2hStatusSection';
 import { RekeningManualSection } from '../organisms/RekeningManualSection';
 import { AutomationSection } from '../organisms/AutomationSection';
+import { AdminFeeSection } from '../organisms/AdminFeeSection';
 import { SecuritySection } from '../organisms/SecuritySection';
 import { SaveConfigurationBar } from '../organisms/SaveConfigurationBar';
 import { GatewayConfigData } from '../organisms/GatewayConfigFormPanel';
@@ -123,7 +124,10 @@ export function PaymentGatewayConfigTemplate({
         {/* Section 3: Automation (tidak berlaku untuk kanal H2H inbound) */}
         {!isH2h && <AutomationSection config={currentConfig} onChange={onFormChange} />}
 
-        {/* Section 4: Gateway Priority Status */}
+        {/* Section 4 / 3: Biaya Admin Transaksi (Midtrans Snap, Xendit, Duitku, BSN VA) */}
+        <AdminFeeSection gatewayName={activeTab} config={currentConfig} onChange={onFormChange} />
+
+        {/* Section 5: Gateway Priority Status */}
         <SecuritySection gatewayName={activeTab} config={currentConfig} onChange={onFormChange} />
 
         {/* Section 5: Trial / Simulasi Pembayaran (Khusus Midtrans) */}

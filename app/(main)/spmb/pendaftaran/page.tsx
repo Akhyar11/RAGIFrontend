@@ -33,10 +33,12 @@ import {
   UserCheck,
   Plus,
   FileUp,
+  FileDown,
   Pencil,
 } from 'lucide-react';
 import { spmbService, PendaftaranCalonMhs, PendaftaranBerkas } from '@/services/spmb.service';
 import toast from 'react-hot-toast';
+import { downloadBlobFile, parseContentDispositionFilename } from '@/lib/download';
 import { DataTable } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Drawer } from '@/components/ui/Drawer';
@@ -157,6 +159,7 @@ export default function DataPendaftarPage() {
 
   const [showFilter, setShowFilter] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [filterSearch, setFilterSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterReferralCode, setFilterReferralCode] = useState('');
@@ -288,6 +291,30 @@ export default function DataPendaftarPage() {
       return [];
     }
   }, []);
+
+  // Ekspor memakai filter yang sedang diterapkan (seluruh data, bukan hanya halaman ini); format sama dengan import.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params: Record<string, string | number> = {
+        order_by: appliedFilters.orderBy,
+        order_dir: appliedFilters.orderDir,
+      };
+      if (appliedFilters.search?.trim()) params.search = appliedFilters.search.trim();
+      if (appliedFilters.status?.trim()) params.status = appliedFilters.status.trim();
+      if (appliedFilters.referral_code?.trim()) params.referral_code = appliedFilters.referral_code.trim();
+      if (appliedFilters.gelombang_id) params.gelombang_id = appliedFilters.gelombang_id;
+      if (appliedFilters.jalur_masuk_id) params.jalur_masuk_id = appliedFilters.jalur_masuk_id;
+
+      const { blob, contentDisposition } = await spmbService.exportPendaftaran(params);
+      downloadBlobFile(blob, parseContentDispositionFilename(contentDisposition) ?? 'data-pendaftar.xlsx');
+      toast.success('Data pendaftar berhasil diekspor.');
+    } catch {
+      toast.error('Gagal mengekspor data pendaftar.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     try {
@@ -424,6 +451,19 @@ export default function DataPendaftarPage() {
                 style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               >
                 Import Excel
+              </Button>
+            )}
+
+            {canManagePendaftaran && (
+              <Button
+                variant="outline"
+                icon={<FileDown size={16} />}
+                onClick={handleExport}
+                loading={exporting}
+                disabled={exporting}
+                style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+              >
+                Export Excel
               </Button>
             )}
 

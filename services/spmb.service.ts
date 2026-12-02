@@ -564,6 +564,11 @@ export const spmbService = {
     return response.data as Blob;
   },
 
+  exportPendaftaran: async (params?: { search?: string; status?: string; status_pembayaran?: string; referral_code?: string; gelombang_id?: number | string; jalur_masuk_id?: number | string; order_by?: string; order_dir?: string }) => {
+    const response = await api.get('/spmb/pendaftaran/export', { params, responseType: 'blob' });
+    return { blob: response.data as Blob, contentDisposition: (response.headers?.['content-disposition'] as string | undefined) ?? null };
+  },
+
   previewImportPendaftaran: async (file: File) => {
     const form = new FormData();
     form.append('file', file);

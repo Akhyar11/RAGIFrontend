@@ -34,21 +34,22 @@ export interface SuratTugasAnggota {
   updated_at?: string;
 }
 
-export type SuratTugasStatus = 'draft' | 'diajukan' | 'disetujui' | 'ditolak' | 'selesai';
+export type SuratTugasStatus = 'draft' | 'diajukan' | 'disetujui' | 'menunggu_verifikasi' | 'ditolak' | 'selesai';
 
 export interface SuratTugas {
   id: number;
+  mode?: 'pengajuan' | 'pelaporan';
   nomor_surat?: string | null;
   pegawai_id: number;
   kategori_kegiatan_id: number;
-  jenis_transportasi_id: number;
+  jenis_transportasi_id?: number | null;
   nama_kegiatan: string;
   jam_pelaksanaan?: string | null;
   penyelenggara?: string | null;
-  tempat_berangkat: string;
+  tempat_berangkat?: string | null;
   lokasi_tujuan: string;
-  tanggal_berangkat: string;
-  tanggal_kembali: string;
+  tanggal_berangkat?: string | null;
+  tanggal_kembali?: string | null;
   tanggal_mulai: string;
   tanggal_selesai: string;
   maksud_tujuan?: string | null;
@@ -135,3 +136,43 @@ export interface SuratTugas {
     tanggal_pencairan?: string;
   };
 }
+
+export interface PelaporanSelectOption {
+  value: string;
+  label: string;
+}
+
+const PELAPORAN_EDITABLE_STATUSES = new Set<SuratTugasStatus>([
+  'menunggu_verifikasi',
+  'ditolak',
+]);
+
+export function isPelaporanEditableStatus(status: SuratTugasStatus): boolean {
+  return PELAPORAN_EDITABLE_STATUSES.has(status);
+}
+
+export const PELAPORAN_STATUS_FILTER_OPTIONS: PelaporanSelectOption[] = [
+  { value: '', label: 'Semua Status' },
+  { value: 'menunggu_verifikasi', label: 'Menunggu Verifikasi' },
+  { value: 'selesai', label: 'Terverifikasi' },
+  { value: 'ditolak', label: 'Ditolak / Revisi' },
+];
+
+export const PELAPORAN_VERIFY_DECISION_OPTIONS: PelaporanSelectOption[] = [
+  { value: 'selesai', label: 'Setujui & Tandai Terverifikasi (Selesai)' },
+  { value: 'ditolak', label: 'Tolak / Kembalikan untuk Revisi' },
+];
+
+export const PELAPORAN_SORT_BY_OPTIONS: PelaporanSelectOption[] = [
+  { value: 'created_at', label: 'Tanggal Lapor' },
+  { value: 'tanggal_mulai', label: 'Tanggal Mulai' },
+  { value: 'tanggal_selesai', label: 'Tanggal Selesai' },
+  { value: 'nama_kegiatan', label: 'Nama Kegiatan' },
+  { value: 'nomor_surat', label: 'Nomor Surat' },
+  { value: 'status', label: 'Status' },
+];
+
+export const PELAPORAN_SORT_ORDER_OPTIONS: PelaporanSelectOption[] = [
+  { value: 'desc', label: 'Terbaru / Z - A' },
+  { value: 'asc', label: 'Terlama / A - Z' },
+];

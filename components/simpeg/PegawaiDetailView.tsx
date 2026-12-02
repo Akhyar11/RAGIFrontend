@@ -1276,7 +1276,20 @@ export function PegawaiDetailView({
                   <div key={st.id} className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5 hover:bg-slate-50 transition-colors">
                     <div className="flex items-center justify-between">
                       <Badge variant="simpeg" className="text-2xs capitalize">{st.kategori_kegiatan?.nama || 'Tugas Dinas'}</Badge>
-                      <Badge variant={st.status === 'disetujui' ? 'green' : 'gray'} className="text-2xs capitalize">{st.status}</Badge>
+                      <Badge
+                        variant={
+                          st.status === 'disetujui' || st.status === 'selesai'
+                            ? 'green'
+                            : st.status === 'ditolak'
+                            ? 'red'
+                            : st.status === 'menunggu_verifikasi'
+                            ? 'yellow'
+                            : 'gray'
+                        }
+                        className="text-2xs capitalize"
+                      >
+                        {st.status.replace('_', ' ')}
+                      </Badge>
                     </div>
                     <div className="font-bold text-xs text-slate-900">{st.nama_kegiatan}</div>
                     <div className="text-2xs text-slate-500">Tujuan: <span className="font-medium text-slate-700">{st.lokasi_tujuan}</span> • {formatDate(st.tanggal_mulai)}</div>

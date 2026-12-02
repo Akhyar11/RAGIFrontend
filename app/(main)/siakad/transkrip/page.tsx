@@ -1,18 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { Suspense, useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   GraduationCap,
-  Award,
-  BookOpen,
   Printer,
   QrCode,
   ShieldCheck,
-  Search,
   Filter,
-  CheckCircle2,
   ExternalLink,
-  Layers,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -21,10 +17,12 @@ import { Badge } from '@/components/ui/Badge';
 import { mahasiswaStatusLabel } from '@/types/siakad.types';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { siakadService } from '@/services/siakad.service';
+import { useAuth } from '@/hooks/useAuth';
 import {
   SEMESTER_OPTIONS,
   TRANSKRIP_SORT_BY_OPTIONS,
@@ -32,54 +30,180 @@ import {
 } from '@/lib/constants/siakad.constant';
 import toast from 'react-hot-toast';
 
-export default function TranskripNilaiPage() {
+interface TranskripProdi {
+  id?: number;
+  nama?: string;
+}
+
+interface TranskripMahasiswa {
+  id?: number;
+  nim?: string;
+  nama?: string;
+  nama_lengkap?: string;
+  angkatan?: number | string;
+  status?: string;
+  program_studi?: string | TranskripProdi | null;
+  programStudi?: TranskripProdi | null;
+}
+
+interface TranskripRingkasan {
+  total_sks?: number;
+  total_sks_diambil?: number;
+  total_sks_lulus?: number;
+  total_mutu?: number;
+  total_bobot_mutu?: number;
+  ipk?: number;
+}
+
+interface TranskripItem {
+  semester_label?: string;
+  semester?: number | null;
+  kode_mk?: string;
+  nama_mk?: string;
+  sks?: number;
+  nilai_huruf?: string;
+  bobot_mutu?: number;
+  mutu_x_sks?: number;
+  is_transfer?: boolean;
+}
+
+interface TranskripData {
+  mahasiswa?: TranskripMahasiswa;
+  ringkasan?: TranskripRingkasan;
+  items?: TranskripItem[];
+}
+
+interface IssuedDocument {
+  nomor_dokumen?: string;
+  qr_code_svg?: string;
+  token?: string;
+  tanggal_terbit?: string;
+}
+
+interface MahasiswaOption {
+  id: number | string;
+  nim?: string;
+  nama_lengkap?: string;
+  nama?: string;
+  angkatan?: number | string;
+}
+
+interface ApiErrorLike {
+  response?: {
+    data?: {
+      message?: string;
+    };
+  };
+}
+
+function TranskripNilaiContent() {
+  const searchParams = useSearchParams();
+  const queryMahasiswaId = searchParams.get('mahasiswa_id') || '';
+  const { user, isMahasiswa, isAdmin, isSuperAdmin, isDosen, isTendik, hasPermission } = useAuth();
+  const isMahasiswaOnly = useMemo(
+    () =>
+      isMahasiswa &&
+      !isSuperAdmin &&
+      !isAdmin &&
+      !isDosen &&
+      !isTendik &&
+      !hasPermission('siakad.nilai.manage') &&
+      !(user as { siakad_admin_prodis?: unknown[] } | null)?.siakad_admin_prodis?.length,
+    [isMahasiswa, isSuperAdmin, isAdmin, isDosen, isTendik, hasPermission, user]
+  );
+
+  const canSelectMahasiswa = useMemo(
+    () =>
+      isSuperAdmin ||
+      hasPermission('siakad.nilai.manage') ||
+      hasPermission('siakad.nilai.koreksi.approve') ||
+      hasPermission('siakad.mahasiswa.read') ||
+      Boolean((user as { siakad_admin_prodis?: unknown[] } | null)?.siakad_admin_prodis?.length),
+    [isSuperAdmin, hasPermission, user]
+  );
+
+  const [manualMahasiswaId, setManualMahasiswaId] = useState<string | null>(null);
+  const selectedMahasiswaId = manualMahasiswaId !== null ? manualMahasiswaId : queryMahasiswaId;
   const [loading, setLoading] = useState(true);
-  const [transkripData, setTranskripData] = useState<any | null>(null);
+  const [transkripData, setTranskripData] = useState<TranskripData | null>(null);
   const [search, setSearch] = useState('');
   const [filterSemester, setFilterSemester] = useState('ALL');
   const [filterSortBy, setFilterSortBy] = useState('nama_mk');
   const [filterSortOrder, setFilterSortOrder] = useState('asc');
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
-  const [meta, setMeta] = useState<any | null>(null);
 
   // Terbitkan Transkrip State
   const [issuing, setIssuing] = useState(false);
-  const [issuedDoc, setIssuedDoc] = useState<any | null>(null);
+  const [issuedDoc, setIssuedDoc] = useState<IssuedDocument | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
 
-  const loadTranskrip = async () => {
+  const loadMahasiswaOptions = useCallback(async (keyword: string) => {
     try {
-      setLoading(true);
-      const res = await siakadService.getTranskrip();
-      if (res?.data) {
-        setTranskripData(res.data);
-      }
+      const res = await siakadService.getMahasiswas({
+        search: keyword || undefined,
+        per_page: 25,
+      });
+      const rawData = res?.data as MahasiswaOption[] | { items?: MahasiswaOption[] } | undefined;
+      const list: MahasiswaOption[] = Array.isArray(rawData) ? rawData : (rawData?.items || []);
+      return list.map((item) => ({
+        value: String(item.id),
+        label: `${item.nim || '-'} — ${item.nama_lengkap || item.nama || '-'} (${item.angkatan || '-'})`,
+      }));
     } catch {
-      toast.error('Gagal memuat transkrip nilai');
-    } finally {
-      setLoading(false);
+      return [];
     }
-  };
-
-  useEffect(() => {
-    loadTranskrip();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const fetchTranskrip = async () => {
+      if (!isMahasiswaOnly && !selectedMahasiswaId) {
+        if (active) {
+          setLoading(false);
+          setTranskripData(null);
+        }
+        return;
+      }
+      try {
+        if (active) setLoading(true);
+        const params = selectedMahasiswaId ? { mahasiswa_id: Number(selectedMahasiswaId) } : undefined;
+        const res = await siakadService.getTranskrip(params);
+        if (!active) return;
+        setTranskripData((res?.data as TranskripData) || null);
+      } catch (err: unknown) {
+        if (!active) return;
+        const apiErr = err as ApiErrorLike;
+        setTranskripData(null);
+        toast.error(apiErr?.response?.data?.message || 'Gagal memuat transkrip nilai');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void fetchTranskrip();
+    return () => {
+      active = false;
+    };
+  }, [isMahasiswaOnly, selectedMahasiswaId]);
+
   const handleTerbitkanTranskrip = async () => {
+    if (!canSelectMahasiswa && selectedMahasiswaId && !isMahasiswaOnly) {
+      toast.error('Anda tidak memiliki hak untuk menerbitkan transkrip mahasiswa lain.');
+      return;
+    }
     try {
       setIssuing(true);
       const res = await siakadService.terbitkanDokumen({
         jenis: 'TRANSKRIP',
+        mahasiswa_id: canSelectMahasiswa && selectedMahasiswaId ? Number(selectedMahasiswaId) : undefined,
       });
       if (res?.data) {
-        setIssuedDoc(res.data);
+        setIssuedDoc(res.data as IssuedDocument);
         setQrModalOpen(true);
         toast.success(res?.message || 'Dokumen transkrip resmi berhasil diterbitkan');
       }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Gagal menerbitkan dokumen transkrip resmi');
+    } catch (err: unknown) {
+      const apiErr = err as ApiErrorLike;
+      toast.error(apiErr?.response?.data?.message || 'Gagal menerbitkan dokumen transkrip resmi');
     } finally {
       setIssuing(false);
     }
@@ -92,9 +216,25 @@ export default function TranskripNilaiPage() {
     setPrintModalOpen(true);
   };
 
-  const mhs = transkripData?.mahasiswa || {};
+  const mhs = useMemo<TranskripMahasiswa>(() => transkripData?.mahasiswa || {}, [transkripData]);
   const ringkasan = transkripData?.ringkasan || {};
-  const rawItems: any[] = transkripData?.items || [];
+  const rawItems = useMemo<TranskripItem[]>(() => transkripData?.items || [], [transkripData]);
+
+  const programStudiNama =
+    typeof mhs.program_studi === 'string'
+      ? mhs.program_studi
+      : mhs.program_studi?.nama || mhs.programStudi?.nama || '-';
+
+  const selectedMahasiswaOption = useMemo(() => {
+    if (!selectedMahasiswaId) return '';
+    if (mhs?.id && String(mhs.id) === selectedMahasiswaId) {
+      return {
+        value: String(mhs.id),
+        label: `${mhs.nim || '-'} — ${mhs.nama_lengkap || mhs.nama || '-'} (${mhs.angkatan || '-'})`,
+      };
+    }
+    return selectedMahasiswaId;
+  }, [selectedMahasiswaId, mhs]);
 
   // Filter & sort transkrip items
   const filteredItems = useMemo(() => {
@@ -108,7 +248,7 @@ export default function TranskripNilaiPage() {
       );
     }
     if (filterSemester !== 'ALL') {
-      list = list.filter((it) => String(it.semester) === filterSemester);
+      list = list.filter((it) => String(it.semester ?? '') === filterSemester);
     }
 
     list.sort((a, b) => {
@@ -126,7 +266,7 @@ export default function TranskripNilaiPage() {
     return list;
   }, [rawItems, search, filterSemester, filterSortBy, filterSortOrder]);
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<TranskripItem>[] = [
     {
       key: 'no',
       label: 'NO',
@@ -149,7 +289,14 @@ export default function TranskripNilaiPage() {
       key: 'semester',
       label: 'SEMESTER',
       align: 'center',
-      render: (row) => <span className="text-xs text-slate-700">{row.semester ? `Sem ${row.semester}` : '-'}</span>,
+      render: (row) => (
+        <div className="text-xs text-slate-700">
+          <span>{row.semester ? `Sem ${row.semester}` : row.semester_label || '-'}</span>
+          {row.semester && row.semester_label && (
+            <span className="block text-2xs text-slate-400">{row.semester_label}</span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'sks',
@@ -184,7 +331,7 @@ export default function TranskripNilaiPage() {
       label: 'MUTU (SKS × BOBOT)',
       align: 'right',
       render: (row) => {
-        const mutu = (row.sks || 0) * (row.bobot_mutu ?? 0);
+        const mutu = Number(row.mutu_x_sks ?? (Number(row.sks || 0) * Number(row.bobot_mutu ?? 0)));
         return <span className="font-mono font-bold text-xs text-slate-900">{mutu.toFixed(2)}</span>;
       },
     },
@@ -225,6 +372,37 @@ export default function TranskripNilaiPage() {
         />
       </div>
 
+      {canSelectMahasiswa && (
+        <div className="print:hidden">
+          <Card>
+            <CardBody className="p-4">
+              <div className="max-w-xl">
+                <AsyncSelect
+                  label="Pilih Mahasiswa (Semua Angkatan)"
+                  placeholder="Ketik NIM atau Nama Mahasiswa (mis. E24080)..."
+                  loadOptions={loadMahasiswaOptions}
+                  value={selectedMahasiswaOption}
+                  onChange={(opt: unknown) => {
+                    const selected = opt as { value?: string | number | null } | string | number | null;
+                    const val =
+                      selected && typeof selected === 'object'
+                        ? selected.value !== undefined && selected.value !== null
+                          ? String(selected.value)
+                          : ''
+                        : selected
+                        ? String(selected)
+                        : '';
+                    setManualMahasiswaId(val);
+                  }}
+                  isClearable
+                  defaultOptions
+                />
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
       {/* Profil Mahasiswa Print/View Header */}
       <Card>
         <CardBody className="p-5">
@@ -235,30 +413,32 @@ export default function TranskripNilaiPage() {
               </div>
               <div>
                 <h2 className="text-xs font-bold text-slate-900 leading-tight">
-                  {mhs.nama || mhs.nama_lengkap || 'Nama Mahasiswa'}
+                  {mhs.nama_lengkap || mhs.nama || 'Nama Mahasiswa'}
                 </h2>
                 <p className="text-2xs text-slate-500 font-mono mt-0.5">
-                  NIM: {mhs.nim || '-'} • Program Studi: {mhs.program_studi || '-'}
+                  NIM: {mhs.nim || '-'} • Program Studi: {programStudiNama}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<QrCode size={14} />}
-                onClick={handleTerbitkanTranskrip}
-                disabled={loading || issuing}
-                isLoading={issuing}
-                className="text-xs font-bold"
-              >
-                Terbitkan Dokumen QR
-              </Button>
+              {(isMahasiswaOnly || canSelectMahasiswa) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<QrCode size={14} />}
+                  onClick={handleTerbitkanTranskrip}
+                  disabled={loading || issuing}
+                  isLoading={issuing}
+                  className="text-xs font-bold"
+                >
+                  Terbitkan Dokumen QR
+                </Button>
+              )}
               <Badge variant="blue" className="text-2xs font-semibold">
                 Angkatan {mhs.angkatan || '-'}
               </Badge>
               <Badge variant="green" className="text-2xs font-semibold">
-                Status: {mahasiswaStatusLabel(mhs.status)}
+                Status: {mahasiswaStatusLabel(typeof mhs.status === 'string' ? mhs.status : null)}
               </Badge>
             </div>
           </div>
@@ -268,7 +448,7 @@ export default function TranskripNilaiPage() {
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Total SKS Diambil</p>
               <p className="text-lg font-black text-slate-900 mt-1 font-mono">
-                {ringkasan.total_sks_diambil ?? 0}
+                {ringkasan.total_sks_diambil ?? ringkasan.total_sks ?? 0}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -280,7 +460,7 @@ export default function TranskripNilaiPage() {
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Total Bobot Mutu</p>
               <p className="text-lg font-black text-slate-900 mt-1 font-mono">
-                {Number(ringkasan.total_bobot_mutu ?? 0).toFixed(2)}
+                {Number(ringkasan.total_bobot_mutu ?? ringkasan.total_mutu ?? 0).toFixed(2)}
               </p>
             </div>
             <div className="p-3 rounded-xl border border-slate-200 bg-[var(--module-primary-subtle)]">
@@ -415,7 +595,7 @@ export default function TranskripNilaiPage() {
                   variant="primary"
                   size="sm"
                   icon={<ExternalLink size={13} />}
-                  onClick={() => window.open(`/validasi-dokumen/${encodeURIComponent(issuedDoc.token)}`, '_blank')}
+                  onClick={() => window.open(`/validasi-dokumen/${encodeURIComponent(issuedDoc.token || '')}`, '_blank')}
                   className="text-xs font-bold"
                 >
                   Buka Portal Verifikasi
@@ -442,7 +622,7 @@ export default function TranskripNilaiPage() {
               Cetak Transkrip Nilai Akademik
             </h4>
             <p className="text-2xs text-slate-500 mt-1">
-              Dokumen siap dicetak untuk {mhs.nama || 'Mahasiswa'} ({mhs.nim || '-'}). Total {filteredItems.length} mata kuliah kumulatif dengan IPK {Number(ringkasan.ipk ?? 0).toFixed(2)}.
+              Dokumen siap dicetak untuk {mhs.nama_lengkap || mhs.nama || 'Mahasiswa'} ({mhs.nim || '-'}). Total {filteredItems.length} mata kuliah kumulatif dengan IPK {Number(ringkasan.ipk ?? 0).toFixed(2)}.
             </p>
           </div>
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-left text-2xs space-y-1 font-mono">
@@ -476,5 +656,13 @@ export default function TranskripNilaiPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function TranskripNilaiPage() {
+  return (
+    <Suspense fallback={null}>
+      <TranskripNilaiContent />
+    </Suspense>
   );
 }

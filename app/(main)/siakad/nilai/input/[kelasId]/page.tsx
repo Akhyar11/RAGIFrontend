@@ -22,6 +22,10 @@ import { Input } from '@/components/ui/Input';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { siakadService } from '@/services/siakad.service';
+import {
+  SUMBER_NILAI_BADGE,
+  type SumberNilai,
+} from '@/lib/constants/siakad.constant';
 import toast from 'react-hot-toast';
 
 const scoreFieldSchema = z
@@ -58,6 +62,7 @@ export default function InputNilaiKelasPage() {
   const [komponenList, setKomponenList] = useState<any[]>([]);
   const [pesertaList, setPesertaList] = useState<any[]>([]);
   const [modePenilaian, setModePenilaian] = useState<string>('semi_obe');
+  const [hasPersistedGrades, setHasPersistedGrades] = useState(false);
   const [skalaList, setSkalaList] = useState<any[]>([]);
   const [confirmFinalOpen, setConfirmFinalOpen] = useState(false);
   const [kelayakan, setKelayakan] = useState<{ boleh: boolean; pesan: string | null; rps?: any; bobot?: any } | null>(null);
@@ -94,6 +99,7 @@ export default function InputNilaiKelasPage() {
         setKelasData(res.data.kelas);
         setKomponenList(res.data.komponen || []);
         setModePenilaian(res.data.mode_penilaian || 'semi_obe');
+        setHasPersistedGrades(Boolean(res.data.has_persisted_grades));
 
         const peserta = res.data.peserta || [];
         setPesertaList(peserta);
@@ -269,63 +275,115 @@ export default function InputNilaiKelasPage() {
       },
     ];
 
-    // Kolom dinamis untuk setiap komponen asesmen OBE
-    komponenList.forEach((comp) => {
-      cols.push({
-        key: `komponen_${comp.id}`,
-        align: 'center',
-        label: (
-          <div className="text-center py-0.5">
-            <span className="block text-xs font-bold text-slate-900 truncate max-w-[130px]" title={comp.nama_komponen}>
-              {comp.nama_komponen}
-            </span>
-            <span className="block text-2xs text-slate-500 font-medium">
-              {comp.cpmk ? comp.cpmk.kode_cpmk : 'Asesmen'}
-            </span>
-            <Badge variant="purple" className="text-2xs font-black mt-0.5">
-              {comp.bobot}%
-            </Badge>
-          </div>
-        ),
-        render: (row) => (
-          <div className="flex justify-center">
-            <Controller
-              name={`grades.${row.krs_detail_id}.${comp.id}`}
-              control={control}
-              render={({ field, fieldState: { error } }) => (
-                <div className="flex flex-col items-center">
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    disabled={isTerkunci}
-                    value={field.value ?? ''}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    className="w-16 h-8 text-center font-mono text-xs font-bold"
-                    placeholder="0"
-                  />
-                  {error?.message && (
-                    <span className="text-2xs text-rose-500 font-semibold mt-0.5">
-                      {error.message}
-                    </span>
-                  )}
-                </div>
-              )}
-            />
-          </div>
-        ),
+    // Kolom komponen asesmen OBE atau komponen historis (Harian/UTS/UAS) bila belum memakai OBE
+    if (komponenList.length > 0) {
+      komponenList.forEach((comp) => {
+        cols.push({
+          key: `komponen_${comp.id}`,
+          align: 'center',
+          label: (
+            <div className="text-center py-0.5">
+              <span className="block text-xs font-bold text-slate-900 truncate max-w-[130px]" title={comp.nama_komponen}>
+                {comp.nama_komponen}
+              </span>
+              <span className="block text-2xs text-slate-500 font-medium">
+                {comp.cpmk ? comp.cpmk.kode_cpmk : 'Asesmen'}
+              </span>
+              <Badge variant="purple" className="text-2xs font-black mt-0.5">
+                {comp.bobot}%
+              </Badge>
+            </div>
+          ),
+          render: (row) => (
+            <div className="flex justify-center">
+              <Controller
+                name={`grades.${row.krs_detail_id}.${comp.id}`}
+                control={control}
+                render={({ field, fieldState: { error } }) => (
+                  <div className="flex flex-col items-center">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      disabled={isTerkunci}
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      className="w-16 h-8 text-center font-mono text-xs font-bold"
+                      placeholder="0"
+                    />
+                    {error?.message && (
+                      <span className="text-2xs text-rose-500 font-semibold mt-0.5">
+                        {error.message}
+                      </span>
+                    )}
+                  </div>
+                )}
+              />
+            </div>
+          ),
+        });
       });
-    });
+    } else if (hasPersistedGrades) {
+      cols.push(
+        {
+          key: 'nilai_harian',
+          label: 'Harian / Tugas',
+          align: 'center',
+          render: (row) => (
+            <span className="font-mono text-xs text-slate-700">{Number(row.nilai_harian ?? 0).toFixed(2)}</span>
+          ),
+        },
+        {
+          key: 'nilai_uts',
+          label: 'UTS',
+          align: 'center',
+          render: (row) => (
+            <span className="font-mono text-xs text-slate-700">{Number(row.nilai_uts ?? 0).toFixed(2)}</span>
+          ),
+        },
+        {
+          key: 'nilai_uas',
+          label: 'UAS',
+          align: 'center',
+          render: (row) => (
+            <span className="font-mono text-xs text-slate-700">{Number(row.nilai_uas ?? 0).toFixed(2)}</span>
+          ),
+        }
+      );
+    }
 
-    // Kolom Total, Huruf, dan Status
+    const resolveDisplayedScore = (row: any) => {
+      const studentScores = watchedGrades[String(row.krs_detail_id)] || {};
+      const hasInputScore = komponenList.some((comp) => {
+        const raw = studentScores[String(comp.id)];
+        return raw !== undefined && raw !== null && raw !== '';
+      });
+      if (row.uses_persisted_grade && !hasInputScore) {
+        const score = Number(row.nilai_akhir ?? 0);
+        const huruf = String(row.nilai_huruf || 'E');
+        const className =
+          huruf === 'A' || huruf === 'A-'
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : huruf.startsWith('B')
+            ? 'bg-blue-50 text-blue-700 border-blue-100'
+            : huruf.startsWith('C')
+            ? 'bg-amber-50 text-amber-700 border-amber-100'
+            : 'bg-red-100 text-red-800 border-red-200';
+        return { totalScore: score, grade: { letter: huruf, className } };
+      }
+      const totalScore = calculateStudentTotal(row.krs_detail_id);
+      return { totalScore, grade: getGradeLetter(totalScore) };
+    };
+
+    // Kolom Total, Huruf, Sumber, dan Status
     cols.push(
       {
         key: 'total',
         label: 'Total',
         align: 'center',
         render: (row) => {
-          const totalScore = calculateStudentTotal(row.krs_detail_id);
+          const { totalScore } = resolveDisplayedScore(row);
           return (
             <span className="font-mono font-black text-xs text-slate-900">
               {totalScore.toFixed(2)}
@@ -338,12 +396,24 @@ export default function InputNilaiKelasPage() {
         label: 'Huruf',
         align: 'center',
         render: (row) => {
-          const totalScore = calculateStudentTotal(row.krs_detail_id);
-          const grade = getGradeLetter(totalScore);
+          const { grade } = resolveDisplayedScore(row);
           return (
             <span className={`inline-block px-2 py-0.5 rounded text-2xs font-black border font-mono ${grade.className}`}>
               {grade.letter}
             </span>
+          );
+        },
+      },
+      {
+        key: 'sumber',
+        label: 'Sumber',
+        align: 'center',
+        render: (row) => {
+          const src = String(row.sumber || 'lokal');
+          return (
+            <Badge variant={SUMBER_NILAI_BADGE[src as SumberNilai] ?? 'gray'} className="text-2xs font-bold uppercase">
+              {src}
+            </Badge>
           );
         },
       },
@@ -363,7 +433,7 @@ export default function InputNilaiKelasPage() {
     );
 
     return cols;
-  }, [komponenList, control, isTerkunci, calculateStudentTotal, getGradeLetter]);
+  }, [komponenList, hasPersistedGrades, watchedGrades, control, isTerkunci, calculateStudentTotal, getGradeLetter]);
 
   if (loading) {
     return (
@@ -415,14 +485,16 @@ export default function InputNilaiKelasPage() {
               {modePenilaian === 'semi_obe' && (
                 <Badge variant="purple" className="text-2xs font-black uppercase">Hybrid OBE (UTS/UAS)</Badge>
               )}
-              {modePenilaian === 'konvensional' && (
-                <Badge variant="gray" className="text-2xs font-black uppercase">Konvensional</Badge>
+              {(modePenilaian === 'konvensional' || modePenilaian === 'persentase') && (
+                <Badge variant="gray" className="text-2xs font-black uppercase">
+                  {modePenilaian === 'persentase' ? 'Persentase (Historis)' : 'Konvensional'}
+                </Badge>
               )}
             </h3>
             <p className="text-2xs text-slate-500 mt-1">
               {modePenilaian === 'full_obe' && 'Mode Murni OBE: Inputkan skor (0–100) langsung untuk setiap instrumen CPMK. Nilai Akhir KHS terhitung otomatis.'}
               {modePenilaian === 'semi_obe' && 'Mode Hibrida: Inputkan nilai Tugas, UTS, UAS, Kuis. Nilai Akhir KHS & ketercapaian CPMK terhitung otomatis.'}
-              {modePenilaian === 'konvensional' && 'Mode Konvensional: Inputkan nilai UTS, UAS, Tugas secara langsung untuk merekap nilai akhir perkuliahan.'}
+              {(modePenilaian === 'konvensional' || modePenilaian === 'persentase') && 'Mode Konvensional/Persentase: Menampilkan komponen Harian, UTS, UAS, serta Nilai Akhir KHS perkuliahan.'}
             </p>
           </div>
 
@@ -459,8 +531,18 @@ export default function InputNilaiKelasPage() {
           </div>
         </div>
 
-        {/* Banner Alert Kelayakan RPS & Bobot */}
-        {kelayakan && !kelayakan.boleh && (
+        {/* Banner Alert Kelayakan RPS & Bobot atau Informasi Nilai Historis Legacy/PDDikti */}
+        {hasPersistedGrades && komponenList.length === 0 ? (
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-3 text-xs text-blue-950">
+            <CheckCircle2 size={18} className="text-blue-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-extrabold text-sm">Nilai Historis / Migrasi Tersedia</p>
+              <p className="text-2xs leading-relaxed text-blue-800">
+                Nilai akhir dan komponen Harian/UTS/UAS kelas ini berasal dari migrasi historis (Legacy / PDDikti) tanpa asesmen OBE, sehingga ditampilkan dalam mode baca dan langsung terbaca di KHS/Transkrip.
+              </p>
+            </div>
+          </div>
+        ) : kelayakan && !kelayakan.boleh && (
           <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-xs text-rose-950">
             <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
             <div className="space-y-2">

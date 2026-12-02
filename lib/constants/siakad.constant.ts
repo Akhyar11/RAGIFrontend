@@ -131,3 +131,71 @@ export const TA_SORT_BY_OPTIONS: SelectOption[] = [
   { value: 'judul_utama', label: 'Judul Skripsi' },
   { value: 'status', label: 'Status Persetujuan' },
 ];
+
+// Sumber data nilai akademik (closed-set kolom `sumber` pada backend).
+export type SumberNilai = 'legacy' | 'pddikti' | 'lokal';
+
+export const SUMBER_NILAI_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Semua Sumber' },
+  { value: 'legacy', label: 'Migrasi Legacy (siakaddb)' },
+  { value: 'pddikti', label: 'Neo Feeder PDDIKTI' },
+  { value: 'lokal', label: 'Input Lokal RAG' },
+];
+
+export const SUMBER_NILAI_BADGE: Record<SumberNilai, 'amber' | 'blue' | 'gray'> = {
+  legacy: 'amber',
+  pddikti: 'blue',
+  lokal: 'gray',
+};
+
+// Rentang huruf mutu standar SIAKAD untuk filter daftar nilai.
+export const NILAI_HURUF_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Semua Huruf' },
+  { value: 'A', label: 'A' },
+  { value: 'A-', label: 'A-' },
+  { value: 'B+', label: 'B+' },
+  { value: 'B', label: 'B' },
+  { value: 'B-', label: 'B-' },
+  { value: 'C+', label: 'C+' },
+  { value: 'C', label: 'C' },
+  { value: 'D', label: 'D' },
+  { value: 'E', label: 'E' },
+  { value: 'T', label: 'T (Tunda)' },
+];
+
+// Mode penilaian periode akademik (closed-set kolom `mode_penilaian` backend).
+export type ModePenilaianKelas = 'full_obe' | 'semi_obe' | 'persentase' | 'konvensional';
+
+export const MODE_PENILAIAN_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Semua Mode' },
+  { value: 'full_obe', label: 'Pure OBE (CPMK)' },
+  { value: 'semi_obe', label: 'Hybrid OBE' },
+  { value: 'persentase', label: 'Persentase' },
+  { value: 'konvensional', label: 'Konvensional' },
+];
+
+export const MODE_PENILAIAN_LABEL: Record<ModePenilaianKelas, string> = {
+  full_obe: 'Pure OBE (CPMK)',
+  semi_obe: 'Hybrid OBE',
+  persentase: 'Persentase',
+  konvensional: 'Konvensional',
+};
+
+export const NILAI_KELAS_SORT_BY_OPTIONS: SelectOption[] = [
+  { value: 'nama_kelas', label: 'Nama Kelas' },
+  { value: 'kode_kelas', label: 'Kode Kelas' },
+  { value: 'created_at', label: 'Waktu Dibuat' },
+  { value: 'id', label: 'ID' },
+];
+
+// Opsi hari kelas dengan value kosong agar kompatibel dengan filter Drawer `kelas`.
+export const HARI_KELAS_FILTER_OPTIONS: SelectOption[] = [
+  { value: '', label: 'Semua Hari' },
+  { value: 'senin', label: 'Senin' },
+  { value: 'selasa', label: 'Selasa' },
+  { value: 'rabu', label: 'Rabu' },
+  { value: 'kamis', label: 'Kamis' },
+  { value: 'jumat', label: 'Jumat' },
+  { value: 'sabtu', label: 'Sabtu' },
+  { value: 'minggu', label: 'Minggu' },
+];

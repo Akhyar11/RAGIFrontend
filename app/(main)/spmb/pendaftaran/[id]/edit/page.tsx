@@ -19,6 +19,7 @@ import { spmbService, type PendaftaranCalonMhs } from '@/services/spmb.service';
 import { spmbReferenceService } from '@/services/spmb-reference.service';
 import { ASAL_LULUSAN_OPTIONS, AGAMA_OPTIONS, infoDaftarOptionsFor, normalizeInfoDaftar, NATIONALITY_CODE, PEKERJAAN_OPTIONS, PENGHASILAN_OPTIONS, SPMB_STATUS, STATUS_SIPIL_OPTIONS } from '@/lib/spmb/registration-options';
 import { SpmbResidenceFields } from '@/components/spmb/SpmbResidenceFields';
+import { useProdiTersedia } from '@/hooks/useProdiTersedia';
 import { formatJalurGelombang } from '@/lib/spmb/gelombang';
 
 const optional = (max: number) => z.string().max(max).optional();
@@ -155,12 +156,14 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
   const [referrerSeed, setReferrerSeed] = useState<SelectOption[]>([]);
 
   const {
-    register, handleSubmit, control, setValue, reset, trigger,
+    register, handleSubmit, control, setValue, getValues, reset, trigger,
     formState: { errors, isSubmitting },
   } = useForm<EditValues>({ resolver: zodResolver(editSchema), defaultValues: { pihak_ketiga_user_ids: [] } });
 
   const nationalityId = useWatch({ control, name: 'kewarganegaraan_id' }) || '';
   const selectedJalur = useWatch({ control, name: 'jalur_masuk_id' }) || '';
+  const selectedProdi = useWatch({ control, name: 'program_studi_id' }) || '';
+  const prodiTersedia = useProdiTersedia(selectedJalur, 'manual');
   const selectedThirdPartyIds = useWatch({ control, name: 'pihak_ketiga_user_ids' }) || [];
   const isWna = nationalityOptions.find((o) => o.value === nationalityId)?.code === NATIONALITY_CODE.WNA;
 
@@ -226,7 +229,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
       });
       let options: Array<SelectOption & { jalur: string }>;
       if (selectedJalur) {
-        const result = await spmbService.resolveGelombang(selectedJalur, 'manual');
+        const result = await spmbService.resolveGelombang(selectedJalur, 'manual', selectedProdi);
         const candidates = result.mode === 'otomatis' && result.gelombang ? [result.gelombang] : result.options;
         const keyword = search.trim().toLowerCase();
         options = (candidates as unknown as ListItem[])
@@ -245,7 +248,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
     } catch {
       return [];
     }
-  }, [selectedJalur]);
+  }, [selectedJalur, selectedProdi]);
 
   const loadProgramOptions = useCallback(async (search: string) => {
     try {
@@ -255,6 +258,32 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
       return [];
     }
   }, []);
+
+  const loadProdiPilihan1 = useCallback(async (search: string) => {
+    try {
+      const res = await spmbService.getProgramStudi({ search: search || undefined, limit: 100 });
+      return listOf(res)
+        .filter((p) => !prodiTersedia || prodiTersedia.has(String(p.id)))
+        .map((p) => ({ value: String(p.id), label: `${p.nama}${p.jenjang ? ` (${p.jenjang})` : ''}` }));
+    } catch {
+      return [];
+    }
+  }, [prodiTersedia]);
+
+  // Set gelombang mengikuti jalur + prodi: pertahankan yang masih berlaku, isi otomatis bila hanya satu.
+  const sesuaikanGelombang = async (jalurId: string, prodiId: string, sekarang: string) => {
+    if (!jalurId) return;
+    try {
+      const result = await spmbService.resolveGelombang(jalurId, 'manual', prodiId);
+      if (result.mode === 'otomatis' && result.gelombang) {
+        setValue('gelombang_id', String(result.gelombang.id));
+      } else {
+        setValue('gelombang_id', result.options.some((g) => String(g.id) === sekarang) ? sekarang : '');
+      }
+    } catch {
+      toast.error('Gagal menentukan gelombang untuk jalur dan program studi ini.');
+    }
+  };
 
   useEffect(() => {
     if (!canManage) return;
@@ -395,7 +424,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <section className="card space-y-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Data Pendaftaran</h2><p className="text-2xs text-slate-500">Pilih jalur lebih dulu, lalu gelombang yang berlaku. Kosongkan bila belum ditetapkan.</p></div>
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Data Pendaftaran</h2><p className="text-2xs text-slate-500">Pilih jalur, lalu program studi pilihan 1, baru gelombang yang berlaku. Kosongkan bila belum ditetapkan.</p></div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Controller name="jalur_masuk_id" control={control} render={({ field }) => (
               <AsyncSelect
@@ -403,48 +432,45 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
                 loadOptions={loadJalurOptions}
                 defaultOptions={jalurSeed.length ? jalurSeed : true}
                 value={field.value}
-                onChange={async (option: { value: string } | null) => {
+                onChange={(option: { value: string } | null) => {
                   const next = option?.value || '';
                   field.onChange(next);
                   setValue('gelombang_id', '');
-                  if (!next) return;
-                  try {
-                    const result = await spmbService.resolveGelombang(next, 'manual');
-                    if (result.mode === 'otomatis' && result.gelombang) {
-                      setValue('gelombang_id', String(result.gelombang.id));
-                    }
-                  } catch {
-                    toast.error('Gagal menentukan gelombang untuk jalur ini.');
-                  }
+                  sesuaikanGelombang(next, selectedProdi, '');
                 }}
                 error={errors.jalur_masuk_id?.message}
                 placeholder="Belum ditetapkan"
                 isClearable
               />
             )} />
+            <Controller name="program_studi_id" control={control} render={({ field }) => (
+              <AsyncSelect
+                key={prodiTersedia ? `${selectedJalur}-terbatas` : 'semua'}
+                label="Program Studi Pilihan 1"
+                required
+                loadOptions={loadProdiPilihan1}
+                defaultOptions={prodiTersedia ? programOptions.filter((o) => prodiTersedia.has(String(o.value))) : programOptions}
+                value={field.value}
+                onChange={(option: { value: string } | null) => {
+                  const next = option?.value || '';
+                  field.onChange(next);
+                  sesuaikanGelombang(selectedJalur, next, getValues('gelombang_id') || '');
+                }}
+                error={errors.program_studi_id?.message}
+              />
+            )} />
             <Controller name="gelombang_id" control={control} render={({ field }) => (
               <AsyncSelect
-                key={selectedJalur || 'semua'}
+                key={`${selectedJalur}-${selectedProdi}`}
                 label="Gelombang Penerimaan"
                 loadOptions={loadWaveOptions}
                 defaultOptions={true}
                 value={field.value}
                 onChange={(option: { value: string } | null) => field.onChange(option?.value || '')}
                 error={errors.gelombang_id?.message}
-                hint={selectedJalur ? 'Gelombang khusus jalur ini, atau gelombang umum bila jalur tidak punya gelombang khusus.' : undefined}
+                hint={selectedJalur ? 'Gelombang yang berlaku untuk jalur dan program studi pilihan 1.' : undefined}
                 placeholder="Belum ditetapkan"
                 isClearable
-              />
-            )} />
-            <Controller name="program_studi_id" control={control} render={({ field }) => (
-              <AsyncSelect
-                label="Program Studi Pilihan 1"
-                required
-                loadOptions={loadProgramOptions}
-                defaultOptions={programOptions}
-                value={field.value}
-                onChange={(option: { value: string } | null) => field.onChange(option?.value || '')}
-                error={errors.program_studi_id?.message}
               />
             )} />
             <Controller name="program_studi_pilihan2_id" control={control} render={({ field }) => (

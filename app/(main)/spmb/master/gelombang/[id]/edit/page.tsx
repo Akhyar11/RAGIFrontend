@@ -29,6 +29,7 @@ import { PeriodeTanggalInput } from '@/components/spmb/PeriodeTanggalInput';
 const gelombangFormSchema = z.object({
   nama: z.string().min(1, 'Nama gelombang wajib diisi').max(255, 'Nama gelombang maksimal 255 karakter'),
   jalur_masuk_ids: z.array(z.number()).optional(),
+  program_studi_ids: z.array(z.number()).optional(),
   potongan_biaya_daftar_ulang: z.number().min(0, 'Potongan biaya daftar ulang minimal 0').max(100, 'Potongan biaya daftar ulang maksimal 100').optional(),
   kuota_total: z.number().min(1, 'Kuota pendaftar minimal 1'),
   tanggal_buka: z.string().regex(/^\d{2}-\d{2}$/, 'Periode buka pendaftaran wajib diisi'),
@@ -121,6 +122,8 @@ export default function EditGelombangPage({ params }: { params: Promise<{ id: st
   // Selected Option States for AsyncSelects to ensure instant label display
   const [jalurSeed, setJalurSeed] = useState<Array<{ value: number; label: string }>>([]);
 
+  const [prodiSeed, setProdiSeed] = useState<Array<{ value: number; label: string }>>([]);
+
   const { register, handleSubmit, control, reset, watch, formState: { errors } } = useForm<GelombangFormValues>({
     resolver: zodResolver(gelombangFormSchema) as any,
     defaultValues: {
@@ -151,6 +154,18 @@ export default function EditGelombangPage({ params }: { params: Promise<{ id: st
     }
   }, []);
 
+  const loadProdi = useCallback(async (input: string) => {
+    try {
+      const res = await spmbService.getProgramStudi({ search: input || undefined, limit: 100 });
+      return (res?.data || []).map((p: { id: number; nama: string; jenjang?: string }) => ({
+        value: p.id,
+        label: `${p.nama}${p.jenjang ? ` (${p.jenjang})` : ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
   // Load Existing Gelombang Detail
   useEffect(() => {
     if (!id) return;
@@ -163,9 +178,12 @@ export default function EditGelombangPage({ params }: { params: Promise<{ id: st
 
         setJalurSeed((row.daftar_jalur || []).map((j: { id: number; nama: string }) => ({ value: j.id, label: j.nama })));
 
+        setProdiSeed((row.daftar_prodi || []).map((p: { id: number; nama: string; jenjang?: string }) => ({ value: p.id, label: `${p.nama}${p.jenjang ? ` (${p.jenjang})` : ''}` })));
+
         reset({
           nama: row.nama,
           jalur_masuk_ids: (row.jalur_masuk_ids || []).map((jid: number | string) => Number(jid)),
+          program_studi_ids: (row.program_studi_ids || []).map(Number),
           potongan_biaya_daftar_ulang: Number(row.potongan_biaya_daftar_ulang || 0),
           kuota_total: row.kuota_total,
           status: row.status,
@@ -191,6 +209,7 @@ export default function EditGelombangPage({ params }: { params: Promise<{ id: st
       const payload = {
         ...data,
         jalur_masuk_ids: data.jalur_masuk_ids ?? [],
+        program_studi_ids: data.program_studi_ids ?? [],
         potongan_biaya_daftar_ulang: data.potongan_biaya_daftar_ulang !== undefined ? Number(data.potongan_biaya_daftar_ulang) : undefined,
       };
       await spmbService.updateGelombang(id, payload as any);
@@ -256,6 +275,27 @@ export default function EditGelombangPage({ params }: { params: Promise<{ id: st
                       onChange={(opts: Array<{ value: number | string }> | null) => field.onChange((opts || []).map((opt) => Number(opt.value)))}
                       error={errors.jalur_masuk_ids?.message as string | undefined}
                       hint="Pilih jalur yang boleh memakai gelombang ini. Kosongkan agar gelombang dapat dipakai jalur mana pun yang tidak punya gelombang khusus."
+                    />
+                  )}
+                />
+              </div>
+
+              <div>
+                <Controller
+                  name="program_studi_ids"
+                  control={control}
+                  render={({ field }) => (
+                    <AsyncSelect
+                      label="Program Studi (Opsional, bisa lebih dari satu)"
+                      placeholder="Kosong = berlaku untuk semua prodi"
+                      loadOptions={loadProdi}
+                      defaultOptions={prodiSeed.length ? prodiSeed : true}
+                      isMulti
+                      isClearable
+                      value={field.value ?? []}
+                      onChange={(opts: Array<{ value: number | string }> | null) => field.onChange((opts || []).map((opt) => Number(opt.value)))}
+                      error={errors.program_studi_ids?.message as string | undefined}
+                      hint="Pilih prodi yang boleh memakai gelombang ini. Kosongkan agar berlaku untuk semua prodi."
                     />
                   )}
                 />

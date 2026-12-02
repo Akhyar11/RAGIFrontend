@@ -18,6 +18,9 @@ export interface GelombangPenerimaan {
   /** Jalur yang dipetakan ke gelombang (pilihan ganda); kosong = gelombang umum. */
   jalur_masuk_ids?: number[];
   daftar_jalur?: Array<{ id: number; kode: string; nama: string }>;
+  /** Prodi yang dipetakan ke gelombang; kosong = semua prodi. */
+  program_studi_ids?: number[];
+  daftar_prodi?: Array<{ id: number; nama: string; jenjang?: string }>;
   nama: string;
   /** Periode tahunan berulang dengan format MM-DD, tanpa tahun. */
   tanggal_buka: string;
@@ -589,13 +592,21 @@ export const SORT_DIR_OPTIONS = [
 
 export type SpmbKodeDiskonTipe = 'persen' | 'nominal' | 'total_tetap';
 
+export interface SpmbKodeDiskonItem {
+  komponen_biaya_id: number;
+  tipe_diskon: SpmbKodeDiskonTipe;
+  nilai: number | string;
+  maksimum_potongan: number | string | null;
+  komponen_biaya?: { id: number; kode: string; nama: string; kategori?: string | null };
+}
+
 export interface SpmbKodeDiskon {
   id: number;
   kode: string;
   nama: string;
-  tipe_diskon: SpmbKodeDiskonTipe;
-  nilai: number | string;
-  maksimum_potongan: number | string | null;
+  items?: SpmbKodeDiskonItem[];
+  /** Kosong = semua prodi. */
+  program_studi?: Array<{ id: number; nama: string; jenjang?: string }>;
   batas_penggunaan: number | null;
   penggunaan_count?: number;
   berlaku_mulai: string | null;
@@ -610,13 +621,17 @@ export interface SpmbKodeDiskon {
 export interface SpmbKodeDiskonPayload {
   kode: string;
   nama: string;
-  tipe_diskon: SpmbKodeDiskonTipe;
-  nilai: number;
-  maksimum_potongan: number | null;
+  items: Array<{
+    komponen_biaya_id: number;
+    tipe_diskon: SpmbKodeDiskonTipe;
+    nilai: number;
+    maksimum_potongan: number | null;
+  }>;
   batas_penggunaan: number | null;
   berlaku_mulai: string | null;
   berlaku_sampai: string | null;
   is_active: boolean;
+  program_studi_ids: number[];
   jalur_masuk_ids: number[];
 }
 
@@ -625,8 +640,14 @@ export interface SpmbKodeDiskonPreview {
   subtotal_komponen: number;
   nominal_diskon: number;
   total_setelah_diskon: number;
-  tipe_diskon: SpmbKodeDiskonTipe;
-  nilai: number;
+  nominal_diskon_daftar_ulang: number;
+  rincian: Array<{
+    komponen_biaya_id: number;
+    nama: string;
+    nominal_biaya: number;
+    nominal_diskon: number;
+    tahap: 'pendaftaran' | 'daftar_ulang';
+  }>;
   already_applied: boolean;
 }
 

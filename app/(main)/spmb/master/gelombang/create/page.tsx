@@ -22,6 +22,7 @@ import { PeriodeTanggalInput } from '@/components/spmb/PeriodeTanggalInput';
 const gelombangFormSchema = z.object({
   nama: z.string().min(1, 'Nama gelombang wajib diisi').max(255, 'Nama gelombang maksimal 255 karakter'),
   jalur_masuk_ids: z.array(z.number()).optional(),
+  program_studi_ids: z.array(z.number()).optional(),
   potongan_biaya_daftar_ulang: z.number().min(0, 'Potongan biaya daftar ulang minimal 0').max(100, 'Potongan biaya daftar ulang maksimal 100').optional(),
   kuota_total: z.number().min(1, 'Kuota pendaftar minimal 1'),
   tanggal_buka: z.string().regex(/^\d{2}-\d{2}$/, 'Periode buka pendaftaran wajib diisi'),
@@ -41,6 +42,7 @@ export default function CreateGelombangPage() {
     defaultValues: {
       nama: '',
       jalur_masuk_ids: [],
+      program_studi_ids: [],
       kuota_total: 100,
       status: 'draft',
       potongan_biaya_daftar_ulang: 0,
@@ -66,12 +68,25 @@ export default function CreateGelombangPage() {
     }
   }, []);
 
+  const loadProdi = useCallback(async (input: string) => {
+    try {
+      const res = await spmbService.getProgramStudi({ search: input || undefined, limit: 100 });
+      return (res?.data || []).map((p: { id: number; nama: string; jenjang?: string }) => ({
+        value: p.id,
+        label: `${p.nama}${p.jenjang ? ` (${p.jenjang})` : ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
   const onSubmit = async (data: Partial<GelombangPenerimaan>) => {
     try {
       setLoading(true);
       const payload = {
         ...data,
         jalur_masuk_ids: data.jalur_masuk_ids ?? [],
+        program_studi_ids: data.program_studi_ids ?? [],
         potongan_biaya_daftar_ulang: data.potongan_biaya_daftar_ulang !== undefined ? Number(data.potongan_biaya_daftar_ulang) : undefined,
       };
       await spmbService.createGelombang(payload as any);
@@ -122,6 +137,27 @@ export default function CreateGelombangPage() {
                       onChange={(opts: Array<{ value: number | string }> | null) => field.onChange((opts || []).map((opt) => Number(opt.value)))}
                       error={errors.jalur_masuk_ids?.message as string | undefined}
                       hint="Pilih jalur yang boleh memakai gelombang ini. Kosongkan agar gelombang dapat dipakai jalur mana pun yang tidak punya gelombang khusus."
+                    />
+                  )}
+                />
+              </div>
+
+              <div>
+                <Controller
+                  name="program_studi_ids"
+                  control={control}
+                  render={({ field }) => (
+                    <AsyncSelect
+                      label="Program Studi (Opsional, bisa lebih dari satu)"
+                      placeholder="Kosong = berlaku untuk semua prodi"
+                      loadOptions={loadProdi}
+                      defaultOptions={true}
+                      isMulti
+                      isClearable
+                      value={field.value ?? []}
+                      onChange={(opts: Array<{ value: number | string }> | null) => field.onChange((opts || []).map((opt) => Number(opt.value)))}
+                      error={errors.program_studi_ids?.message as string | undefined}
+                      hint="Pilih prodi yang boleh memakai gelombang ini. Kosongkan agar berlaku untuk semua prodi."
                     />
                   )}
                 />

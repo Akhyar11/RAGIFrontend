@@ -7,7 +7,8 @@ import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { spmbService } from '@/services/spmb.service';
+import { spmbService, type RincianDaftarUlang } from '@/services/spmb.service';
+import { formatRupiah } from '@/lib/utils';
 
 export default function DaftarUlangPage() {
   const router = useRouter();
@@ -15,6 +16,8 @@ export default function DaftarUlangPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [downloadingSk, setDownloadingSk] = useState(false);
+  const [rincian, setRincian] = useState<RincianDaftarUlang | null>(null);
+  const [rincianError, setRincianError] = useState('');
 
   const fetchStatus = async () => {
     try {
@@ -32,6 +35,27 @@ export default function DaftarUlangPage() {
   useEffect(() => {
     fetchStatus();
   }, []);
+
+  // Pratinjau hanya relevan bila sudah lulus seleksi dan tagihan belum dibuat.
+  const perluRincian = pendaftaran?.hasil_seleksi?.status === 'lulus'
+    && pendaftaran?.hasil_seleksi?.status_daftar_ulang !== 'menunggu_pembayaran'
+    && pendaftaran?.hasil_seleksi?.status_daftar_ulang !== 'lunas';
+  const pendaftaranId: number | undefined = pendaftaran?.id;
+
+  useEffect(() => {
+    if (!perluRincian || !pendaftaranId) return;
+    let active = true;
+    spmbService.getRincianDaftarUlang(pendaftaranId)
+      .then((data) => {
+        if (active) setRincian(data);
+      })
+      .catch((err: { response?: { data?: { message?: string } } }) => {
+        if (active) setRincianError(err?.response?.data?.message || 'Gagal memuat rincian biaya daftar ulang.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [perluRincian, pendaftaranId]);
 
   const handleDownloadSk = async () => {
     if (!pendaftaran?.id) return;
@@ -64,7 +88,8 @@ export default function DaftarUlangPage() {
 
   const hasilSeleksi = pendaftaran?.hasil_seleksi ?? pendaftaran?.konversi ?? null;
   const statusDaftarUlang = pendaftaran?.hasil_seleksi?.status_daftar_ulang ?? 'belum';
-  const sudahLulus = pendaftaran?.hasil_seleksi?.status === 'lulus' || pendaftaran?.status === 'mahasiswa_baru' || pendaftaran?.status === 'lulus_administrasi';
+  // Sama dengan syarat server: hasil seleksi harus lulus (lulus administrasi saja belum cukup).
+  const sudahLulus = pendaftaran?.hasil_seleksi?.status === 'lulus' || pendaftaran?.status === 'mahasiswa_baru';
   const sudahLunas = statusDaftarUlang === 'lunas' || pendaftaran?.status === 'mahasiswa_baru';
   const menungguPembayaran = statusDaftarUlang === 'menunggu_pembayaran';
 
@@ -87,11 +112,18 @@ export default function DaftarUlangPage() {
           <AlertCircle size={48} className="mx-auto text-amber-500 mb-4" />
           <h3 className="text-lg font-semibold mb-2">Belum Memenuhi Syarat Daftar Ulang</h3>
           <p className="text-slate-500 text-sm">
-            Daftar ulang hanya dapat dilakukan setelah Anda dinyatakan <strong>lulus seleksi administrasi</strong> dan telah membayar biaya pendaftaran awal.
+            Daftar ulang hanya dapat dilakukan setelah Anda dinyatakan <strong>lulus seleksi</strong>. Lulus administrasi saja belum cukup; tunggu pengumuman hasil seleksi.
           </p>
-          <Button variant="secondary" className="mt-6" onClick={() => router.push('/spmb/dashboard')}>
-            Kembali ke Dashboard
-          </Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button variant="secondary" onClick={() => router.push('/spmb/dashboard')}>
+              Kembali ke Dashboard
+            </Button>
+            {pendaftaran?.status === 'lulus_administrasi' && (
+              <Button variant="outline" icon={<Download size={16} />} onClick={handleDownloadSk} isLoading={downloadingSk} style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}>
+                Unduh SK Tanda Lulus (PDF)
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -182,6 +214,42 @@ export default function DaftarUlangPage() {
             </div>
           </div>
         </div>
+
+        {/* Rincian biaya sebelum tagihan dibuat */}
+        {perluRincian && (
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-slate-700">Rincian Biaya Daftar Ulang</h4>
+            {rincianError ? (
+              <p className="text-sm text-[var(--danger)]">{rincianError}</p>
+            ) : !rincian ? (
+              <div className="h-24 bg-slate-100 rounded-lg animate-pulse" />
+            ) : (
+              <div className="overflow-hidden rounded-lg border border-slate-200 text-xs">
+                <div className="divide-y divide-slate-100">
+                  {rincian.items.map((item) => (
+                    <div key={item.komponen_biaya_id} className="space-y-1 px-4 py-3">
+                      <div className="flex justify-between gap-3">
+                        <span className="font-medium text-slate-800">{item.nama}</span>
+                        <span className="whitespace-nowrap font-mono">{formatRupiah(item.nominal)}</span>
+                      </div>
+                      {item.sumber_potongan.map((sumber, index) => (
+                        <div key={index} className="flex justify-between gap-3 text-2xs text-green-700">
+                          <span>{sumber.keterangan}</span>
+                          <span className="whitespace-nowrap font-mono">- {formatRupiah(sumber.nominal)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1 border-t-2 border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex justify-between"><span className="text-slate-500">Total Biaya</span><span className="font-mono">{formatRupiah(rincian.total_biaya)}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Total Potongan</span><span className="font-mono text-green-700">- {formatRupiah(rincian.total_potongan)}</span></div>
+                  <div className="flex justify-between font-semibold text-slate-800"><span>Total yang Harus Dibayar</span><span className="font-mono">{formatRupiah(rincian.total_bayar)}</span></div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Tombol Aksi */}
         <div className="flex flex-col sm:flex-row gap-3 pt-2">

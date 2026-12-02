@@ -261,6 +261,20 @@ export interface PendaftaranImportResult {
   default_password_used: boolean;
 }
 
+export interface RincianDaftarUlang {
+  items: Array<{
+    komponen_biaya_id: number;
+    nama: string;
+    nominal: number;
+    potongan: number;
+    bersih: number;
+    sumber_potongan: Array<{ keterangan: string; nominal: number }>;
+  }>;
+  total_biaya: number;
+  total_potongan: number;
+  total_bayar: number;
+}
+
 export const spmbService = {
   getProgramStudi: async (params?: { page?: number; limit?: number; search?: string; sort_by?: string; sort_dir?: string }) => {
     const response = await api.get('/spmb/prodi', { params });
@@ -273,11 +287,7 @@ export const spmbService = {
     kode?: string;
     nama?: string;
     tipe_diskon?: string;
-    nilai_min?: number | string;
-    nilai_max?: number | string;
-    maksimum_potongan_min?: number | string;
-    maksimum_potongan_max?: number | string;
-    potongan_status?: string;
+    komponen_biaya_id?: string;
     kuota_status?: string;
     berlaku_mulai?: string;
     berlaku_sampai?: string;
@@ -352,6 +362,7 @@ export const spmbService = {
     per_page?: number;
     nama?: string;
     jalur_masuk_id?: string;
+    program_studi_id?: string;
     tanggal_buka?: string;
     tanggal_tutup?: string;
     kuota?: string;
@@ -367,11 +378,19 @@ export const spmbService = {
   },
 
   /** Tentukan gelombang untuk jalur yang dipilih: otomatis, pilih dari opsi, atau tidak tersedia. */
-  resolveGelombang: async (jalurMasukId: number | string, konteks: 'manual' | 'online' = 'manual') => {
+  resolveGelombang: async (jalurMasukId: number | string, konteks: 'manual' | 'online' = 'manual', programStudiId?: number | string) => {
     const response = await api.get('/spmb/gelombang/resolve', {
-      params: { jalur_masuk_id: jalurMasukId, konteks },
+      params: { jalur_masuk_id: jalurMasukId, konteks, program_studi_id: programStudiId || undefined },
     });
     return response.data.data as GelombangResolveResult;
+  },
+
+  /** Prodi yang punya gelombang aktif untuk jalur ini. */
+  getProdiTersedia: async (jalurMasukId: number | string, konteks: 'manual' | 'online' = 'manual') => {
+    const response = await api.get('/spmb/gelombang/prodi-tersedia', {
+      params: { jalur_masuk_id: jalurMasukId, konteks },
+    });
+    return response.data.data as { semua: boolean; program_studi_ids: number[] };
   },
 
   getGelombangById: async (id: number) => {
@@ -494,6 +513,11 @@ export const spmbService = {
   },
 
   // Daftar Ulang Actions
+  getRincianDaftarUlang: async (id: number) => {
+    const response = await api.get(`/spmb/daftar-ulang/${id}/rincian`);
+    return response.data.data as RincianDaftarUlang;
+  },
+
   generateTagihanDaftarUlang: async (id: number) => {
     const response = await api.post(`/spmb/daftar-ulang/${id}/generate-tagihan`);
     return response.data;

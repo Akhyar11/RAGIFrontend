@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Edit, Trash2, Filter, MoreVertical, Calendar } from 'lucide-react';
+import { formatProdiGelombang } from '@/lib/spmb/gelombang';
 import { spmbService } from '@/services/spmb.service';
 import { GelombangPenerimaan, JalurMasuk } from '@/types/spmb.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -30,6 +31,7 @@ export default function MasterGelombangPage() {
   const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
   const [jalurList, setJalurList] = useState<JalurMasuk[]>([]);
   const [loading, setLoading] = useState(false);
+  const [prodiList, setProdiList] = useState<Array<{ id: number; nama: string; jenjang?: string }>>([]);
 
   // Server-side pagination state
   const [page, setPage] = useState(1);
@@ -39,6 +41,7 @@ export default function MasterGelombangPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [filterName, setFilterName] = useState('');
   const [filterJalur, setFilterJalur] = useState('');
+  const [filterProdi, setFilterProdi] = useState('');
   const [filterTanggalBuka, setFilterTanggalBuka] = useState('');
   const [filterTanggalTutup, setFilterTanggalTutup] = useState('');
   const [filterKuota, setFilterKuota] = useState('');
@@ -50,6 +53,7 @@ export default function MasterGelombangPage() {
   const [appliedFilters, setAppliedFilters] = useState({
     name: '',
     jalur: '',
+    prodi: '',
     tanggalBuka: '',
     tanggalTutup: '',
     kuota: '',
@@ -66,6 +70,7 @@ export default function MasterGelombangPage() {
         per_page: perPage,
         nama: appliedFilters.name || undefined,
         jalur_masuk_id: appliedFilters.jalur || undefined,
+        program_studi_id: appliedFilters.prodi || undefined,
         tanggal_buka: appliedFilters.tanggalBuka || undefined,
         tanggal_tutup: appliedFilters.tanggalTutup || undefined,
         kuota: appliedFilters.kuota || undefined,
@@ -98,6 +103,9 @@ export default function MasterGelombangPage() {
 
   useEffect(() => {
     fetchJalur();
+    spmbService.getProgramStudi({ limit: 100 })
+      .then((res) => setProdiList(res.data || []))
+      .catch(() => toast.error('Gagal memuat daftar program studi'));
   }, []);
 
   useEffect(() => {
@@ -137,6 +145,7 @@ export default function MasterGelombangPage() {
   const handleResetFilter = () => {
     setFilterName('');
     setFilterJalur('');
+    setFilterProdi('');
     setFilterTanggalBuka('');
     setFilterTanggalTutup('');
     setFilterKuota('');
@@ -146,6 +155,7 @@ export default function MasterGelombangPage() {
     setAppliedFilters({
       name: '',
       jalur: '',
+      prodi: '',
       tanggalBuka: '',
       tanggalTutup: '',
       kuota: '',
@@ -161,6 +171,7 @@ export default function MasterGelombangPage() {
     setAppliedFilters({
       name: filterName,
       jalur: filterJalur,
+      prodi: filterProdi,
       tanggalBuka: filterTanggalBuka,
       tanggalTutup: filterTanggalTutup,
       kuota: filterKuota,
@@ -175,6 +186,7 @@ export default function MasterGelombangPage() {
   const hasActiveFilter = Boolean(
     appliedFilters.name ||
     appliedFilters.jalur ||
+    appliedFilters.prodi ||
     appliedFilters.tanggalBuka ||
     appliedFilters.tanggalTutup ||
     appliedFilters.kuota ||
@@ -205,6 +217,11 @@ export default function MasterGelombangPage() {
             : (row.jalur_masuk?.nama || 'Semua jalur (umum)')}
         </span>
       ),
+    },
+    {
+      key: 'prodi',
+      label: 'Program Studi',
+      render: (row) => <span className="font-medium text-slate-800 text-xs">{formatProdiGelombang(row)}</span>,
     },
     {
       key: 'tanggal',
@@ -355,6 +372,16 @@ export default function MasterGelombangPage() {
             ]}
           />
 
+          <Select
+            label="Program Studi"
+            value={filterProdi}
+            onChange={(val) => setFilterProdi(val)}
+            options={[
+              { value: '', label: 'Semua Program Studi' },
+              ...prodiList.map((p) => ({ value: String(p.id), label: `${p.nama}${p.jenjang ? ` (${p.jenjang})` : ''}` })),
+            ]}
+          />
+
           {/* 3. Periode Pendaftaran (Tanggal Buka & Tutup) */}
           <div className="grid grid-cols-1 gap-4">
             <PeriodeTanggalInput
@@ -406,7 +433,6 @@ export default function MasterGelombangPage() {
               options={[
                 { value: 'id', label: 'ID Gelombang' },
                 { value: 'nama', label: 'Nama Gelombang' },
-                { value: 'jalur_masuk_id', label: 'Jalur Masuk' },
                 { value: 'tanggal_buka', label: 'Tanggal Buka' },
                 { value: 'tanggal_tutup', label: 'Tanggal Tutup' },
                 { value: 'kuota_total', label: 'Kuota Total' },

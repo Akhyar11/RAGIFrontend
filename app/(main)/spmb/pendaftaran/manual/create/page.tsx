@@ -16,6 +16,9 @@ import { Modal } from '@/components/ui/Modal';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Textarea } from '@/components/ui/Textarea';
 import { spmbService, type GelombangResolveResult } from '@/services/spmb.service';
+import { useProdiTersedia } from '@/hooks/useProdiTersedia';
+import { formatRupiah } from '@/lib/utils';
+import type { SpmbKodeDiskonPreview } from '@/types/spmb.types';
 import { formatJalurGelombang } from '@/lib/spmb/gelombang';
 import { useAuth } from '@/hooks/useAuth';
 import { validateApplicantIdentity } from '@/lib/spmb/applicant-identity';
@@ -29,6 +32,7 @@ const manualRegistrationSchema = z.object({
   jalur_masuk_id: z.string().min(1, 'Jalur Pendaftaran wajib dipilih.'),
   program_studi_id: z.string().min(1, 'Program studi wajib dipilih.'),
   program_studi_pilihan2_id: z.string().optional(),
+  kode_diskon: z.string().trim().max(50, 'Kode diskon maksimal 50 karakter.').optional(),
   nama_lengkap: z.string().trim().min(1, 'Nama lengkap wajib diisi.').max(255),
   nik: z.string().trim().max(20).optional(),
   kewarganegaraan_id: z.string().min(1, 'Kewarganegaraan wajib dipilih.'),
@@ -125,7 +129,7 @@ export default function CreateManualPendaftaranPage() {
   const router = useRouter();
   const { hasPermission } = useAuth();
   const canManage = hasPermission('spmb.manage');
-  const [gelombangResult, setGelombangResult] = useState<GelombangResolveResult | null>(null);
+  const [gelombangResult, setGelombangResult] = useState<(GelombangResolveResult & { key: string }) | null>(null);
   const [gelombangFailedFor, setGelombangFailedFor] = useState('');
   const [jalurOptions, setJalurOptions] = useState<SelectOption[]>([]);
   const [jalurPtEnabled, setJalurPtEnabled] = useState<Record<string, boolean>>({});
@@ -201,6 +205,7 @@ export default function CreateManualPendaftaranPage() {
       info_daftar: '',
       ket_info_daftar: '',
       referrer_user_id: '',
+      kode_diskon: '',
       pihak_ketiga_user_ids: [],
     },
   });
@@ -245,38 +250,48 @@ export default function CreateManualPendaftaranPage() {
     (['asal_lulusan', 'asal_pt', 'jenis_pt', 'alamat_pt', 'jenjang_pt', 'progdi_pt', 'ipk_pt', 'nim_pt', 'tahun_lulus_pt'] as const)
       .forEach((name) => setValue(name, ''));
   }, [ptEnabled, setValue]);
-  // Hasil resolver hanya berlaku untuk jalur yang sedang dipilih.
-  const currentGelombangResult = gelombangResult && String(gelombangResult.jalur_masuk_id) === String(selectedJalur) ? gelombangResult : null;
-  const resolvingGelombang = Boolean(selectedJalur) && !currentGelombangResult && gelombangFailedFor !== selectedJalur;
+  const selectedProdi = useWatch({ control, name: 'program_studi_id' }) || '';
+  const prodiTersedia = useProdiTersedia(selectedJalur, 'manual');
+  const prodiPilihan1Options = prodiTersedia ? programOptions.filter((o) => prodiTersedia.has(String(o.value))) : programOptions;
 
-  // Jalur dipilih lebih dulu; gelombang mengikuti aturan pemetaan jalur.
+  // Pilihan 1 yang tidak punya gelombang untuk jalur terpilih dikosongkan.
+  useEffect(() => {
+    if (prodiTersedia && selectedProdi && !prodiTersedia.has(selectedProdi)) setValue('program_studi_id', '');
+  }, [prodiTersedia, selectedProdi, setValue]);
+
+  // Hasil resolver hanya berlaku untuk pasangan jalur + prodi yang sedang dipilih.
+  const gelombangKey = selectedJalur && selectedProdi ? `${selectedJalur}-${selectedProdi}` : '';
+  const currentGelombangResult = gelombangResult && gelombangResult.key === gelombangKey ? gelombangResult : null;
+  const resolvingGelombang = Boolean(gelombangKey) && !currentGelombangResult && gelombangFailedFor !== gelombangKey;
+
+  // Urutan: jalur, lalu program studi, baru gelombang.
   useEffect(() => {
     setValue('gelombang_id', '');
-    if (!selectedJalur) return;
+    if (!gelombangKey) return;
     let active = true;
-    spmbService.resolveGelombang(selectedJalur, 'manual')
+    spmbService.resolveGelombang(selectedJalur, 'manual', selectedProdi)
       .then((result) => {
         if (!active) return;
-        setGelombangResult(result);
+        setGelombangResult({ ...result, key: gelombangKey });
         if (result.mode === 'otomatis' && result.gelombang) {
           setValue('gelombang_id', String(result.gelombang.id), { shouldValidate: true });
         }
       })
       .catch(() => {
         if (!active) return;
-        setGelombangFailedFor(selectedJalur);
-        toast.error('Gagal menentukan gelombang untuk jalur ini.');
+        setGelombangFailedFor(gelombangKey);
+        toast.error('Gagal menentukan gelombang untuk jalur dan program studi ini.');
       });
     return () => {
       active = false;
     };
-  }, [selectedJalur, setValue]);
+  }, [gelombangKey, selectedJalur, selectedProdi, setValue]);
 
-  // Pilihan gelombang diambil dari server sesuai jalur terpilih (terpetakan, atau gelombang umum).
+  // Pilihan gelombang diambil dari server sesuai jalur dan prodi terpilih.
   const loadGelombangOptions = useCallback(async (search: string) => {
-    if (!selectedJalur) return [];
+    if (!selectedJalur || !selectedProdi) return [];
     try {
-      const result = await spmbService.resolveGelombang(selectedJalur, 'manual');
+      const result = await spmbService.resolveGelombang(selectedJalur, 'manual', selectedProdi);
       const keyword = search.trim().toLowerCase();
       return result.options
         .filter((item) => !keyword || item.nama.toLowerCase().includes(keyword))
@@ -287,7 +302,7 @@ export default function CreateManualPendaftaranPage() {
     } catch {
       return [];
     }
-  }, [selectedJalur]);
+  }, [selectedJalur, selectedProdi]);
 
   useEffect(() => {
     if (!canManage) return;
@@ -378,6 +393,36 @@ export default function CreateManualPendaftaranPage() {
         ? Object.values(axiosError.response.data.errors).flat().join(' ')
         : axiosError.response?.data?.message || 'Gagal membuat akun pihak ketiga.';
       toast.error(message);
+    }
+  };
+
+  // Hasil cek hanya berlaku untuk kombinasi kode + jalur + prodi + gelombang yang sama.
+  const kodeDiskon = (useWatch({ control, name: 'kode_diskon' }) || '').trim().toUpperCase();
+  const selectedGelombang = useWatch({ control, name: 'gelombang_id' }) || '';
+  const diskonKey = `${kodeDiskon}|${selectedJalur}|${selectedProdi}|${selectedGelombang}`;
+  const [diskonCheck, setDiskonCheck] = useState<{ key: string; message: string; preview?: SpmbKodeDiskonPreview } | null>(null);
+  const [checkingDiskon, setCheckingDiskon] = useState(false);
+  const currentDiskon = diskonCheck?.key === diskonKey ? diskonCheck : null;
+
+  const cekKodeDiskon = async () => {
+    if (!kodeDiskon || !selectedJalur || !selectedProdi || !selectedGelombang) {
+      toast.error('Isi kode diskon, jalur, program studi, dan gelombang terlebih dahulu.');
+      return;
+    }
+    setCheckingDiskon(true);
+    try {
+      const response = await spmbService.validateKodeDiskon({
+        kode: kodeDiskon,
+        jalur_masuk_id: Number(selectedJalur),
+        program_studi_id: Number(selectedProdi),
+        gelombang_id: Number(selectedGelombang),
+      });
+      setDiskonCheck({ key: diskonKey, message: response.message, preview: response.data });
+    } catch (error: unknown) {
+      const data = (error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }).response?.data;
+      setDiskonCheck({ key: diskonKey, message: data?.errors?.kode_diskon?.[0] || data?.message || 'Kode diskon tidak dapat digunakan.' });
+    } finally {
+      setCheckingDiskon(false);
     }
   };
 
@@ -475,31 +520,51 @@ export default function CreateManualPendaftaranPage() {
             <Controller name="jalur_masuk_id" control={control} render={({ field }) => (
               <Select label="Jalur Pendaftaran" required options={jalurOptions} value={field.value} onChange={field.onChange} error={errors.jalur_masuk_id?.message} isDisabled={loadingOptions} />
             )} />
+            <Controller name="program_studi_id" control={control} render={({ field }) => (
+              <Select label="Program Studi Pilihan 1" required options={prodiPilihan1Options} value={field.value} onChange={field.onChange} error={errors.program_studi_id?.message} isDisabled={loadingOptions || !selectedJalur} />
+            )} />
             {currentGelombangResult?.mode === 'otomatis' && currentGelombangResult.gelombang ? (
-              <Input label="Gelombang Penerimaan" value={currentGelombangResult.gelombang.nama} hint="Ditentukan otomatis karena gelombang ini dipetakan ke jalur yang dipilih." disabled readOnly />
+              <Input label="Gelombang Penerimaan" value={currentGelombangResult.gelombang.nama} hint="Ditentukan otomatis karena gelombang ini dipetakan ke jalur atau program studi yang dipilih." disabled readOnly />
             ) : (
               <Controller name="gelombang_id" control={control} render={({ field }) => (
                 <AsyncSelect
-                  key={selectedJalur || 'belum-dipilih'}
+                  key={gelombangKey || 'belum-dipilih'}
                   label="Gelombang Penerimaan"
                   required
                   loadOptions={loadGelombangOptions}
                   defaultOptions
                   value={field.value}
                   onChange={(option: { value: string } | null) => field.onChange(option?.value || '')}
-                  error={errors.gelombang_id?.message || (currentGelombangResult?.mode === 'tidak_tersedia' ? 'Tidak ada gelombang aktif untuk jalur ini.' : undefined)}
-                  hint={!selectedJalur ? 'Pilih jalur pendaftaran terlebih dahulu.' : 'Jalur ini tidak memiliki gelombang khusus; pilih gelombang aktif yang berlaku untuk semua jalur.'}
-                  isDisabled={loadingOptions || resolvingGelombang || !selectedJalur}
+                  error={errors.gelombang_id?.message || (currentGelombangResult?.mode === 'tidak_tersedia' ? 'Tidak ada gelombang aktif untuk jalur dan program studi ini.' : undefined)}
+                  hint={!gelombangKey ? 'Pilih jalur dan program studi pilihan 1 terlebih dahulu.' : 'Pilih salah satu gelombang aktif yang berlaku untuk jalur dan program studi ini.'}
+                  isDisabled={loadingOptions || resolvingGelombang || !gelombangKey}
                 />
               )} />
             )}
-            <Controller name="program_studi_id" control={control} render={({ field }) => (
-              <Select label="Program Studi Pilihan 1" required options={programOptions} value={field.value} onChange={field.onChange} error={errors.program_studi_id?.message} isDisabled={loadingOptions} />
-            )} />
             <Controller name="program_studi_pilihan2_id" control={control} render={({ field }) => (
               <Select label="Program Studi Pilihan 2" options={programOptions} value={field.value} onChange={field.onChange} error={errors.program_studi_pilihan2_id?.message} isDisabled={loadingOptions} isClearable />
             )} />
           </div>
+        </section>
+
+        <section className="card space-y-4 p-5">
+          <div><h2 className="text-xs font-bold text-slate-900">Kode Diskon (Opsional)</h2><p className="mt-1 text-2xs text-slate-500">Kode langsung diklaim saat pendaftaran disimpan dan tidak dapat diganti. Potongan diterapkan saat tagihan pendaftaran atau daftar ulang diterbitkan.</p></div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="flex-1">
+              <Input label="Kode Diskon" placeholder="Contoh: SPMBHEMAT" error={errors.kode_diskon?.message} {...register('kode_diskon')} />
+            </div>
+            <Button type="button" variant="outline" className="min-h-11 sm:mt-6" loading={checkingDiskon} disabled={!kodeDiskon} onClick={cekKodeDiskon}>Cek Kode</Button>
+          </div>
+          {currentDiskon && !currentDiskon.preview && <p className="text-xs font-semibold text-[var(--danger)]">{currentDiskon.message}</p>}
+          {currentDiskon?.preview && (
+            <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <p className="font-semibold">{currentDiskon.message}</p>
+              {currentDiskon.preview.rincian.map((line) => (
+                <p key={`${line.tahap}-${line.komponen_biaya_id}`}>{line.nama} ({line.tahap === 'pendaftaran' ? 'pendaftaran' : 'daftar ulang'}): potongan {formatRupiah(line.nominal_diskon)}</p>
+              ))}
+              <p>Biaya pendaftaran setelah potongan: <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</strong></p>
+            </div>
+          )}
         </section>
 
         <section className="card space-y-4 p-5">

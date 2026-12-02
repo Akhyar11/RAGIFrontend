@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -49,6 +49,7 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useProdiTersedia } from '@/hooks/useProdiTersedia';
 import { spmbService, PendaftaranCalonMhs, PendaftaranBerkas } from '@/services/spmb.service';
 import { spmbPaymentService } from '@/services/spmb-payment.service';
 import { openMidtransSnap } from '@/lib/spmb/midtrans-snap';
@@ -692,14 +693,15 @@ export default function RegistrasiSpmbPage() {
           String(option.value) === String(p.kewarganegaraan_id || '') ||
           option.code === String(p.kewarganegaraan || '').toUpperCase()
         );
-        setDiscountLocked(Boolean(tagihan?.tagihan || discountUsage?.tagihan_id));
+        setDiscountLocked(Boolean(tagihan?.tagihan || discountUsage));
 
         const savedJalurId = p.jalur_masuk_id ?? p.gelombang_penerimaan?.jalur_masuk_id;
         const jalurId = savedJalurId ? String(savedJalurId) : '';
         if (jalurId) {
-          await fetchGelombang(jalurId);
+          await fetchGelombang(jalurId, p.program_studi_id || undefined);
         }
 
+        savedProdiRef.current = p.program_studi_id ? String(p.program_studi_id) : '';
         reset({
           jalur_id: jalurId,
           gelombang_id: p.gelombang_id ? String(p.gelombang_id) : '',
@@ -1039,8 +1041,8 @@ export default function RegistrasiSpmbPage() {
   }, [suksesData]);
 
   useEffect(() => {
-    if (selectedJalur) {
-      fetchGelombang(selectedJalur).then((options: SelectOption[]) => {
+    if (selectedJalur && selectedProdi) {
+      fetchGelombang(selectedJalur, selectedProdi).then((options: SelectOption[]) => {
         const currentGelombang = getValues('gelombang_id');
         const isValid = options.some((opt) => opt.value === String(currentGelombang));
         // Otomatis hanya bila tepat satu gelombang yang cocok; selain itu pengguna memilih sendiri.
@@ -1052,7 +1054,20 @@ export default function RegistrasiSpmbPage() {
       setGelombangOptions([]);
       setValue('gelombang_id', '');
     }
-  }, [selectedJalur]);
+  }, [selectedJalur, selectedProdi]);
+
+  // Pilihan 1 hanya prodi yang punya gelombang untuk jalur ini (prodi tersimpan tetap ditampilkan).
+  const prodiTersedia = useProdiTersedia(String(selectedJalur || ''), 'online');
+  const savedProdiRef = useRef('');
+  const prodiPilihan1Options = prodiTersedia
+    ? prodiOptions.filter((o) => prodiTersedia.has(String(o.value)) || String(o.value) === savedProdiRef.current)
+    : prodiOptions;
+
+  useEffect(() => {
+    if (prodiTersedia && selectedProdi && !prodiTersedia.has(String(selectedProdi)) && String(selectedProdi) !== savedProdiRef.current) {
+      setValue('program_studi_id', '');
+    }
+  }, [prodiTersedia, selectedProdi]);
 
   // Rincian beban awal pendaftaran berdasarkan Master Biaya tipe jalur + prodi
   useEffect(() => {
@@ -1102,11 +1117,10 @@ export default function RegistrasiSpmbPage() {
     }
   };
 
-  // Jalur dipilih lebih dulu: gelombang terpetakan ke jalur (aktif & dalam periode) dipakai,
-  // bila tidak ada pilihannya adalah gelombang umum yang aktif.
-  const fetchGelombang = async (jalurId: string | number): Promise<SelectOption[]> => {
+  // Gelombang ditentukan dari jalur + prodi pilihan 1 (aktif & dalam periode), yang paling spesifik.
+  const fetchGelombang = async (jalurId: string | number, prodiId?: string | number): Promise<SelectOption[]> => {
     try {
-      const result = await spmbService.resolveGelombang(jalurId, 'online');
+      const result = await spmbService.resolveGelombang(jalurId, 'online', prodiId);
       const candidates = result.mode === 'otomatis' && result.gelombang ? [result.gelombang] : result.options;
       setGelombangRaw(candidates);
       const options = candidates.map((g) => ({
@@ -1673,8 +1687,8 @@ export default function RegistrasiSpmbPage() {
                   <MapPin size={20} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">Pilihan Jalur &amp; Gelombang</h3>
-                  <p className="text-xs text-slate-500">Pilih jalur pendaftaran dan gelombang penerimaan yang dibuka.</p>
+                  <h3 className="font-bold text-slate-900 text-base">Pilihan Jalur, Prodi &amp; Gelombang</h3>
+                  <p className="text-xs text-slate-500">Pilih jalur pendaftaran, program studi, lalu gelombang penerimaan.</p>
                 </div>
               </div>
 
@@ -1695,7 +1709,24 @@ export default function RegistrasiSpmbPage() {
                   )}
                 />
 
-                {/* Gelombang Penerimaan (Terisi Otomatis Berdasarkan Jalur) */}
+                <Controller
+                  name="program_studi_id"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      label="Pilihan Program Studi Utama *"
+                      options={prodiPilihan1Options}
+                      isDisabled={!selectedJalur}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="-- Pilih Program Studi Pilihan --"
+                      error={errors.program_studi_id?.message}
+                      hint="Pilih program studi jenjang S1/D3 yang ingin Anda tuju."
+                    />
+                  )}
+                />
+
+                {/* Gelombang Penerimaan (Berdasarkan Jalur + Program Studi) */}
                 <Controller
                   name="gelombang_id"
                   control={control}
@@ -1706,39 +1737,21 @@ export default function RegistrasiSpmbPage() {
                       value={field.value}
                       onChange={field.onChange}
                       placeholder={
-                        !selectedJalur
-                          ? 'Pilih Jalur Pendaftaran terlebih dahulu'
+                        !selectedJalur || !selectedProdi
+                          ? 'Pilih Jalur dan Program Studi terlebih dahulu'
                           : gelombangOptions.length === 0
-                          ? 'Tidak ada gelombang aktif untuk jalur ini'
+                          ? 'Tidak ada gelombang aktif untuk pilihan ini'
                           : '-- Pilih Gelombang --'
                       }
-                      isDisabled={!selectedJalur || gelombangOptions.length === 0}
+                      isDisabled={!selectedJalur || !selectedProdi || gelombangOptions.length === 0}
                       error={errors.gelombang_id?.message}
                       hint={
-                        !selectedJalur
-                          ? 'Pilih jalur pendaftaran terlebih dahulu.'
+                        !selectedJalur || !selectedProdi
+                          ? 'Pilih jalur pendaftaran dan program studi terlebih dahulu.'
                           : gelombangOptions.length === 0
-                          ? 'Belum ada gelombang pendaftaran aktif untuk jalur ini.'
-                          : 'Gelombang pendaftaran otomatis terpilih sesuai jalur.'
+                          ? 'Belum ada gelombang pendaftaran aktif untuk jalur dan program studi ini.'
+                          : 'Gelombang disesuaikan dengan jalur dan program studi.'
                       }
-                    />
-                  )}
-                />
-              </div>
-
-              <div>
-                <Controller
-                  name="program_studi_id"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Pilihan Program Studi Utama *"
-                      options={prodiOptions}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="-- Pilih Program Studi Pilihan --"
-                      error={errors.program_studi_id?.message}
-                      hint="Pilih program studi jenjang S1/D3 yang ingin Anda tuju."
                     />
                   )}
                 />
@@ -1788,6 +1801,12 @@ export default function RegistrasiSpmbPage() {
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-1">
                     <p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={15} />{discountCheck.message}</p>
                     <p>Potongan: <strong>Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</strong></p>
+                    {Number(discountCheck.preview.nominal_diskon_daftar_ulang) > 0 && (
+                      <p>Perkiraan potongan saat daftar ulang: <strong>Rp {Number(discountCheck.preview.nominal_diskon_daftar_ulang).toLocaleString('id-ID')}</strong></p>
+                    )}
+                    {(discountCheck.preview.rincian || []).map((line) => (
+                      <p key={`${line.tahap}-${line.komponen_biaya_id}`}>{line.nama} ({line.tahap === 'pendaftaran' ? 'pendaftaran' : 'daftar ulang'}): Rp {Number(line.nominal_diskon).toLocaleString('id-ID')}</p>
+                    ))}
                     <p>Total komponen pendaftaran setelah potongan: <strong>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</strong></p>
                   </div>
                 )}

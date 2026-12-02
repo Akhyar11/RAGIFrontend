@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatRupiah } from '@/lib/utils';
+import { formatAturanDiskon } from '@/lib/spmb/discount-options';
 import { spmbService } from '@/services/spmb.service';
 import type { SpmbKodeDiskon } from '@/types/spmb.types';
 
@@ -78,7 +79,7 @@ export default function DetailKodeDiskonPage({ params }: { params: Promise<{ id:
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         title={`Detail Kode Diskon ${kodeDiskon.kode}`}
-        description="Informasi nilai diskon, kuota klaim, dan masa berlaku."
+        description="Informasi diskon per komponen, kuota klaim, dan masa berlaku."
         action={(
           <div className="flex gap-2">
             <Button variant="outline" icon={<ArrowLeft size={16} />} onClick={goBack} style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}>
@@ -103,14 +104,11 @@ export default function DetailKodeDiskonPage({ params }: { params: Promise<{ id:
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <DetailItem label="Jenis Diskon">
-            {kodeDiskon.tipe_diskon === 'persen' ? 'Persentase' : 'Nominal'}
+          <DetailItem label="Jalur Masuk">
+            {(kodeDiskon.jalur_masuk || []).map((item) => item.nama).join(', ') || 'Semua jalur'}
           </DetailItem>
-          <DetailItem label="Nilai Diskon">
-            {kodeDiskon.tipe_diskon === 'persen' ? `${Number(kodeDiskon.nilai)}%` : formatRupiah(Number(kodeDiskon.nilai))}
-          </DetailItem>
-          <DetailItem label="Batas Potongan">
-            {kodeDiskon.maksimum_potongan === null ? 'Tanpa batas' : formatRupiah(Number(kodeDiskon.maksimum_potongan))}
+          <DetailItem label="Program Studi">
+            {(kodeDiskon.program_studi || []).map((item) => item.nama).join(', ') || 'Semua program studi'}
           </DetailItem>
           <DetailItem label="Klaim">
             {kodeDiskon.batas_penggunaan === null ? `${usageCount} klaim tanpa batas kuota` : `${usageCount} dari ${kodeDiskon.batas_penggunaan} klaim`}
@@ -129,8 +127,22 @@ export default function DetailKodeDiskonPage({ params }: { params: Promise<{ id:
           </DetailItem>
         </div>
 
+        <div className="mt-6 space-y-2">
+          <p className="text-2xs font-medium uppercase tracking-wide text-slate-500">Diskon per Komponen</p>
+          {(kodeDiskon.items || []).length === 0 && <p className="text-xs text-slate-500">Belum ada aturan komponen; kode tidak dapat dipakai.</p>}
+          {(kodeDiskon.items || []).map((item) => (
+            <div key={item.komponen_biaya_id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs">
+              <span className="font-semibold text-slate-800">{item.komponen_biaya?.nama}</span>
+              <span className="text-slate-700">
+                {formatAturanDiskon(item)}
+                {item.maksimum_potongan !== null && ` (maks. ${formatRupiah(Number(item.maksimum_potongan))})`}
+              </span>
+            </div>
+          ))}
+        </div>
+
         <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-          Diskon diterapkan pada komponen biaya SPMB yang ditandai sebagai beban pendaftaran. Kuota klaim dihitung saat kode diterapkan ke tagihan pendaftaran.
+          Komponen beban pendaftaran dipotong pada invoice pendaftaran, komponen daftar ulang pada tagihan daftar ulang. Kuota klaim dihitung saat kode diterapkan ke tagihan pendaftaran.
         </div>
       </div>
     </div>

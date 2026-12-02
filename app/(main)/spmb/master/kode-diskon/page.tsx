@@ -16,8 +16,7 @@ import { Select } from '@/components/ui/Select';
 import { spmbService } from '@/services/spmb.service';
 import type { PaginationMeta } from '@/types/api.types';
 import type { SpmbKodeDiskon } from '@/types/spmb.types';
-import { formatRupiah } from '@/lib/utils';
-import { SPMB_DISCOUNT_TYPE_OPTIONS } from '@/lib/spmb/discount-options';
+import { SPMB_DISCOUNT_TYPE_OPTIONS, formatAturanDiskon } from '@/lib/spmb/discount-options';
 
 export default function MasterKodeDiskonPage() {
   const router = useRouter();
@@ -30,11 +29,7 @@ export default function MasterKodeDiskonPage() {
   const statusQ = searchParams.get('is_active') || '';
   const berlakuMulaiQ = searchParams.get('berlaku_mulai') || '';
   const berlakuSampaiQ = searchParams.get('berlaku_sampai') || '';
-  const nilaiMinQ = searchParams.get('nilai_min') || '';
-  const nilaiMaxQ = searchParams.get('nilai_max') || '';
-  const maksimumPotonganMinQ = searchParams.get('maksimum_potongan_min') || '';
-  const maksimumPotonganMaxQ = searchParams.get('maksimum_potongan_max') || '';
-  const potonganStatusQ = searchParams.get('potongan_status') || '';
+  const komponenQ = searchParams.get('komponen_biaya_id') || '';
   const kuotaStatusQ = searchParams.get('kuota_status') || '';
   const sortByQ = searchParams.get('sort_by') || 'kode';
   const sortOrderQ = searchParams.get('sort_order') || 'asc';
@@ -48,11 +43,8 @@ export default function MasterKodeDiskonPage() {
   const [filterStatus, setFilterStatus] = useState(statusQ);
   const [filterBerlakuMulai, setFilterBerlakuMulai] = useState(berlakuMulaiQ);
   const [filterBerlakuSampai, setFilterBerlakuSampai] = useState(berlakuSampaiQ);
-  const [filterNilaiMin, setFilterNilaiMin] = useState(nilaiMinQ);
-  const [filterNilaiMax, setFilterNilaiMax] = useState(nilaiMaxQ);
-  const [filterMaksimumPotonganMin, setFilterMaksimumPotonganMin] = useState(maksimumPotonganMinQ);
-  const [filterMaksimumPotonganMax, setFilterMaksimumPotonganMax] = useState(maksimumPotonganMaxQ);
-  const [filterPotonganStatus, setFilterPotonganStatus] = useState(potonganStatusQ);
+  const [filterKomponen, setFilterKomponen] = useState(komponenQ);
+  const [komponenList, setKomponenList] = useState<Array<{ id: number; kode: string; nama: string }>>([]);
   const [filterKuotaStatus, setFilterKuotaStatus] = useState(kuotaStatusQ);
   const [filterSortBy, setFilterSortBy] = useState(sortByQ);
   const [filterSortOrder, setFilterSortOrder] = useState(sortOrderQ);
@@ -79,11 +71,7 @@ export default function MasterKodeDiskonPage() {
         is_active: statusQ || undefined,
         berlaku_mulai: berlakuMulaiQ || undefined,
         berlaku_sampai: berlakuSampaiQ || undefined,
-        nilai_min: nilaiMinQ || undefined,
-        nilai_max: nilaiMaxQ || undefined,
-        maksimum_potongan_min: maksimumPotonganMinQ || undefined,
-        maksimum_potongan_max: maksimumPotonganMaxQ || undefined,
-        potongan_status: potonganStatusQ || undefined,
+        komponen_biaya_id: komponenQ || undefined,
         kuota_status: kuotaStatusQ || undefined,
         sort_by: sortByQ,
         sort_order: sortOrderQ,
@@ -95,7 +83,7 @@ export default function MasterKodeDiskonPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, perPage, searchQ, tipeQ, statusQ, berlakuMulaiQ, berlakuSampaiQ, nilaiMinQ, nilaiMaxQ, maksimumPotonganMinQ, maksimumPotonganMaxQ, potonganStatusQ, kuotaStatusQ, sortByQ, sortOrderQ]);
+  }, [page, perPage, searchQ, tipeQ, statusQ, berlakuMulaiQ, berlakuSampaiQ, komponenQ, kuotaStatusQ, sortByQ, sortOrderQ]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => {
@@ -104,18 +92,20 @@ export default function MasterKodeDiskonPage() {
     setFilterStatus(statusQ);
     setFilterBerlakuMulai(berlakuMulaiQ);
     setFilterBerlakuSampai(berlakuSampaiQ);
-    setFilterNilaiMin(nilaiMinQ);
-    setFilterNilaiMax(nilaiMaxQ);
-    setFilterMaksimumPotonganMin(maksimumPotonganMinQ);
-    setFilterMaksimumPotonganMax(maksimumPotonganMaxQ);
-    setFilterPotonganStatus(potonganStatusQ);
+    setFilterKomponen(komponenQ);
     setFilterKuotaStatus(kuotaStatusQ);
     setFilterSortBy(sortByQ);
     setFilterSortOrder(sortOrderQ);
-  }, [searchQ, tipeQ, statusQ, berlakuMulaiQ, berlakuSampaiQ, nilaiMinQ, nilaiMaxQ, maksimumPotonganMinQ, maksimumPotonganMaxQ, potonganStatusQ, kuotaStatusQ, sortByQ, sortOrderQ]);
+  }, [searchQ, tipeQ, statusQ, berlakuMulaiQ, berlakuSampaiQ, komponenQ, kuotaStatusQ, sortByQ, sortOrderQ]);
+
+  useEffect(() => {
+    spmbService.getKomponenBiayaList({ limit: 100 })
+      .then((res) => setKomponenList(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => toast.error('Gagal memuat komponen biaya.'));
+  }, []);
 
   const handleApplyFilter = () => {
-    updateURLParams({ page: 1, search: filterSearch.trim(), tipe_diskon: filterTipe, is_active: filterStatus, berlaku_mulai: filterBerlakuMulai, berlaku_sampai: filterBerlakuSampai, nilai_min: filterNilaiMin, nilai_max: filterNilaiMax, maksimum_potongan_min: filterMaksimumPotonganMin, maksimum_potongan_max: filterMaksimumPotonganMax, potongan_status: filterPotonganStatus, kuota_status: filterKuotaStatus, sort_by: filterSortBy, sort_order: filterSortOrder });
+    updateURLParams({ page: 1, search: filterSearch.trim(), tipe_diskon: filterTipe, is_active: filterStatus, berlaku_mulai: filterBerlakuMulai, berlaku_sampai: filterBerlakuSampai, komponen_biaya_id: filterKomponen, kuota_status: filterKuotaStatus, sort_by: filterSortBy, sort_order: filterSortOrder });
     setShowFilter(false);
   };
 
@@ -125,15 +115,11 @@ export default function MasterKodeDiskonPage() {
     setFilterStatus('');
     setFilterBerlakuMulai('');
     setFilterBerlakuSampai('');
-    setFilterNilaiMin('');
-    setFilterNilaiMax('');
-    setFilterMaksimumPotonganMin('');
-    setFilterMaksimumPotonganMax('');
-    setFilterPotonganStatus('');
+    setFilterKomponen('');
     setFilterKuotaStatus('');
     setFilterSortBy('kode');
     setFilterSortOrder('asc');
-    updateURLParams({ page: 1, search: '', tipe_diskon: '', is_active: '', berlaku_mulai: '', berlaku_sampai: '', nilai_min: '', nilai_max: '', maksimum_potongan_min: '', maksimum_potongan_max: '', potongan_status: '', kuota_status: '', sort_by: 'kode', sort_order: 'asc' });
+    updateURLParams({ page: 1, search: '', tipe_diskon: '', is_active: '', berlaku_mulai: '', berlaku_sampai: '', komponen_biaya_id: '', kuota_status: '', sort_by: 'kode', sort_order: 'asc' });
     setShowFilter(false);
   };
 
@@ -158,12 +144,15 @@ export default function MasterKodeDiskonPage() {
       render: (row) => <div><div className="font-mono text-xs font-bold text-slate-900">{row.kode}</div><div className="text-2xs text-slate-500">{row.nama}</div></div>,
     },
     {
-      key: 'tipe_diskon', label: 'Nilai Diskon', sortable: true,
-      render: (row) => <div className="text-xs font-semibold text-slate-800">{row.tipe_diskon === 'persen' ? `${Number(row.nilai)}%` : formatRupiah(Number(row.nilai))}<div className="text-2xs font-normal text-slate-500">{SPMB_DISCOUNT_TYPE_OPTIONS.find((option) => option.value === row.tipe_diskon)?.label}</div></div>,
-    },
-    {
-      key: 'maksimum_potongan', label: 'Batas Potongan',
-      render: (row) => <span className="text-xs text-slate-700">{row.maksimum_potongan ? formatRupiah(Number(row.maksimum_potongan)) : 'Tanpa batas'}</span>,
+      key: 'items', label: 'Diskon per Komponen',
+      render: (row) => (
+        <div className="space-y-0.5 text-xs text-slate-800">
+          {(row.items || []).length === 0 && <span className="text-slate-500">Belum diatur</span>}
+          {(row.items || []).map((item) => (
+            <div key={item.komponen_biaya_id}>{item.komponen_biaya?.nama}: <strong>{formatAturanDiskon(item)}</strong></div>
+          ))}
+        </div>
+      ),
     },
     {
       key: 'penggunaan_count', label: 'Klaim',
@@ -201,7 +190,7 @@ export default function MasterKodeDiskonPage() {
     <div className="animate-fade-in space-y-6">
       <PageHeader
         title="Master Kode Diskon SPMB"
-        description="Kelola kode diskon yang hanya mengurangi komponen biaya dengan beban pendaftaran."
+        description="Kelola kode diskon yang mengurangi komponen biaya tertentu pada pendaftaran maupun daftar ulang."
         action={<div className="flex gap-2">
           <Button variant="outline" icon={<Filter size={16} />} onClick={() => setShowFilter(true)} style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}>Filter</Button>
           <Button icon={<Plus size={16} />} onClick={() => router.push('/spmb/master/kode-diskon/create')} style={{ backgroundColor: 'var(--module-primary)', borderColor: 'var(--module-primary)' }}>Tambah Kode</Button>
@@ -223,20 +212,12 @@ export default function MasterKodeDiskonPage() {
           <Input label="Cari Kode atau Nama" value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} placeholder="Ketik kode atau nama diskon" />
           <Select label="Jenis Diskon" value={filterTipe} onChange={setFilterTipe} options={[{ value: '', label: 'Semua Jenis' }, ...SPMB_DISCOUNT_TYPE_OPTIONS]} />
           <Select label="Status" value={filterStatus} onChange={setFilterStatus} options={[{ value: '', label: 'Semua Status' }, { value: '1', label: 'Aktif' }, { value: '0', label: 'Nonaktif' }]} />
-          <div className="grid grid-cols-2 gap-4">
-            <Input type="number" min="0" label="Nilai Diskon Min." value={filterNilaiMin} onChange={(event) => setFilterNilaiMin(event.target.value)} />
-            <Input type="number" min="0" label="Nilai Diskon Maks." value={filterNilaiMax} onChange={(event) => setFilterNilaiMax(event.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Input type="number" min="0" label="Batas Potongan Min." value={filterMaksimumPotonganMin} onChange={(event) => setFilterMaksimumPotonganMin(event.target.value)} />
-            <Input type="number" min="0" label="Batas Potongan Maks." value={filterMaksimumPotonganMax} onChange={(event) => setFilterMaksimumPotonganMax(event.target.value)} />
-          </div>
-          <Select label="Batas Potongan" value={filterPotonganStatus} onChange={setFilterPotonganStatus} options={[{ value: '', label: 'Semua Batas Potongan' }, { value: 'berbatas', label: 'Ada batas nominal' }, { value: 'tanpa_batas', label: 'Tanpa batas nominal' }]} />
+          <Select label="Komponen Biaya" value={filterKomponen} onChange={setFilterKomponen} options={[{ value: '', label: 'Semua Komponen' }, ...komponenList.map((k) => ({ value: String(k.id), label: `${k.kode} - ${k.nama}` }))]} />
           <Select label="Status Kuota Klaim" value={filterKuotaStatus} onChange={setFilterKuotaStatus} options={[{ value: '', label: 'Semua Status Kuota' }, { value: 'tersedia', label: 'Kuota tersedia' }, { value: 'penuh', label: 'Kuota penuh' }, { value: 'tanpa_batas', label: 'Tanpa batas klaim' }]} />
           <Input type="date" label="Berlaku Mulai" value={filterBerlakuMulai} onChange={(event) => setFilterBerlakuMulai(event.target.value)} />
           <Input type="date" label="Berlaku Sampai" value={filterBerlakuSampai} onChange={(event) => setFilterBerlakuSampai(event.target.value)} />
           <div className="grid grid-cols-2 gap-4">
-            <Select label="Urutkan Berdasarkan" value={filterSortBy} onChange={setFilterSortBy} options={[{ value: 'kode', label: 'Kode' }, { value: 'nama', label: 'Nama' }, { value: 'nilai', label: 'Nilai' }, { value: 'berlaku_sampai', label: 'Masa berlaku' }, { value: 'created_at', label: 'Tanggal dibuat' }]} />
+            <Select label="Urutkan Berdasarkan" value={filterSortBy} onChange={setFilterSortBy} options={[{ value: 'kode', label: 'Kode' }, { value: 'nama', label: 'Nama' }, { value: 'berlaku_sampai', label: 'Masa berlaku' }, { value: 'created_at', label: 'Tanggal dibuat' }]} />
             <Select label="Arah Urutan" value={filterSortOrder} onChange={setFilterSortOrder} options={[{ value: 'asc', label: 'Menaik (A-Z)' }, { value: 'desc', label: 'Menurun (Z-A)' }]} />
           </div>
         </div>

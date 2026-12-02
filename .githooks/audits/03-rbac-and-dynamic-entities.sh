@@ -115,7 +115,7 @@ EOF
 
 AI_EXIT_CODE=1
 if command -v agy &> /dev/null; then
-    AGY_OUT=$(timeout 180s agy --model gemini-3.8-flash-low --disable-slash-commands --print "$(cat "$PROMPT_FILE")" < /dev/null 2>&1)
+    AGY_OUT=$(timeout 180s agy --model gemini-4-hydrogen-low --disable-slash-commands --print "$(cat "$PROMPT_FILE")" < /dev/null 2>&1)
     AI_EXIT_CODE=$?
     RESULT="$AGY_OUT"
 fi

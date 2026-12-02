@@ -46,43 +46,66 @@ import type { Pegawai } from '@/types/simpeg.types';
 import type { PaginationMeta } from '@/types/api.types';
 
 // ── ZOD SCHEMAS ───────────────────────────────────────────────
-const sertifikasiSchema = z.object({
-  pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
-  jenis_sertifikasi_id: z.string().min(1, 'Jenis sertifikasi wajib dipilih'),
-  nama_sertifikat: z.string().min(3, 'Nama sertifikat minimal 3 karakter'),
-  bidang_studi: z.string().min(2, 'Bidang studi wajib diisi'),
-  nomor_registrasi: z.string().optional(),
-  nomor_sk: z.string().optional(),
-  tahun_sertifikasi: z.string().min(1, 'Tahun sertifikasi wajib diisi').regex(/^\d{4}$/, 'Tahun sertifikasi harus berupa 4 digit angka (contoh: 2024)'),
-  penyelenggara: z.string().min(2, 'Penyelenggara wajib diisi'),
-  tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
-});
+const terbitMasaBerlakuFields = {
+  tanggal_terbit: z.string().min(1, 'Tanggal terbit wajib diisi'),
+  masa_berlaku: z.string().min(1, 'Masa berlaku hingga wajib diisi'),
+};
 
-const tesSchema = z.object({
-  pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
-  jenis_tes_id: z.string().min(1, 'Jenis tes wajib dipilih'),
-  nama_tes: z.string().min(2, 'Nama tes wajib diisi'),
-  penyelenggara: z.string().min(2, 'Penyelenggara tes wajib diisi'),
-  tahun: z.string().min(1, 'Tahun tes wajib diisi').regex(/^\d{4}$/, 'Tahun tes harus berupa 4 digit angka (contoh: 2024)'),
-  skor: z.string().min(1, 'Skor wajib diisi').regex(/^\d+(\.\d+)?$/, 'Skor harus berupa angka (contoh: 550 atau 85.5)'),
-  masa_berlaku: z.string().optional(),
-  tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
-});
+const hasValidMasaBerlaku = (data: { tanggal_terbit: string; masa_berlaku: string }) => {
+  if (!data.tanggal_terbit || !data.masa_berlaku) return true;
+  return new Date(data.masa_berlaku) >= new Date(data.tanggal_terbit);
+};
 
-const pelatihanSchema = z.object({
-  pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
-  nama_kegiatan: z.string().min(3, 'Nama kegiatan minimal 3 karakter'),
-  jenis_pelatihan_id: z.string().optional(),
-  peran_id: z.string().min(1, 'Peran wajib dipilih'),
-  tingkat_id: z.string().optional(),
-  tanggal_mulai: z.string().min(1, 'Tanggal mulai wajib diisi'),
-  tanggal_selesai: z.string().optional(),
-  jumlah_jam: z.string().optional().refine((val) => !val || /^\d+$/.test(val), 'Jumlah jam harus berupa angka bulat positif (contoh: 32)'),
-  penyelenggara: z.string().min(2, 'Penyelenggara wajib diisi'),
-  tempat: z.string().optional(),
-  nomor_sertifikat: z.string().optional(),
-  tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
-});
+const masaBerlakuRefineError = {
+  message: 'Masa berlaku hingga harus sama dengan atau setelah tanggal terbit',
+  path: ['masa_berlaku'],
+};
+
+const sertifikasiSchema = z
+  .object({
+    pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
+    jenis_sertifikasi_id: z.string().min(1, 'Jenis sertifikasi wajib dipilih'),
+    nama_sertifikat: z.string().min(3, 'Nama sertifikat minimal 3 karakter'),
+    bidang_studi: z.string().min(2, 'Bidang studi wajib diisi'),
+    nomor_registrasi: z.string().optional(),
+    nomor_sk: z.string().optional(),
+    tahun_sertifikasi: z.string().min(1, 'Tahun sertifikasi wajib diisi').regex(/^\d{4}$/, 'Tahun sertifikasi harus berupa 4 digit angka (contoh: 2024)'),
+    ...terbitMasaBerlakuFields,
+    penyelenggara: z.string().min(2, 'Penyelenggara wajib diisi'),
+    tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
+  })
+  .refine(hasValidMasaBerlaku, masaBerlakuRefineError);
+
+const tesSchema = z
+  .object({
+    pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
+    jenis_tes_id: z.string().min(1, 'Jenis tes wajib dipilih'),
+    nama_tes: z.string().min(2, 'Nama tes wajib diisi'),
+    penyelenggara: z.string().min(2, 'Penyelenggara tes wajib diisi'),
+    tahun: z.string().min(1, 'Tahun tes wajib diisi').regex(/^\d{4}$/, 'Tahun tes harus berupa 4 digit angka (contoh: 2024)'),
+    skor: z.string().min(1, 'Skor wajib diisi').regex(/^\d+(\.\d+)?$/, 'Skor harus berupa angka (contoh: 550 atau 85.5)'),
+    ...terbitMasaBerlakuFields,
+    tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
+  })
+  .refine(hasValidMasaBerlaku, masaBerlakuRefineError);
+
+const pelatihanSchema = z
+  .object({
+    pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
+    nama_kegiatan: z.string().min(3, 'Nama kegiatan minimal 3 karakter'),
+    jenis_pelatihan_id: z.string().optional(),
+    peran_id: z.string().min(1, 'Peran wajib dipilih'),
+    tingkat_id: z.string().optional(),
+    tanggal_mulai: z.string().min(1, 'Tanggal mulai wajib diisi'),
+    tanggal_selesai: z.string().optional(),
+    ...terbitMasaBerlakuFields,
+    jumlah_jam: z.string().optional().refine((val) => !val || /^\d+$/.test(val), 'Jumlah jam harus berupa angka bulat positif (contoh: 32)'),
+    penyelenggara: z.string().min(2, 'Penyelenggara wajib diisi'),
+    tempat: z.string().optional(),
+    nomor_sertifikat: z.string().optional(),
+    tautan: z.string().url('URL tidak valid').optional().or(z.literal('')),
+  })
+  .refine(hasValidMasaBerlaku, masaBerlakuRefineError);
 
 export default function KompetensiPage() {
   const router = useRouter();
@@ -130,6 +153,8 @@ export default function KompetensiPage() {
       nomor_registrasi: '',
       nomor_sk: '',
       tahun_sertifikasi: new Date().getFullYear().toString(),
+      tanggal_terbit: '',
+      masa_berlaku: '',
       penyelenggara: '',
       tautan: '',
     },
@@ -144,6 +169,7 @@ export default function KompetensiPage() {
       penyelenggara: '',
       tahun: new Date().getFullYear().toString(),
       skor: '',
+      tanggal_terbit: '',
       masa_berlaku: '',
       tautan: '',
     },
@@ -159,6 +185,8 @@ export default function KompetensiPage() {
       tingkat_id: '',
       tanggal_mulai: '',
       tanggal_selesai: '',
+      tanggal_terbit: '',
+      masa_berlaku: '',
       jumlah_jam: '',
       penyelenggara: '',
       tempat: '',
@@ -242,6 +270,8 @@ export default function KompetensiPage() {
         nomor_registrasi: '',
         nomor_sk: '',
         tahun_sertifikasi: new Date().getFullYear().toString(),
+        tanggal_terbit: '',
+        masa_berlaku: '',
         penyelenggara: '',
         tautan: '',
       });
@@ -253,6 +283,7 @@ export default function KompetensiPage() {
         penyelenggara: '',
         tahun: new Date().getFullYear().toString(),
         skor: '',
+        tanggal_terbit: '',
         masa_berlaku: '',
         tautan: '',
       });
@@ -265,6 +296,8 @@ export default function KompetensiPage() {
         tingkat_id: masters?.tingkat_kegiatan?.[0]?.id.toString() || '',
         tanggal_mulai: '',
         tanggal_selesai: '',
+        tanggal_terbit: '',
+        masa_berlaku: '',
         jumlah_jam: '',
         penyelenggara: '',
         tempat: '',
@@ -289,6 +322,8 @@ export default function KompetensiPage() {
         nomor_registrasi: item.nomor_registrasi || '',
         nomor_sk: item.nomor_sk || '',
         tahun_sertifikasi: item.tahun_sertifikasi.toString(),
+        tanggal_terbit: item.tanggal_terbit ? item.tanggal_terbit.substring(0, 10) : '',
+        masa_berlaku: item.masa_berlaku ? item.masa_berlaku.substring(0, 10) : '',
         penyelenggara: item.penyelenggara,
         tautan: item.tautan || '',
       });
@@ -300,7 +335,8 @@ export default function KompetensiPage() {
         penyelenggara: item.penyelenggara,
         tahun: item.tahun.toString(),
         skor: item.skor.toString(),
-        masa_berlaku: item.masa_berlaku || '',
+        tanggal_terbit: item.tanggal_terbit ? item.tanggal_terbit.substring(0, 10) : '',
+        masa_berlaku: item.masa_berlaku ? item.masa_berlaku.substring(0, 10) : '',
         tautan: item.tautan || '',
       });
     } else {
@@ -312,6 +348,8 @@ export default function KompetensiPage() {
         tingkat_id: item.tingkat_id?.toString() || '',
         tanggal_mulai: item.tanggal_mulai ? item.tanggal_mulai.substring(0, 10) : '',
         tanggal_selesai: item.tanggal_selesai ? item.tanggal_selesai.substring(0, 10) : '',
+        tanggal_terbit: item.tanggal_terbit ? item.tanggal_terbit.substring(0, 10) : '',
+        masa_berlaku: item.masa_berlaku ? item.masa_berlaku.substring(0, 10) : '',
         jumlah_jam: item.jumlah_jam?.toString() || '',
         penyelenggara: item.penyelenggara,
         tempat: item.tempat || '',
@@ -432,11 +470,13 @@ export default function KompetensiPage() {
     },
     {
       key: 'tahun_sertifikasi',
-      label: 'Tahun & Lembaga',
+      label: 'Tahun & Masa Berlaku',
       render: (row) => (
         <div>
-          <div className="font-bold text-slate-800">{row.tahun_sertifikasi}</div>
-          <div className="text-xs text-slate-500">{row.penyelenggara}</div>
+          <div className="font-bold text-slate-800">{row.tahun_sertifikasi} • {row.penyelenggara}</div>
+          <div className="text-2xs text-slate-500">
+            Terbit: {row.tanggal_terbit ? row.tanggal_terbit.substring(0, 10) : '-'} • Berlaku: {row.masa_berlaku ? row.masa_berlaku.substring(0, 10) : '-'}
+          </div>
         </div>
       ),
     },
@@ -520,11 +560,13 @@ export default function KompetensiPage() {
     },
     {
       key: 'tahun',
-      label: 'Tahun & Penyelenggara',
+      label: 'Tahun & Masa Berlaku',
       render: (row) => (
         <div>
-          <div className="font-semibold text-slate-800">{row.tahun}</div>
-          <div className="text-xs text-slate-500">{row.penyelenggara}</div>
+          <div className="font-semibold text-slate-800">{row.tahun} • {row.penyelenggara}</div>
+          <div className="text-2xs text-slate-500">
+            Terbit: {row.tanggal_terbit ? row.tanggal_terbit.substring(0, 10) : '-'} • Berlaku: {row.masa_berlaku ? row.masa_berlaku.substring(0, 10) : '-'}
+          </div>
         </div>
       ),
     },
@@ -613,16 +655,17 @@ export default function KompetensiPage() {
     },
     {
       key: 'tanggal',
-      label: 'Jadwal & Durasi',
+      label: 'Jadwal & Masa Berlaku',
       render: (row) => (
         <div>
           <div className="text-xs font-semibold text-slate-800 flex items-center gap-1">
             <Calendar size={12} className="text-slate-400" />
             {row.tanggal_mulai ? row.tanggal_mulai.substring(0, 10) : '-'}
+            {row.jumlah_jam ? ` (${row.jumlah_jam} JP)` : ''}
           </div>
-          {row.jumlah_jam && (
-            <div className="text-2xs text-slate-500 mt-0.5">{row.jumlah_jam} Jam Pelajaran (JP)</div>
-          )}
+          <div className="text-2xs text-slate-500 mt-0.5">
+            Terbit: {row.tanggal_terbit ? row.tanggal_terbit.substring(0, 10) : '-'} • Berlaku: {row.masa_berlaku ? row.masa_berlaku.substring(0, 10) : '-'}
+          </div>
         </div>
       ),
     },
@@ -945,6 +988,22 @@ export default function KompetensiPage() {
               />
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="Tanggal Terbit *"
+                type="date"
+                {...formSertifikasi.register('tanggal_terbit')}
+                error={formSertifikasi.formState.errors.tanggal_terbit?.message}
+              />
+
+              <Input
+                label="Masa Berlaku Hingga *"
+                type="date"
+                {...formSertifikasi.register('masa_berlaku')}
+                error={formSertifikasi.formState.errors.masa_berlaku?.message}
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Unggah Berkas Sertifikat (PDF / Gambar, Maks. 10MB)
@@ -1047,11 +1106,21 @@ export default function KompetensiPage() {
               />
             </div>
 
-            <Input
-              label="Masa Berlaku Hingga"
-              type="date"
-              {...formTes.register('masa_berlaku')}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="Tanggal Terbit *"
+                type="date"
+                {...formTes.register('tanggal_terbit')}
+                error={formTes.formState.errors.tanggal_terbit?.message}
+              />
+
+              <Input
+                label="Masa Berlaku Hingga *"
+                type="date"
+                {...formTes.register('masa_berlaku')}
+                error={formTes.formState.errors.masa_berlaku?.message}
+              />
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -1196,6 +1265,22 @@ export default function KompetensiPage() {
               placeholder="Contoh: 104/PEKERTI/LP3M/2026"
               {...formPelatihan.register('nomor_sertifikat')}
             />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="Tanggal Terbit *"
+                type="date"
+                {...formPelatihan.register('tanggal_terbit')}
+                error={formPelatihan.formState.errors.tanggal_terbit?.message}
+              />
+
+              <Input
+                label="Masa Berlaku Hingga *"
+                type="date"
+                {...formPelatihan.register('masa_berlaku')}
+                error={formPelatihan.formState.errors.masa_berlaku?.message}
+              />
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">

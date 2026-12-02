@@ -31,7 +31,7 @@ interface OptionType {
 const dokumenSchema = z.object({
   pegawai_id: z.string().min(1, 'Pegawai wajib dipilih'),
   nama_dokumen: z.string().min(1, 'Judul / Nama Dokumen wajib diisi'),
-  jenis_dokumen: z.enum(['sk', 'ijazah', 'serdos', 'sertifikat', 'ktp', 'kk', 'lainnya'], {
+  jenis_dokumen: z.enum(['ijazah', 'ktp', 'kk'], {
     message: 'Jenis Dokumen wajib dipilih',
   }),
 });
@@ -401,7 +401,7 @@ export default function DokumenPage() {
       <div className="animate-fade-in space-y-6">
         <PageHeader
           title="Manajemen Dokumen E-File Digital"
-          description="Arsip Surat Keputusan (SK), Ijazah, Transkrip, KTP, KK, dan Sertifikat Kepegawaian"
+          description="Arsip Ijazah, KTP, dan Kartu Keluarga (KK) Pegawai"
         />
         <div className="card p-6 text-center">
           <ShieldAlert size={56} color="var(--danger)" className="mx-auto mb-4" />
@@ -420,7 +420,7 @@ export default function DokumenPage() {
     <div className="animate-fade-in space-y-6">
       <PageHeader
         title="Manajemen Dokumen E-File Digital"
-        description="Arsip Surat Keputusan (SK), Ijazah, Transkrip, KTP, KK, dan Sertifikat Kepegawaian (Restricted Access)"
+        description="Arsip Ijazah, KTP, dan Kartu Keluarga (KK) Pegawai (Restricted Access)"
         action={
           <div className="flex gap-2">
             <Button
@@ -484,13 +484,9 @@ export default function DokumenPage() {
             }}
             options={[
               { value: '', label: 'Semua Jenis Dokumen' },
-              { value: 'sk', label: 'Surat Keputusan (SK)' },
-              { value: 'ijazah', label: 'Ijazah & Transkrip' },
-              { value: 'serdos', label: 'Sertifikat Dosen (Serdos)' },
-              { value: 'sertifikat', label: 'Sertifikat Pelatihan / Keahlian' },
-              { value: 'ktp', label: 'KTP / NIK' },
+              { value: 'ijazah', label: 'Ijazah' },
+              { value: 'ktp', label: 'KTP' },
               { value: 'kk', label: 'Kartu Keluarga (KK)' },
-              { value: 'lainnya', label: 'Dokumen Pendukung Lainnya' },
             ]}
           />
 
@@ -611,13 +607,9 @@ export default function DokumenPage() {
                   onChange={field.onChange}
                   error={errors.jenis_dokumen?.message}
                   options={[
-                    { value: 'sk', label: 'Surat Keputusan (SK)' },
-                    { value: 'ijazah', label: 'Ijazah & Transkrip' },
-                    { value: 'serdos', label: 'Sertifikat Dosen (Serdos)' },
-                    { value: 'sertifikat', label: 'Sertifikat Pelatihan / Keahlian' },
-                    { value: 'ktp', label: 'KTP / NIK' },
+                    { value: 'ijazah', label: 'Ijazah' },
+                    { value: 'ktp', label: 'KTP' },
                     { value: 'kk', label: 'Kartu Keluarga (KK)' },
-                    { value: 'lainnya', label: 'Dokumen Pendukung Lainnya' },
                   ]}
                 />
               )}

@@ -120,6 +120,16 @@ export const simpegService = {
     return data;
   },
 
+  updateJabatanFungsional: async (id: number, payload: Partial<JabatanFungsionalAkademik>): Promise<ApiResponse<JabatanFungsionalAkademik>> => {
+    const { data } = await apiClient.put<ApiResponse<JabatanFungsionalAkademik>>(`/simpeg/jabatan-fungsional/${id}`, payload);
+    return data;
+  },
+
+  deleteJabatanFungsional: async (id: number): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(`/simpeg/jabatan-fungsional/${id}`);
+    return data;
+  },
+
   getGolonganPangkatOptions: async (): Promise<ApiResponse<{ id: number; value: string; label: string; pangkat?: string; ruang?: string }[]>> => {
     const { data } = await apiClient.get<ApiResponse<any>>('/simpeg/jabatan-fungsional/master/golongan');
     return data;

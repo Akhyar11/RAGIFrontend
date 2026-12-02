@@ -152,20 +152,6 @@ export default function JabatanAkademikDosenPage() {
       },
     },
     {
-      key: 'tmt_selesai',
-      label: 'TMT Selesai',
-      render: (u) => {
-        if (!u.tanggal_selesai_berlaku) {
-          return <span className="text-2xs text-slate-400 italic">-</span>;
-        }
-        const d = new Date(u.tanggal_selesai_berlaku);
-        const formatted = isNaN(d.getTime())
-          ? u.tanggal_selesai_berlaku
-          : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-        return <span className="text-xs text-slate-700 font-medium">{formatted}</span>;
-      },
-    },
-    {
       key: 'berkas_sk',
       label: 'Berkas SK',
       render: (u) => {
@@ -305,7 +291,6 @@ export default function JabatanAkademikDosenPage() {
               options={[
                 { value: 'created_at', label: 'Tanggal Input' },
                 { value: 'tanggal_mulai_berlaku', label: 'TMT Mulai' },
-                { value: 'tanggal_selesai_berlaku', label: 'TMT Selesai' },
                 { value: 'nomor_sk', label: 'Nomor SK' },
                 { value: 'id', label: 'ID' },
               ]}

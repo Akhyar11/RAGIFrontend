@@ -20,26 +20,12 @@ import { simpegService } from '@/services/simpeg.service';
 import { useAuth } from '@/hooks/useAuth';
 import type { JabatanFungsionalAkademik, Pegawai } from '@/types/simpeg.types';
 
-const jadCreateSchema = z
-  .object({
-    pegawai_id: z.string().min(1, 'Dosen wajib dipilih'),
-    jafung_tujuan_id: z.string().min(1, 'Jabatan Akademik wajib dipilih'),
-    nomor_sk: z.string().min(1, 'Nomor SK wajib diisi'),
-    tanggal_mulai_berlaku: z.string().min(1, 'Tanggal mulai berlaku (TMT) wajib diisi'),
-    tanggal_selesai_berlaku: z.string().optional(),
-  })
-  .refine(
-    (data) => {
-      if (data.tanggal_mulai_berlaku && data.tanggal_selesai_berlaku) {
-        return new Date(data.tanggal_selesai_berlaku) >= new Date(data.tanggal_mulai_berlaku);
-      }
-      return true;
-    },
-    {
-      message: 'Tanggal selesai berlaku harus sama dengan atau setelah tanggal mulai berlaku',
-      path: ['tanggal_selesai_berlaku'],
-    }
-  );
+const jadCreateSchema = z.object({
+  pegawai_id: z.string().min(1, 'Dosen wajib dipilih'),
+  jafung_tujuan_id: z.string().min(1, 'Jabatan Akademik wajib dipilih'),
+  nomor_sk: z.string().min(1, 'Nomor SK wajib diisi'),
+  tanggal_mulai_berlaku: z.string().min(1, 'Tanggal mulai berlaku (TMT) wajib diisi'),
+});
 
 type JadCreateFormValues = z.infer<typeof jadCreateSchema>;
 
@@ -72,15 +58,17 @@ export default function CreateUsulanJafungPage() {
       jafung_tujuan_id: '',
       nomor_sk: '',
       tanggal_mulai_berlaku: '',
-      tanggal_selesai_berlaku: '',
     },
   });
 
-  // Fetch daftar master JAD
+  // Fetch daftar master JAD terurut nomor urut
   useEffect(() => {
     const fetchMaster = async () => {
       try {
-        const res = await simpegService.getJabatanFungsionalList();
+        const res = await simpegService.getJabatanFungsionalList({
+          sort_by: 'urutan',
+          sort_dir: 'asc',
+        });
         setJafungList(res.data || []);
       } catch (err) {
         console.error('Gagal memuat daftar jabatan fungsional', err);
@@ -180,9 +168,6 @@ export default function CreateUsulanJafungPage() {
       formData.append('jafung_tujuan_id', values.jafung_tujuan_id);
       formData.append('nomor_sk', values.nomor_sk);
       formData.append('tanggal_mulai_berlaku', values.tanggal_mulai_berlaku);
-      if (values.tanggal_selesai_berlaku) {
-        formData.append('tanggal_selesai_berlaku', values.tanggal_selesai_berlaku);
-      }
       if (selectedFile) {
         formData.append('file_sk_hasil', selectedFile);
       }
@@ -193,7 +178,6 @@ export default function CreateUsulanJafungPage() {
     } catch (err: any) {
       const errMsg =
         err?.response?.data?.errors?.jafung_tujuan_id?.[0] ||
-        err?.response?.data?.errors?.tanggal_selesai_berlaku?.[0] ||
         err?.response?.data?.message ||
         'Gagal menyimpan data JAD';
       toast.error(errMsg);
@@ -311,7 +295,7 @@ export default function CreateUsulanJafungPage() {
               />
             </div>
 
-            {/* Bagian Kanan: TMT Mulai, TMT Selesai, dan Berkas SK */}
+            {/* Bagian Kanan: TMT Mulai dan Berkas SK */}
             <div className="space-y-4">
               <Input
                 type="date"
@@ -320,15 +304,6 @@ export default function CreateUsulanJafungPage() {
                 disabled={!selectedPegawai || isCheckingPegawai}
                 error={errors.tanggal_mulai_berlaku?.message}
                 {...register('tanggal_mulai_berlaku')}
-              />
-
-              <Input
-                type="date"
-                label="Tanggal Selesai Berlaku (TMT Selesai) - Opsional"
-                hint="Kosongkan jika SK penetapan berlaku definitif/tanpa batas waktu."
-                disabled={!selectedPegawai || isCheckingPegawai}
-                error={errors.tanggal_selesai_berlaku?.message}
-                {...register('tanggal_selesai_berlaku')}
               />
 
               <Input

@@ -607,7 +607,7 @@ export default function CutiDanIzinKerjaPage() {
     return (
       <div className="animate-fade-in space-y-6">
         <PageHeader
-          title="Pengajuan Cuti & Izin Kerja"
+          title="Pengajuan Izin Kerja"
           description="Layanan permohonan cuti tahunan/khusus dan izin jam kerja dinas/pribadi serta monitoring persetujuan SDM"
         />
         <div className="card p-6 text-center">
@@ -627,7 +627,7 @@ export default function CutiDanIzinKerjaPage() {
     <div className="animate-fade-in space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Pengajuan Cuti & Izin Kerja"
+        title="Pengajuan Izin Kerja"
         description="Layanan permohonan cuti tahunan/khusus dan izin jam kerja dinas/pribadi serta monitoring persetujuan SDM"
         action={
           <div className="flex items-center gap-2">

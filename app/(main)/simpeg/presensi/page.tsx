@@ -1374,7 +1374,7 @@ export default function PresensiPage() {
     <div className="animate-fade-in space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Presensi & Absensi Pegawai"
+        title="Presensi Kehadiran Pegawai"
         description="Monitoring log kehadiran biometrik realtime, pengelolaan rekap presensi bulanan, verifikasi persetujuan, dan otomasi cut-off presensi"
         action={
           <div className="flex gap-2">

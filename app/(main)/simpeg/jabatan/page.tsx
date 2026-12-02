@@ -52,6 +52,7 @@ const jafungSchema = z.object({
   golongan: z.string().min(1, 'Jenjang Golongan wajib dipilih'),
   angka_kredit_min: z.number().min(0, 'Min KUM minimal 0'),
   angka_kredit_max: z.number().min(0, 'Max KUM minimal 0'),
+  urutan: z.number({ message: 'Nomor urut wajib diisi' }).int('Nomor urut harus berupa bilangan bulat').min(0, 'Nomor urut minimal 0'),
 });
 
 type JafungFormValues = z.infer<typeof jafungSchema>;
@@ -82,7 +83,7 @@ export default function JabatanPage() {
   // Filter & Pagination state for Jafung
   const [searchJafung, setSearchJafung] = useState('');
   const [filterJafungGolongan, setFilterJafungGolongan] = useState('');
-  const [filterJafungSortBy, setFilterJafungSortBy] = useState('nama');
+  const [filterJafungSortBy, setFilterJafungSortBy] = useState('urutan');
   const [filterJafungSortDir, setFilterJafungSortDir] = useState<'asc' | 'desc'>('asc');
   const [pageJafung, setPageJafung] = useState(1);
   const [limitJafung, setLimitJafung] = useState(15);
@@ -125,6 +126,7 @@ export default function JabatanPage() {
 
   // Modal State for Jafung
   const [showModalJafung, setShowModalJafung] = useState(false);
+  const [editingJafung, setEditingJafung] = useState<JabatanFungsionalAkademik | null>(null);
   const [isSubmittingJafung, setIsSubmittingJafung] = useState(false);
 
   // Modal State for Golongan
@@ -179,6 +181,7 @@ export default function JabatanPage() {
       golongan: '',
       angka_kredit_min: 100,
       angka_kredit_max: 150,
+      urutan: 1,
     },
   });
 
@@ -489,29 +492,100 @@ export default function JabatanPage() {
     });
   };
 
-  const onSubmitJafung = async (values: JafungFormValues) => {
+  const handleOpenCreateJafung = () => {
     if (!canCreate) {
+      toast.error('Anda tidak memiliki permission untuk menambah JAD.');
+      return;
+    }
+    setEditingJafung(null);
+    resetJafung({
+      nama: '',
+      golongan: golonganOptions[0]?.value || '',
+      angka_kredit_min: 100,
+      angka_kredit_max: 150,
+      urutan: (metaJafung?.total ?? jafungList.length) + 1,
+    });
+    setShowModalJafung(true);
+  };
+
+  const handleOpenEditJafung = (jf: JabatanFungsionalAkademik) => {
+    if (!canUpdate) {
+      toast.error('Anda tidak memiliki permission untuk mengedit JAD.');
+      return;
+    }
+    setEditingJafung(jf);
+    resetJafung({
+      nama: jf.nama,
+      golongan: jf.golongan,
+      angka_kredit_min: jf.angka_kredit_min ?? 0,
+      angka_kredit_max: jf.angka_kredit_max ?? 0,
+      urutan: jf.urutan ?? 0,
+    });
+    setShowModalJafung(true);
+  };
+
+  const onSubmitJafung = async (values: JafungFormValues) => {
+    if (editingJafung && !canUpdate) {
+      toast.error('Akses Ditolak: Anda tidak memiliki permission mengedit JAD.');
+      return;
+    }
+    if (!editingJafung && !canCreate) {
       toast.error('Akses Ditolak: Anda tidak memiliki permission menambah JAFUNG.');
       return;
     }
 
     setIsSubmittingJafung(true);
     try {
-      await simpegService.createJabatanFungsional({
+      const payload = {
         nama: values.nama,
         golongan: values.golongan,
         angka_kredit_min: values.angka_kredit_min,
         angka_kredit_max: values.angka_kredit_max,
-      });
-      toast.success('Jabatan Fungsional Dosen berhasil ditambahkan!');
+        urutan: values.urutan,
+      };
+
+      if (editingJafung) {
+        await simpegService.updateJabatanFungsional(editingJafung.id, payload);
+        toast.success('Jabatan Akademik Dosen (JAD) berhasil diperbarui!');
+      } else {
+        await simpegService.createJabatanFungsional(payload);
+        toast.success('Jabatan Fungsional Dosen berhasil ditambahkan!');
+      }
+
       setShowModalJafung(false);
+      setEditingJafung(null);
       resetJafung();
-      loadData();
+      loadJafungData();
     } catch (err: any) {
-      toast.error(getApiErrorMessage(err, 'Gagal menambahkan Jafung'));
+      toast.error(getApiErrorMessage(err, 'Gagal menyimpan data JAD'));
     } finally {
       setIsSubmittingJafung(false);
     }
+  };
+
+  const handleDeleteJafung = (id: number, nama: string) => {
+    if (!canDelete) {
+      toast.error('Akses Ditolak: Anda tidak memiliki permission menghapus JAD.');
+      return;
+    }
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Hapus Jabatan Akademik Dosen (JAD)',
+      message: `Apakah Anda yakin ingin menghapus jenjang JAD "${nama}"? Data akan dihapus dari sistem jika tidak sedang digunakan oleh pegawai atau SK penetapan JAD.`,
+      isLoading: false,
+      onConfirm: async () => {
+        try {
+          setDeleteConfirm((prev) => ({ ...prev, isLoading: true }));
+          await simpegService.deleteJabatanFungsional(id);
+          toast.success('Jenjang JAD berhasil dihapus!');
+          setDeleteConfirm((prev) => ({ ...prev, isOpen: false, isLoading: false }));
+          loadJafungData();
+        } catch (err: any) {
+          toast.error(getApiErrorMessage(err, 'Gagal menghapus jenjang JAD'));
+          setDeleteConfirm((prev) => ({ ...prev, isLoading: false }));
+        }
+      },
+    });
   };
 
   // ── GOLONGAN CRUD HANDLERS ──
@@ -684,6 +758,11 @@ export default function JabatanPage() {
   // Columns for Jafung DataTable
   const columnsJafung: ColumnDef<JabatanFungsionalAkademik>[] = [
     {
+      key: 'urutan',
+      label: 'No. Urut',
+      render: (row) => <span className="font-mono text-slate-600">{row.urutan ?? 0}</span>,
+    },
+    {
       key: 'nama',
       label: 'Nama Jenjang JAD',
       render: (row) => <span className="font-bold text-slate-900">{row.nama}</span>,
@@ -706,6 +785,37 @@ export default function JabatanPage() {
       key: 'angka_kredit_max',
       label: 'Max KUM',
       render: (row) => <span className="font-bold text-slate-800 font-mono">{row.angka_kredit_max} KUM</span>,
+    },
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      align: 'right',
+      render: (row) => {
+        const menuItems = [];
+        if (canUpdate) {
+          menuItems.push({
+            label: 'Ubah JAD',
+            icon: <Edit2 size={14} />,
+            onClick: () => handleOpenEditJafung(row),
+          });
+        }
+        if (canDelete) {
+          menuItems.push({
+            label: 'Hapus JAD',
+            icon: <Trash2 size={14} />,
+            variant: 'danger' as const,
+            onClick: () => handleDeleteJafung(row.id, row.nama),
+          });
+        }
+
+        if (menuItems.length === 0) return '-';
+
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={menuItems} />
+          </div>
+        );
+      },
     },
   ];
 
@@ -815,7 +925,7 @@ export default function JabatanPage() {
                 icon={<Plus size={16} />}
                 onClick={() => {
                   if (activeTab === 'jabatan') handleOpenCreateJabatan();
-                  else if (activeTab === 'jafung') setShowModalJafung(true);
+                  else if (activeTab === 'jafung') handleOpenCreateJafung();
                   else handleOpenCreateGolongan();
                 }}
               >
@@ -966,7 +1076,7 @@ export default function JabatanPage() {
                 } else if (activeTab === 'jafung') {
                   setSearchJafung('');
                   setFilterJafungGolongan('');
-                  setFilterJafungSortBy('nama');
+                  setFilterJafungSortBy('urutan');
                   setFilterJafungSortDir('asc');
                   setPageJafung(1);
                 } else {
@@ -1128,6 +1238,7 @@ export default function JabatanPage() {
                 value={filterJafungSortBy}
                 onChange={(val) => setFilterJafungSortBy(val)}
                 options={[
+                  { value: 'urutan', label: 'Nomor Urut' },
                   { value: 'nama', label: 'Nama Jenjang JAFUNG' },
                   { value: 'golongan', label: 'Golongan / Pangkat' },
                   { value: 'angka_kredit_min', label: 'Min Angka Kredit' },
@@ -1298,14 +1409,23 @@ export default function JabatanPage() {
       )}
 
       {/* Modal Form Jafung (Dinamis dari Master Golongan) */}
-      {canCreate && (
+      {(canCreate || canUpdate) && (
         <Modal
           open={showModalJafung}
-          onClose={() => setShowModalJafung(false)}
-          title="Tambah Master JAD (Jabatan Akademik Dosen)"
+          onClose={() => {
+            setShowModalJafung(false);
+            setEditingJafung(null);
+          }}
+          title={editingJafung ? 'Edit Master JAD (Jabatan Akademik Dosen)' : 'Tambah Master JAD (Jabatan Akademik Dosen)'}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setShowModalJafung(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowModalJafung(false);
+                  setEditingJafung(null);
+                }}
+              >
                 Batal
               </Button>
               <Button
@@ -1314,7 +1434,7 @@ export default function JabatanPage() {
                 disabled={isSubmittingJafung}
                 form="jafung-modal-form"
               >
-                Simpan Master JAD
+                {editingJafung ? 'Simpan Perubahan' : 'Simpan Master JAD'}
               </Button>
             </>
           }
@@ -1328,20 +1448,32 @@ export default function JabatanPage() {
               {...registerJafung('nama')}
             />
 
-            <Controller
-              name="golongan"
-              control={controlJafung}
-              render={({ field }) => (
-                <Select
-                  label="Jenjang Golongan"
-                  required
-                  value={field.value}
-                  onChange={field.onChange}
-                  error={errorsJafung.golongan?.message}
-                  options={golonganOptions}
-                />
-              )}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Controller
+                name="golongan"
+                control={controlJafung}
+                render={({ field }) => (
+                  <Select
+                    label="Jenjang Golongan"
+                    required
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errorsJafung.golongan?.message}
+                    options={golonganOptions}
+                  />
+                )}
+              />
+
+              <Input
+                label="Nomor Urut"
+                type="number"
+                required
+                placeholder="Contoh: 1"
+                hint="Menentukan urutan tampil pada dropdown Unggah SK JAD"
+                error={errorsJafung.urutan?.message}
+                {...registerJafung('urutan', { valueAsNumber: true })}
+              />
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input

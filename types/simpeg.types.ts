@@ -124,6 +124,7 @@ export interface JabatanFungsionalAkademik {
   angka_kredit_max?: number | null;
   golongan: string;
   golongan_pangkat_id?: number | null;
+  urutan?: number;
   tunjangan_nominal?: number;
   created_at?: string;
   updated_at?: string;
@@ -253,7 +254,7 @@ export interface PegawaiFilterParams {
 // ENTERPRISE SIMPEG TYPES
 // ============================================================
 
-export type JenisDokumenPegawai = 'ktp' | 'kk' | 'ijazah' | 'sk' | 'serdos' | 'sertifikat' | 'lainnya';
+export type JenisDokumenPegawai = 'ijazah' | 'ktp' | 'kk';
 export type StatusVerifikasiDokumen = 'pending' | 'terverifikasi' | 'ditolak';
 
 export interface DokumenPegawai {

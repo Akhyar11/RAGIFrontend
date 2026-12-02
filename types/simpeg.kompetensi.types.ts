@@ -57,6 +57,8 @@ export interface SertifikasiDosen {
   nomor_registrasi?: string | null;
   nomor_sk?: string | null;
   tahun_sertifikasi: number;
+  tanggal_terbit?: string | null;
+  masa_berlaku?: string | null;
   penyelenggara: string;
   file_path?: string | null;
   tautan?: string | null;
@@ -74,6 +76,7 @@ export interface RiwayatTes {
   penyelenggara: string;
   tahun: number;
   skor: number;
+  tanggal_terbit?: string | null;
   masa_berlaku?: string | null;
   file_path?: string | null;
   tautan?: string | null;
@@ -92,6 +95,8 @@ export interface RiwayatPelatihan {
   tingkat_id?: number | null;
   tanggal_mulai: string;
   tanggal_selesai?: string | null;
+  tanggal_terbit?: string | null;
+  masa_berlaku?: string | null;
   jumlah_jam?: number | null;
   penyelenggara: string;
   tempat?: string | null;

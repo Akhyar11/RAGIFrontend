@@ -12,7 +12,7 @@ export default function IzinKerjaRedirectPage() {
 
   return (
     <div className="flex h-64 items-center justify-center text-sm text-slate-500">
-      Mengalihkan ke halaman Pengajuan Cuti &amp; Izin Kerja...
+      Mengalihkan ke halaman Pengajuan Izin Kerja...
     </div>
   );
 }

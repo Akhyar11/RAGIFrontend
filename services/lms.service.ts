@@ -47,6 +47,10 @@ import {
   LmsDashboardOverview,
   LmsPengaturanModul,
   LmsPublicSettings,
+  LmsTranslationConfig,
+  LmsTranslateResult,
+  LmsTranslationTestResult,
+  LmsJurnalMonitoringItem,
 } from '@/types/lms.types';
 
 export const lmsService = {
@@ -93,6 +97,30 @@ export const lmsService = {
     payload: { sumber_kelas_id: number }
   ): Promise<ApiResponse<{ imported_count: number }>> => {
     const response = await apiClient.post(`/v1/lms/kelas/${kelasId}/import-materi`, payload);
+    return response.data;
+  },
+
+  /**
+   * Salin materi dari pertemuan sumber ke pertemuan tujuan.
+   * Endpoint: POST /pertemuan/{pertemuanId}/copy-materi.
+   */
+  copyMateriPertemuan: async (
+    pertemuanId: number,
+    payload: {
+      sumber_pertemuan_id: number;
+      materi_ids?: number[];
+      copy_deskripsi?: boolean;
+      copy_files?: boolean;
+    }
+  ): Promise<
+    ApiResponse<{
+      disalin_materi: number;
+      disalin_berkas: number;
+      target_pertemuan_id: number;
+      sumber_pertemuan_id: number;
+    }>
+  > => {
+    const response = await apiClient.post(`/v1/lms/pertemuan/${pertemuanId}/copy-materi`, payload);
     return response.data;
   },
 
@@ -297,6 +325,7 @@ export const lmsService = {
       jam_mulai?: string | null;
       jam_selesai?: string | null;
       window_menit?: number;
+      dosen_pengajar_id?: number | null;
     }
   ): Promise<ApiResponse<LmsBukaSesiPresensiResponse>> => {
     const response = await apiClient.post(`/v1/lms/pertemuan/${pertemuanId}/buka-sesi`, payload);
@@ -438,6 +467,43 @@ export const lmsService = {
     payload: { bank_soal_id: number; urutan?: number; poin?: number }
   ): Promise<ApiResponse<any>> => {
     const response = await apiClient.post(`/v1/lms/quiz/${quizId}/soal`, payload);
+    return response.data;
+  },
+
+  importQuizSoal: async (
+    quizId: number,
+    payload: {
+      file: File;
+      rps_id?: number | null;
+      rps_mingguan_id?: number | null;
+      sub_cpmk_id?: number | null;
+      kategori_id?: number | null;
+      tingkat_kesulitan?: string | null;
+      poin_default?: number | null;
+    }
+  ): Promise<
+    ApiResponse<{
+      total_imported: number;
+      total_attached: number;
+      bank_soal_ids: number[];
+      quiz_soal_ids: number[];
+      rps_id: number;
+      errors: string[];
+    }>
+  > => {
+    const fd = new FormData();
+    fd.append('file', payload.file);
+    if (payload.rps_id) fd.append('rps_id', String(payload.rps_id));
+    if (payload.rps_mingguan_id) fd.append('rps_mingguan_id', String(payload.rps_mingguan_id));
+    if (payload.sub_cpmk_id) fd.append('sub_cpmk_id', String(payload.sub_cpmk_id));
+    if (payload.kategori_id) fd.append('kategori_id', String(payload.kategori_id));
+    if (payload.tingkat_kesulitan) fd.append('tingkat_kesulitan', payload.tingkat_kesulitan);
+    if (payload.poin_default !== undefined && payload.poin_default !== null) {
+      fd.append('poin_default', String(payload.poin_default));
+    }
+    const response = await apiClient.post(`/v1/lms/quiz/${quizId}/import-soal`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
   },
 
@@ -665,7 +731,17 @@ export const lmsService = {
     return response.data;
   },
 
-  listForumPost: async (topikId: number, params?: { page?: number; per_page?: number }): Promise<ApiResponse<LmsForumPost[]>> => {
+  listForumPost: async (
+    topikId: number,
+    params?: {
+      page?: number;
+      per_page?: number;
+      since?: string;
+      after_id?: number;
+      before_id?: number;
+      latest?: boolean;
+    }
+  ): Promise<ApiResponse<LmsForumPost[]>> => {
     const response = await apiClient.get(`/v1/lms/forum/${topikId}/post`, { params });
     return response.data;
   },
@@ -761,6 +837,32 @@ export const lmsService = {
     return buildExportFile(response.data, response.headers['content-disposition'], 'Rekap_Kehadiran_Prodi');
   },
 
+  cetakJurnalPerkuliahan: async (kelasId: number): Promise<LmsExportFile> => {
+    const response = await apiClient.get(`/v1/lms/kelas/${kelasId}/cetak/jurnal`, {
+      responseType: 'blob',
+    });
+    return buildExportFile(response.data, response.headers['content-disposition'], 'Jurnal_Perkuliahan');
+  },
+
+  cetakMatriksKehadiran: async (kelasId: number): Promise<LmsExportFile> => {
+    const response = await apiClient.get(`/v1/lms/kelas/${kelasId}/cetak/matriks-kehadiran`, {
+      responseType: 'blob',
+    });
+    return buildExportFile(response.data, response.headers['content-disposition'], 'Matriks_Kehadiran');
+  },
+
+  cetakRekapLintasMk: async (params: {
+    program_studi_id?: number;
+    tahun_akademik_id: number;
+    angkatan?: number;
+  }): Promise<LmsExportFile> => {
+    const response = await apiClient.get('/v1/lms/cetak/rekap-lintas-mk', {
+      params,
+      responseType: 'blob',
+    });
+    return buildExportFile(response.data, response.headers['content-disposition'], 'Rekap_Lintas_MK');
+  },
+
   exportHasilQuiz: async (quizId: number, format: LmsExportFormat = 'csv'): Promise<LmsExportFile> => {
     const response = await apiClient.get(`/v1/lms/quiz/${quizId}/export/hasil`, {
       params: { format },
@@ -783,6 +885,9 @@ export const lmsService = {
     per_page?: number;
     search?: string;
     tahun_akademik_id?: number;
+    program_studi_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
   }): Promise<ApiResponse<LmsPresensiKelasItem[]>> => {
@@ -801,6 +906,9 @@ export const lmsService = {
     pertemuan_ke?: number;
     status?: string;
     tahun_akademik_id?: number;
+    program_studi_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
   }): Promise<ApiResponse<LmsPresensiRekapItem[]>> => {
     const response = await apiClient.get<ApiResponse<LmsPresensiRekapItem[]>>(
       '/v1/lms/admin/presensi/rekap',
@@ -816,6 +924,9 @@ export const lmsService = {
     pertemuan_ke?: number;
     status?: string;
     tahun_akademik_id?: number;
+    program_studi_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
   }): Promise<LmsExportFile> => {
     const response = await apiClient.get('/v1/lms/admin/presensi/export', {
       params: { format: params?.format ?? 'csv', ...params },
@@ -831,10 +942,13 @@ export const lmsService = {
     page?: number;
     per_page?: number;
     search?: string;
+    program_studi_id?: number | string;
     prodi_id?: number | string;
     dosen_id?: number | string;
     status?: string;
     tahun_akademik_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
   }): Promise<ApiResponse<LmsKeaktifanDosenItem[]>> => {
     const response = await apiClient.get<ApiResponse<LmsKeaktifanDosenItem[]>>(
       '/v1/lms/admin/presensi/keaktifan-dosen',
@@ -849,10 +963,13 @@ export const lmsService = {
   exportKeaktifanDosen: async (params?: {
     format?: LmsExportFormat;
     search?: string;
+    program_studi_id?: number | string;
     prodi_id?: number | string;
     dosen_id?: number | string;
     status?: string;
     tahun_akademik_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
   }): Promise<LmsExportFile> => {
     const response = await apiClient.get('/v1/lms/admin/presensi/keaktifan-dosen/export', {
       params: { format: params?.format ?? 'xlsx', ...params },
@@ -862,6 +979,50 @@ export const lmsService = {
       response.data,
       response.headers['content-disposition'],
       'Laporan_Keaktifan_Mengajar_Dosen'
+    );
+  },
+
+  /**
+   * Monitoring jurnal pertemuan dan status/URL bukti pembelajaran.
+   */
+  getJurnalMonitoring: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    tahun_akademik_id?: number;
+    program_studi_id?: number;
+    kelas_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
+    status_pertemuan?: string;
+    has_bukti?: string | boolean;
+  }): Promise<ApiResponse<LmsJurnalMonitoringItem[]>> => {
+    const response = await apiClient.get<ApiResponse<LmsJurnalMonitoringItem[]>>(
+      '/v1/lms/admin/presensi/jurnal-monitoring',
+      { params }
+    );
+    return response.data;
+  },
+
+  exportJurnalMonitoring: async (params?: {
+    format?: LmsExportFormat;
+    search?: string;
+    tahun_akademik_id?: number;
+    program_studi_id?: number;
+    kelas_id?: number;
+    tanggal_awal?: string;
+    tanggal_akhir?: string;
+    status_pertemuan?: string;
+    has_bukti?: string | boolean;
+  }): Promise<LmsExportFile> => {
+    const response = await apiClient.get('/v1/lms/admin/presensi/jurnal-monitoring/export', {
+      params: { format: params?.format ?? 'xlsx', ...params },
+      responseType: 'blob',
+    });
+    return buildExportFile(
+      response.data,
+      response.headers['content-disposition'],
+      'Monitoring_Jurnal_Bukti_LMS'
     );
   },
 
@@ -950,6 +1111,37 @@ export const lmsService = {
   getPublicSettings: async (): Promise<ApiResponse<LmsPublicSettings>> => {
     const response = await apiClient.get<ApiResponse<LmsPublicSettings>>(
       '/v1/lms/public/settings'
+    );
+    return response.data;
+  },
+
+  /** Konfigurasi publik translasi multi-bahasa dari DB (`core_system_settings`). */
+  getTranslationConfig: async (): Promise<ApiResponse<LmsTranslationConfig>> => {
+    const response = await apiClient.get<ApiResponse<LmsTranslationConfig>>(
+      '/v1/lms/translation/config'
+    );
+    return response.data;
+  },
+
+  /** Terjemahkan teks materi/tugas/forum ke bahasa target dengan cache DB (`lms_translations`). */
+  translateText: async (payload: {
+    text: string;
+    target_lang: 'id' | 'en';
+    source_lang?: 'id' | 'en' | 'auto';
+    mode?: 'formal' | 'standard';
+    context?: 'ui' | 'content' | 'material' | 'forum' | 'general';
+  }): Promise<ApiResponse<LmsTranslateResult>> => {
+    const response = await apiClient.post<ApiResponse<LmsTranslateResult>>(
+      '/v1/lms/translation/translate',
+      payload
+    );
+    return response.data;
+  },
+
+  /** Uji koneksi provider translasi aktif (khusus `lms.pengaturan.manage`). */
+  testTranslationProvider: async (): Promise<ApiResponse<LmsTranslationTestResult>> => {
+    const response = await apiClient.post<ApiResponse<LmsTranslationTestResult>>(
+      '/v1/lms/translation/test'
     );
     return response.data;
   },

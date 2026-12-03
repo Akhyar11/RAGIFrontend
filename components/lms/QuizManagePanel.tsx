@@ -16,7 +16,8 @@ import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { lmsService } from '@/services/lms.service';
 import { siakadService } from '@/services/siakad.service';
-import { Plus, X, Save, Trash2, Award } from 'lucide-react';
+import { Plus, X, Save, Trash2, Award, Upload } from 'lucide-react';
+import ImportSoalModal from '@/components/lms/bank-soal/ImportSoalModal';
 
 const nilaiSchema = z.object({
   poin: z.coerce.number().min(0, 'Poin minimal 0'),
@@ -37,6 +38,7 @@ export default function QuizManagePanel({ quizId, onChanged }: QuizManagePanelPr
   const [poinSoal, setPoinSoal] = useState<number>(10);
   const [attempts, setAttempts] = useState<any[]>([]);
   const [grading, setGrading] = useState<any | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const nilaiForm = useForm<NilaiFormValues>({
     resolver: zodResolver(nilaiSchema) as any,
@@ -133,9 +135,21 @@ export default function QuizManagePanel({ quizId, onChanged }: QuizManagePanelPr
         <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">
           Kelola: {manageDetail.quiz?.judul} ({manageDetail.total_soal} soal, {Number(manageDetail.total_poin || 0)} poin)
         </h5>
-        {manageDetail.total_attempt > 0 && (
-          <Badge variant="yellow">Terkunci — {manageDetail.total_attempt} attempt sudah masuk</Badge>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            icon={<Upload size={14} />}
+            disabled={(manageDetail.total_attempt ?? 0) > 0}
+            onClick={() => setShowImportModal(true)}
+          >
+            Import Soal
+          </Button>
+          {manageDetail.total_attempt > 0 && (
+            <Badge variant="yellow">Terkunci — {manageDetail.total_attempt} attempt sudah masuk</Badge>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-end">
@@ -259,6 +273,18 @@ export default function QuizManagePanel({ quizId, onChanged }: QuizManagePanelPr
           />
         </form>
       </Modal>
+
+      <ImportSoalModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        quizId={quizId}
+        requireRps={!manageDetail.quiz?.pertemuan?.kelas?.mata_kuliah_id && !manageDetail.quiz?.kelas?.mata_kuliah_id}
+        title="Import Soal ke Quiz"
+        onImported={() => {
+          loadManage();
+          onChanged();
+        }}
+      />
     </Card>
   );
 }

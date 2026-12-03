@@ -144,8 +144,8 @@ export default function KelasRpsPage() {
         const rRes = await siakadService.getRps({
           program_studi_id: k.program_studi_id || k.mata_kuliah?.kurikulum?.program_studi_id,
         });
-        const match = (rRes.data || []).find((r: any) => r.mata_kuliah_id === k.mata_kuliah_id) || (rRes.data || [])[0];
-        if (match) {
+        const match = (rRes.data || []).find((r: any) => r.mata_kuliah_id === k.mata_kuliah_id && r.id) || (rRes.data || []).find((r: any) => r.id);
+        if (match?.id) {
           const dRes = await siakadService.showRps(match.id);
           if (dRes.data) {
             setRpsDetail(dRes.data);

@@ -61,7 +61,7 @@ export default function BankSoalCreatePage() {
     let createdId: number | null = null;
     try {
       const res = await siakadService.saveSoal({
-        rps_id: Number(values.rps_id),
+        rps_id: values.rps_id ? Number(values.rps_id) : undefined,
         kategori_id: values.kategori_id ? Number(values.kategori_id) : undefined,
         tipe_soal: values.tipe_soal,
         tingkat_kesulitan: values.tingkat_kesulitan,

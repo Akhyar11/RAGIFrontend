@@ -231,6 +231,7 @@ export default function KelolaTryoutPage({ params }: PageProps) {
           {activeTab === 'soal' && (
             <TryoutSoalTab
               quizId={id}
+              kelasId={quiz.kelas_id}
               soal={soal}
               totalSoal={totalSoal}
               totalPoin={totalPoin}

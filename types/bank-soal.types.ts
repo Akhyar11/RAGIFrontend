@@ -93,7 +93,7 @@ export interface BankSoalListParams {
 
 export interface BankSoalPayload {
   id?: number;
-  rps_id: number;
+  rps_id?: number | null;
   rps_mingguan_id?: number | null;
   sub_cpmk_id?: number | null;
   kategori_id?: number | null;

@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 
 import { AppLauncher } from '@/components/layout/AppLauncher';
 import NotifikasiBell from '@/components/lms/NotifikasiBell';
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -59,6 +60,8 @@ export function Navbar() {
 
       {/* Right side actions */}
       <div className="topbar-section">
+        {/* Language Switcher (ID/EN di LMS & Presensi) */}
+        <LanguageSwitcher />
         {/* Module Switcher 9-dot */}
         <AppLauncher />
         {/* Notification Bell (LMS-04) — lonceng notifikasi in-app */}

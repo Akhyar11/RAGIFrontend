@@ -15,8 +15,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import ForumChat from '@/components/lms/ForumChat';
 import { lmsService } from '@/services/lms.service';
 import { useAuth } from '@/hooks/useAuth';
+import { useForumPosts } from '@/hooks/useForumPosts';
 import { getApiErrorMessage } from '@/lib/utils';
-import type { LmsForumTopik, LmsForumPost } from '@/types/lms.types';
+import type { LmsForumTopik } from '@/types/lms.types';
 import { Plus, X, Send, Trash2 } from 'lucide-react';
 
 const topikSchema = z.object({
@@ -37,12 +38,22 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
   const currentName =
     (user as any)?.nama_lengkap || (user as any)?.name || (user as any)?.username || '';
   const [topik, setTopik] = useState<LmsForumTopik | null>(null);
-  const [posts, setPosts] = useState<LmsForumPost[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingPost, setLoadingPost] = useState(false);
   const [showTopikModal, setShowTopikModal] = useState(false);
-  const [sending, setSending] = useState(false);
   const [deleteTopikConfirm, setDeleteTopikConfirm] = useState(false);
+
+  const {
+    posts,
+    loadingPost,
+    loadingOlder,
+    hasMoreOlder,
+    sending,
+    syncDelta,
+    loadOlder,
+    handleSend,
+    handleDeletePost,
+    handleEditPost,
+  } = useForumPosts(topik?.id ?? null);
 
   const topikForm = useForm<TopikFormValues>({
     resolver: zodResolver(topikSchema) as any,
@@ -68,26 +79,9 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
     }
   }, [kelasId, pertemuanId]);
 
-  const fetchPost = useCallback(async (topikId: number) => {
-    setLoadingPost(true);
-    try {
-      const res = await lmsService.listForumPost(topikId, { per_page: 50 });
-      if (res.status === 'success') setPosts(res.data || []);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal memuat pesan');
-    } finally {
-      setLoadingPost(false);
-    }
-  }, []);
-
   useEffect(() => {
     fetchTopik();
   }, [fetchTopik]);
-
-  useEffect(() => {
-    if (topik) fetchPost(topik.id);
-    else setPosts([]);
-  }, [topik, fetchPost]);
 
   const onCreateTopik = async (values: TopikFormValues) => {
     try {
@@ -111,39 +105,6 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
       fetchTopik();
     } catch (err: any) {
       toast.error(err.message || 'Gagal menghapus');
-    }
-  };
-
-  const handleSend = async (isi: string, parentId: number | null) => {
-    if (!topik || !isi.trim()) return;
-    setSending(true);
-    try {
-      await lmsService.createForumPost(topik.id, { isi: isi.trim(), parent_id: parentId });
-      await fetchPost(topik.id);
-    } catch (err: any) {
-      toast.error(err.response?.data?.errors?.parent_id?.[0] || err.message || 'Gagal mengirim pesan');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleDeletePost = async (postId: number) => {
-    try {
-      await lmsService.deleteForumPost(postId);
-      toast.success('Pesan dihapus');
-      if (topik) fetchPost(topik.id);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menghapus');
-    }
-  };
-
-  const handleEditPost = async (postId: number, isi: string) => {
-    try {
-      await lmsService.updateForumPost(postId, { isi });
-      toast.success('Pesan diperbarui');
-      if (topik) fetchPost(topik.id);
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, 'Gagal mengubah pesan'));
     }
   };
 
@@ -205,8 +166,11 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
           currentName={currentName}
           currentUserId={user?.id ?? null}
           canManage={canManage}
-          pollIntervalMs={15000}
-          onRefresh={() => topik && fetchPost(topik.id)}
+          pollIntervalMs={20000}
+          onRefresh={syncDelta}
+          hasMoreOlder={hasMoreOlder}
+          loadingOlder={loadingOlder}
+          onLoadOlder={loadOlder}
           headerExtra={
             canManage ? (
               <DropdownMenu

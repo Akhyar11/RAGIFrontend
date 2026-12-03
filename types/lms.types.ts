@@ -268,8 +268,28 @@ export interface LmsViewerContext {
   can_export: boolean;
 }
 
+export interface LmsKelasGabunganMember {
+  id: number;
+  kode_kelas: string;
+  nama_kelas: string;
+  mata_kuliah?: string | null;
+  kode_mk?: string | null;
+  program_studi?: string | null;
+  is_primary: boolean;
+  is_current?: boolean;
+}
+
+export interface LmsKelasGabunganInfo {
+  group_id: number;
+  kode_grup: string;
+  nama_grup: string;
+  is_primary: boolean;
+  siblings: LmsKelasGabunganMember[];
+}
+
 export interface LmsKelasOverview {
   kelas: LmsKelasItem;
+  kelas_gabungan?: LmsKelasGabunganInfo | null;
   lms_setting: LmsKelasSetting;
   viewer_context?: LmsViewerContext;
   komponen_obe?: Array<{
@@ -278,6 +298,16 @@ export interface LmsKelasOverview {
     bobot: number;
     urutan: number;
   }>;
+  rps_status?: {
+    has_rps: boolean;
+    rps_id?: number | null;
+    kode_rps?: string | null;
+    status?: string | null;
+    is_approved: boolean;
+    catatan_revisi?: string | null;
+    siakad_rps_path?: string | null;
+    siakad_rps_list_path?: string | null;
+  };
   progress: {
     total_pertemuan_terencana: number;
     pertemuan_selesai: number;
@@ -422,6 +452,7 @@ export type LmsPertemuanPayload = {
   jam_mulai?: string | null;
   jam_selesai?: string | null;
   status_pertemuan?: PertemuanStatus | null;
+  dosen_pengajar_id?: number | null;
   // Jurnal presensi (perpanjangan siakad_pertemuan).
   jenis_kegiatan?: JenisKegiatan | null;
   /** ID master sinapra_ruangan, bukan label ruangan. */
@@ -431,6 +462,8 @@ export type LmsPertemuanPayload = {
 export interface LmsPertemuanItem {
   id: number;
   kelas_id: number;
+  dosen_pengajar_id?: number | null;
+  dosen_pengajar_nama?: string | null;
   pertemuan_ke: number;
   tanggal: string;
   materi?: string | null;
@@ -479,6 +512,8 @@ export interface LmsPlottingPertemuan {
 export interface LmsJurnalPertemuan {
   pertemuan_id: number;
   kelas_id: number;
+  dosen_pengajar_id?: number | null;
+  dosen_pengajar_nama?: string | null;
   pertemuan_ke: number;
   tanggal: string;
   materi?: string | null;
@@ -502,6 +537,12 @@ export interface LmsJurnalResponse {
   can_edit: boolean;
   /** Fallback isian form dari plotting kelas (dapat ditimpa dosen). */
   plotting?: LmsPlottingPertemuan | null;
+  dosen_pengajar_options?: Array<{
+    value: number;
+    label: string;
+    peran?: string;
+    user_id?: number | null;
+  }>;
   jenis_kegiatan_options: SelectOption[];
 }
 
@@ -1180,11 +1221,63 @@ export interface LmsPengaturanDefinition {
 /** Payload `GET /lms/pengaturan/modul`. */
 export interface LmsPengaturanModul {
   values: Record<string, boolean | number | string>;
+  configured_secrets?: Record<string, boolean>;
   definitions: LmsPengaturanDefinition[];
 }
 
 /** Pengaturan publik (`GET /lms/public/settings`). */
 export type LmsPublicSettings = Record<string, boolean | number | string>;
+
+/** Konfigurasi publik translasi LMS (`GET /lms/public/translation/config`). */
+export interface LmsTranslationConfig {
+  enabled: boolean;
+  default_lang: 'id' | 'en';
+  mode: 'formal' | 'standard';
+  provider: string;
+  supported: Array<'id' | 'en'>;
+}
+
+/** Hasil translasi teks (`POST /lms/translation/translate`). */
+export interface LmsTranslateResult {
+  translated_text: string;
+  cached: boolean;
+  provider: string | null;
+  fallback: boolean;
+  fallback_reason?: string;
+}
+
+/** Hasil uji koneksi provider translasi (`POST /lms/translation/test`). */
+export interface LmsTranslationTestResult {
+  provider: string;
+  test_text: string;
+  translated_text: string;
+  cached: boolean;
+}
+
+/** Item pemantauan jurnal perkuliahan dan status bukti pembelajaran. */
+export interface LmsJurnalMonitoringItem {
+  id: number;
+  pertemuan_id: number;
+  kelas_id: number;
+  kode_kelas: string | null;
+  nama_kelas: string | null;
+  program_studi: string | null;
+  mata_kuliah: string | null;
+  dosen_pengampu: string;
+  pertemuan_ke: number;
+  tanggal: string | null;
+  jam_mulai: string | null;
+  jam_selesai: string | null;
+  materi: string | null;
+  jenis_kegiatan: string | null;
+  mode_presensi: string | null;
+  status_pertemuan: string | null;
+  ruangan: string | null;
+  hadir_count: number;
+  total_absen_count: number;
+  has_bukti: boolean;
+  bukti_pembelajaran_url: string | null;
+}
 
 /** Item monitoring keaktifan mengajar dosen (Super Admin / Admin). */
 export interface LmsKeaktifanDosenItem {

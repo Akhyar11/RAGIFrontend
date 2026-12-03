@@ -779,6 +779,14 @@ export function ObeWorkspace({
 
   // RPS Approval Handlers
   const handleOpenDetailRps = async (rps: any) => {
+    if (!rps?.id) {
+      if (rps?.mata_kuliah_id) {
+        router.push(`/siakad/obe/rps/kelola/create?mata_kuliah_id=${rps.mata_kuliah_id}`);
+      } else {
+        toast.error('Dokumen RPS belum dibuat untuk mata kuliah ini.');
+      }
+      return;
+    }
     try {
       const res = await siakadService.showRps(rps.id);
       if (res.data) {
@@ -1006,6 +1014,9 @@ export function ObeWorkspace({
       label: 'STATUS VERIFIKASI',
       align: 'center',
       render: (row) => {
+        if (!row.id || row.has_rps === false) {
+          return <Badge variant="gray">Belum Ada RPS</Badge>;
+        }
         if (row.status === 'disetujui') {
           return <Badge variant="green">✓ Disetujui</Badge>;
         }
@@ -1022,16 +1033,26 @@ export function ObeWorkspace({
       key: 'actions',
       label: 'AKSI',
       align: 'right',
-      render: (row) => (
-        <Button
-          variant="primary"
-          icon={<Eye size={12} />}
-          className="text-2xs py-1.5 px-3 h-auto font-bold shadow-xs"
-          onClick={() => handleOpenDetailRps(row)}
-        >
-          Detail & Verifikasi
-        </Button>
-      ),
+      render: (row) =>
+        row.id ? (
+          <Button
+            variant="primary"
+            icon={<Eye size={12} />}
+            className="text-2xs py-1.5 px-3 h-auto font-bold shadow-xs"
+            onClick={() => handleOpenDetailRps(row)}
+          >
+            Detail & Verifikasi
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            icon={<Plus size={12} />}
+            className="text-2xs py-1.5 px-3 h-auto font-bold shadow-xs"
+            onClick={() => router.push(`/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}`)}
+          >
+            Buat RPS
+          </Button>
+        ),
     },
   ];
 

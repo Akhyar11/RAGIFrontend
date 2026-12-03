@@ -61,6 +61,7 @@ import {
   Pencil,
   Plus,
   Download,
+  Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -264,6 +265,32 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       toast.success('PDF kehadiran kelas berhasil dibuka.');
     } catch (err: any) {
       toast.error(err?.message || 'Gagal mencetak PDF kehadiran kelas.');
+    } finally {
+      setIsPrintingKehadiran(false);
+    }
+  }, [kelasId]);
+
+  const handleCetakJurnal = useCallback(async () => {
+    setIsPrintingKehadiran(true);
+    try {
+      const file = await lmsService.cetakJurnalPerkuliahan(kelasId);
+      downloadBlobFile(file.blob, file.filename);
+      toast.success('PDF jurnal perkuliahan berhasil dibuka.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mencetak PDF jurnal perkuliahan.');
+    } finally {
+      setIsPrintingKehadiran(false);
+    }
+  }, [kelasId]);
+
+  const handleCetakMatriks = useCallback(async () => {
+    setIsPrintingKehadiran(true);
+    try {
+      const file = await lmsService.cetakMatriksKehadiran(kelasId);
+      downloadBlobFile(file.blob, file.filename);
+      toast.success('PDF matriks P1–P16 berhasil dibuka.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mencetak PDF matriks kehadiran.');
     } finally {
       setIsPrintingKehadiran(false);
     }
@@ -507,6 +534,43 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
         </Alert>
       )}
 
+      {overview?.kelas_gabungan && (
+        <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Badge variant="blue">
+                Kelas Gabungan • {overview.kelas_gabungan.kode_grup}
+              </Badge>
+              <span className="text-xs font-semibold text-slate-800">
+                {overview.kelas_gabungan.nama_grup}
+              </span>
+            </div>
+            <span className="text-2xs text-slate-500">
+              Sesi presensi, token QR, &amp; jurnal perkuliahan tersinkron otomatis ke semua kelas saudara.
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {overview.kelas_gabungan.siblings.map((sib) => (
+              <Link
+                key={sib.id}
+                href={`/lms/${sib.id}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-2xs font-medium transition-colors ${
+                  sib.is_current
+                    ? 'bg-slate-100 border-slate-300 text-slate-900 font-semibold'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span>{sib.kode_kelas}</span>
+                {sib.mata_kuliah ? <span className="text-slate-400">({sib.mata_kuliah})</span> : null}
+                {sib.is_primary ? (
+                  <Badge variant="blue">Utama</Badge>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Progress Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
@@ -588,6 +652,39 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       {/* Tab: Perkuliahan */}
       {activeTab === 'pertemuan' && (
         <div className="space-y-4">
+          {canManage && overview?.rps_status && !overview.rps_status.is_approved && (
+            <Alert variant="warning" icon={<AlertCircle size={18} className="shrink-0 text-amber-600 mt-0.5" />}>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full">
+                <div>
+                  <strong>
+                    RPS belum disetujui Kaprodi
+                    {overview.rps_status.status ? ` (Status saat ini: ${overview.rps_status.status})` : ' (Belum ada RPS)'}
+                  </strong>
+                  <p className="text-xs mt-1">
+                    Penambahan pertemuan manual memerlukan pengesahan RPS oleh Kaprodi/Wakil Kaprodi terlebih dahulu.
+                    Buka halaman RPS di modul SIAKAD untuk melengkapi, mengajukan, dan mengonfirmasi persetujuan ke Kaprodi.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link
+                    href={
+                      overview.rps_status.siakad_rps_path ||
+                      `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`
+                    }
+                  >
+                    <Button size="sm" variant="primary" icon={<BookOpen size={15} />}>
+                      {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
+                    </Button>
+                  </Link>
+                  <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                    <Button size="sm" variant="outline">
+                      Daftar RPS SIAKAD
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </Alert>
+          )}
           {canManage && (
             <div className="flex justify-end">
               <Button size="sm" icon={<Plus size={16} />} onClick={openTambah}>
@@ -640,6 +737,11 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                         {p.jam_mulai && (
                           <span className="flex items-center gap-2">
                             <Clock size={16} /> {p.jam_mulai} - {p.jam_selesai || 'Selesai'}
+                          </span>
+                        )}
+                        {p.dosen_pengajar_nama && (
+                          <span className="flex items-center gap-1.5 text-slate-700 font-medium">
+                            <Users size={15} /> {p.dosen_pengajar_nama}
                           </span>
                         )}
                         <span className="flex items-center gap-2 text-slate-700 font-medium">
@@ -705,18 +807,40 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                 I=Izin A=Alfa
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {canExportPresensi && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  icon={<FileText size={16} />}
-                  loading={isPrintingKehadiran}
-                  disabled={isPrintingKehadiran}
-                  onClick={handleCetakKehadiran}
-                >
-                  Cetak PDF
-                </Button>
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<FileText size={16} />}
+                    loading={isPrintingKehadiran}
+                    disabled={isPrintingKehadiran}
+                    onClick={handleCetakKehadiran}
+                  >
+                    Cetak PDF
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<FileText size={16} />}
+                    loading={isPrintingKehadiran}
+                    disabled={isPrintingKehadiran}
+                    onClick={handleCetakJurnal}
+                  >
+                    Cetak Jurnal (BAP)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<FileText size={16} />}
+                    loading={isPrintingKehadiran}
+                    disabled={isPrintingKehadiran}
+                    onClick={handleCetakMatriks}
+                  >
+                    Cetak Matriks P1–P16
+                  </Button>
+                </>
               )}
               {exportJenis.length > 0 && (
                 <Button
@@ -1021,7 +1145,10 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
               type="submit"
               form="form-tambah-pertemuan"
               loading={tambahForm.formState.isSubmitting}
-              disabled={tambahForm.formState.isSubmitting}
+              disabled={
+                tambahForm.formState.isSubmitting ||
+                Boolean(overview?.rps_status && !overview.rps_status.is_approved)
+              }
               icon={<Save size={16} />}
             >
               Simpan
@@ -1029,6 +1156,36 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
           </div>
         }
       >
+        {overview?.rps_status && !overview.rps_status.is_approved && (
+          <Alert variant="warning" icon={<AlertCircle size={18} className="shrink-0 text-amber-600 mt-0.5" />} className="mb-4">
+            <div className="space-y-2">
+              <p className="text-xs">
+                <strong>RPS belum disetujui Kaprodi.</strong>{' '}
+                {overview.rps_status.has_rps
+                  ? `Status RPS saat ini "${overview.rps_status.status || 'draft'}". `
+                  : 'Dokumen RPS mata kuliah ini belum dibuat. '}
+                Silakan beralih ke halaman RPS di modul SIAKAD dan konfirmasi persetujuan ke Kaprodi sebelum menambah pertemuan manual.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={
+                    overview.rps_status.siakad_rps_path ||
+                    `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`
+                  }
+                >
+                  <Button type="button" size="sm" variant="primary" icon={<BookOpen size={15} />}>
+                    {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
+                  </Button>
+                </Link>
+                <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                  <Button type="button" size="sm" variant="outline">
+                    Daftar RPS SIAKAD
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </Alert>
+        )}
         <form
           id="form-tambah-pertemuan"
           onSubmit={tambahForm.handleSubmit(onTambahPertemuan)}

@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -22,6 +23,7 @@ import PertemuanQuizTab from '@/components/lms/PertemuanQuizTab';
 import PertemuanDiskusi from '@/components/lms/PertemuanDiskusi';
 import ExportLaporanModal from '@/components/lms/ExportLaporanModal';
 import { LmsQrScanner } from '@/components/lms/LmsQrScanner';
+import TranslatableText from '@/components/lms/TranslatableText';
 import { lmsService } from '@/services/lms.service';
 import { siakadService } from '@/services/siakad.service';
 import { referensiService, MasterReferensiItem } from '@/services/referensi.service';
@@ -69,7 +71,8 @@ import {
   MessagesSquare,
   GraduationCap,
   Pencil,
-  Undo2
+  Undo2,
+  Copy
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -136,9 +139,19 @@ const isianSchema = z.object({
   // Jurnal presensi — satu form dengan data pertemuan.
   jenis_kegiatan: z.enum(JENIS_KEGIATAN_VALUES).optional().nullable().default(null),
   ruangan_id: z.string().optional().default(''),
+  dosen_pengajar_id: z.string().optional().default(''),
 });
 
 type IsianFormValues = z.infer<typeof isianSchema>;
+
+const copyMateriSchema = z.object({
+  sumber_kelas_id: z.coerce.number().min(1, 'Kelas sumber wajib dipilih'),
+  sumber_pertemuan_id: z.coerce.number().min(1, 'Pertemuan sumber wajib dipilih'),
+  copy_deskripsi: z.boolean().default(true),
+  copy_files: z.boolean().default(true),
+});
+
+type CopyMateriFormValues = z.infer<typeof copyMateriSchema>;
 
 interface PageProps {
   params: Promise<{
@@ -152,7 +165,7 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
   const kelasId = Number(resolvedParams.kelasId);
   const pertemuanId = Number(resolvedParams.pertemuanId);
   const router = useRouter();
-  const { hasPermission, hasRole, isDosen: isAuthDosen, isSuperAdmin, isAdmin } = useAuth();
+  const { user, hasPermission, hasRole, isDosen: isAuthDosen, isSuperAdmin, isAdmin } = useAuth();
   // State Utama
   const [detail, setDetail] = useState<LmsPertemuanDetail | null>(null);
   const viewerContext = detail?.viewer_context;
@@ -245,6 +258,10 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
 
   // Modal State Dosen
   const [showMateriModal, setShowMateriModal] = useState<boolean>(false);
+  const [showCopyMateriModal, setShowCopyMateriModal] = useState<boolean>(false);
+  const [copyKelasOptions, setCopyKelasOptions] = useState<Array<{ value: number; label: string }>>([]);
+  const [copyPertemuanOptions, setCopyPertemuanOptions] = useState<Array<{ value: number; label: string }>>([]);
+  const [isLoadingCopyOptions, setIsLoadingCopyOptions] = useState<boolean>(false);
   const [showTugasModal, setShowTugasModal] = useState<boolean>(false);
   const [selectedPengumpulan, setSelectedPengumpulan] = useState<LmsPengumpulanTugas | null>(null);
 
@@ -360,6 +377,15 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
       status_pertemuan: null,
       jenis_kegiatan: null,
       ruangan_id: '',
+    },
+  });
+  const copyMateriFormHook = useForm<CopyMateriFormValues>({
+    resolver: zodResolver(copyMateriSchema) as any,
+    defaultValues: {
+      sumber_kelas_id: kelasId,
+      sumber_pertemuan_id: 0,
+      copy_deskripsi: true,
+      copy_files: true,
     },
   });
   const [isEditingIsian, setIsEditingIsian] = useState<boolean>(false);
@@ -555,11 +581,25 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
 
   // Isian yang sudah ada selalu menang; plotting hanya fallback. Dosen tetap
   // bebas mengubah semua field setelah form terisi otomatis.
+  const dosenPengajarSelectOptions = useMemo(
+    () =>
+      (jurnalData?.dosen_pengajar_options || []).map((opt) => ({
+        value: String(opt.value),
+        label: opt.label,
+      })),
+    [jurnalData?.dosen_pengajar_options]
+  );
+
   const resolveIsianValues = useCallback((): IsianFormValues => {
     const pertemuan = detail?.pertemuan;
     const jurnal = jurnalData?.jurnal;
     const plotting = detail?.plotting || jurnalData?.plotting;
     const ruanganId = jurnal?.ruangan_id ?? pertemuan?.ruangan_id ?? plotting?.ruangan_id;
+    const savedDosenId = jurnal?.dosen_pengajar_id ?? pertemuan?.dosen_pengajar_id;
+    const myTeamOption = user?.id
+      ? jurnalData?.dosen_pengajar_options?.find((o) => Number(o.user_id) === Number(user.id))
+      : undefined;
+    const resolvedDosenId = savedDosenId ?? myTeamOption?.value ?? null;
 
     return {
       materi: pertemuan?.materi || jurnal?.materi || '',
@@ -574,8 +614,9 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
         plotting?.jenis_kegiatan_default ||
         null,
       ruangan_id: ruanganId ? String(ruanganId) : '',
+      dosen_pengajar_id: resolvedDosenId ? String(resolvedDosenId) : '',
     };
-  }, [detail, jurnalData]);
+  }, [detail, jurnalData, user?.id]);
 
   // Opsi awal AsyncSelect ruangan agar ruangan plotting tampil sebelum users
   // mengetik (tanpa hardcode entitas master).
@@ -614,8 +655,27 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
     status_pertemuan: values.status_pertemuan || null,
     jenis_kegiatan: (values.jenis_kegiatan as JenisKegiatan | null) || null,
     ruangan_id: values.ruangan_id ? Number(values.ruangan_id) : null,
+    dosen_pengajar_id: values.dosen_pengajar_id ? Number(values.dosen_pengajar_id) : null,
     bukti_pembelajaran: buktiFile,
   }), [detail, buktiFile]);
+
+  const renderDosenPengajarField = () =>
+    dosenPengajarSelectOptions.length > 0 ? (
+      <Controller
+        name="dosen_pengajar_id"
+        control={isianFormHook.control}
+        render={({ field }) => (
+          <Select
+            label="Dosen Pengajar Sesi Ini"
+            placeholder="Pilih dosen pengajar..."
+            options={dosenPengajarSelectOptions}
+            value={field.value ?? ''}
+            onChange={(val) => field.onChange(val ? String(val) : '')}
+            error={isianFormHook.formState.errors.dosen_pengajar_id?.message}
+          />
+        )}
+      />
+    ) : null;
 
   // Buka Sesi Presensi sekaligus Simpan Jurnal Mengajar Dosen (Rotasi QR 30 Detik)
   const onBukaSesiDenganJurnal = async (values: IsianFormValues) => {
@@ -633,6 +693,7 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
         tanggal: values.tanggal || undefined,
         jam_mulai: values.jam_mulai || null,
         jam_selesai: values.jam_selesai || null,
+        dosen_pengajar_id: values.dosen_pengajar_id ? Number(values.dosen_pengajar_id) : null,
       });
       if (res.status === 'success' && res.data) {
         setTokenInfo({
@@ -794,6 +855,74 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
       }
     } catch (err: any) {
       toast.error(err.message || 'Gagal menyimpan materi');
+    }
+  };
+
+  const loadCopyPertemuanByKelas = useCallback(
+    async (targetKelasId: number) => {
+      setIsLoadingCopyOptions(true);
+      try {
+        const res = await lmsService.getKelasOverview(targetKelasId);
+        const list = (res.data?.pertemuan_list || [])
+          .filter((p) => p.id !== pertemuanId && (p.materi_list_count ?? 0) > 0)
+          .map((p) => ({
+            value: p.id,
+            label: `Pertemuan ${p.pertemuan_ke}${p.materi ? ` — ${p.materi}` : ''} (${p.materi_list_count ?? 0} materi)`,
+          }));
+        setCopyPertemuanOptions(list);
+        copyMateriFormHook.setValue('sumber_pertemuan_id', list[0]?.value ?? 0);
+      } catch {
+        setCopyPertemuanOptions([]);
+        copyMateriFormHook.setValue('sumber_pertemuan_id', 0);
+      } finally {
+        setIsLoadingCopyOptions(false);
+      }
+    },
+    [copyMateriFormHook, pertemuanId]
+  );
+
+  const openCopyMateriModal = async () => {
+    setShowCopyMateriModal(true);
+    copyMateriFormHook.reset({
+      sumber_kelas_id: kelasId,
+      sumber_pertemuan_id: 0,
+      copy_deskripsi: true,
+      copy_files: true,
+    });
+    try {
+      const myKelasRes = await lmsService.getMyKelas({ per_page: 100 });
+      const kelasList = (myKelasRes.data || []).map((k) => ({
+        value: k.id,
+        label: `${k.kode_kelas} — ${k.mata_kuliah?.nama || k.nama_kelas}`,
+      }));
+      if (!kelasList.some((k) => k.value === kelasId) && detail?.pertemuan?.kelas) {
+        kelasList.unshift({
+          value: kelasId,
+          label: `${detail.pertemuan.kelas.kode_kelas} — ${detail.pertemuan.kelas.mata_kuliah?.nama || detail.pertemuan.kelas.nama_kelas}`,
+        });
+      }
+      setCopyKelasOptions(kelasList);
+    } catch {
+      setCopyKelasOptions([]);
+    }
+    await loadCopyPertemuanByKelas(kelasId);
+  };
+
+  const onCopyMateri = async (values: CopyMateriFormValues) => {
+    try {
+      const res = await lmsService.copyMateriPertemuan(pertemuanId, {
+        sumber_pertemuan_id: values.sumber_pertemuan_id,
+        copy_deskripsi: values.copy_deskripsi,
+        copy_files: values.copy_files,
+      });
+      if (res.status === 'success') {
+        const jml = res.data?.disalin_materi ?? 0;
+        toast.success(`Berhasil menyalin ${jml} materi dari pertemuan sumber`);
+        setShowCopyMateriModal(false);
+        fetchDetail();
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Gagal menyalin materi dari pertemuan');
     }
   };
 
@@ -1598,6 +1727,8 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                   />
                 </div>
 
+                {renderDosenPengajarField()}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input
                     type="file"
@@ -1685,6 +1816,12 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                   <span className="text-2xs text-slate-400 uppercase tracking-wider font-semibold">Ruangan</span>
                   <span className="font-medium text-slate-800 text-xs">
                     {jurnalData?.jurnal.ruangan_nama || detail?.pertemuan.ruangan_nama || '-'}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <span className="text-2xs text-slate-400 uppercase tracking-wider font-semibold">Dosen Pengajar Sesi</span>
+                  <span className="font-medium text-slate-800 text-xs">
+                    {jurnalData?.jurnal.dosen_pengajar_nama || detail?.pertemuan.dosen_pengajar_nama || '-'}
                   </span>
                 </div>
                 <div className="flex flex-col gap-2 md:col-span-2">
@@ -1995,16 +2132,26 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
               {renderObePanel()}
             </>
           )}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h4 className="text-xs font-bold text-slate-800">Materi & Bahan Perkuliahan</h4>
             {canManage && (
-              <Button
-                size="sm"
-                icon={<Plus size={16} />}
-                onClick={() => setShowMateriModal(true)}
-              >
-                Tambah Materi
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<Copy size={16} />}
+                  onClick={openCopyMateriModal}
+                >
+                  Salin Materi
+                </Button>
+                <Button
+                  size="sm"
+                  icon={<Plus size={16} />}
+                  onClick={() => setShowMateriModal(true)}
+                >
+                  Tambah Materi
+                </Button>
+              </div>
             )}
           </div>
 
@@ -2045,9 +2192,11 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                   </div>
 
                   {m.deskripsi && (
-                    <p className="text-2xs text-slate-600 leading-relaxed">
-                      {m.deskripsi}
-                    </p>
+                    <TranslatableText
+                      text={m.deskripsi}
+                      context="material"
+                      className="text-2xs text-slate-600 leading-relaxed"
+                    />
                   )}
 
                   {m.link_eksternal && (
@@ -2141,7 +2290,13 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-2xs text-slate-600">{t.deskripsi}</p>
+                      {t.deskripsi ? (
+                        <TranslatableText
+                          text={t.deskripsi}
+                          context="content"
+                          className="text-2xs text-slate-600"
+                        />
+                      ) : null}
                       <div className="flex items-center gap-4 text-2xs text-slate-500 flex-wrap">
                         <span className="flex items-center gap-2">
                           <Clock size={16} /> Deadline: {t.deadline_at ? new Date(t.deadline_at).toLocaleString('id-ID') : 'Tidak ditentukan'}
@@ -2395,6 +2550,132 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
         </form>
       </Modal>
 
+      {/* Modal Salin Materi dari Pertemuan Lain */}
+      <Modal
+        open={showCopyMateriModal}
+        onClose={() => setShowCopyMateriModal(false)}
+        title="Salin Materi dari Pertemuan Lain"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" icon={<X size={16} />} onClick={() => setShowCopyMateriModal(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="form-copy-materi"
+              loading={copyMateriFormHook.formState.isSubmitting}
+              disabled={copyMateriFormHook.formState.isSubmitting || isLoadingCopyOptions || copyPertemuanOptions.length === 0}
+              icon={<Copy size={16} />}
+            >
+              Salin Materi
+            </Button>
+          </div>
+        }
+      >
+        <form id="form-copy-materi" onSubmit={copyMateriFormHook.handleSubmit(onCopyMateri)} className="space-y-4">
+          <Controller
+            name="sumber_kelas_id"
+            control={copyMateriFormHook.control}
+            render={({ field }) => (
+              <AsyncSelect
+                label="Kelas Sumber"
+                placeholder="Cari kelas yang Anda ampu..."
+                value={field.value ? String(field.value) : ''}
+                defaultOptions={copyKelasOptions.map((o) => ({ value: String(o.value), label: o.label }))}
+                loadOptions={async (input) => {
+                  try {
+                    const res = await lmsService.getMyKelas({ search: input || undefined, per_page: 30 });
+                    return (res.data || []).map((k) => ({
+                      value: String(k.id),
+                      label: `${k.kode_kelas} — ${k.mata_kuliah?.nama || k.nama_kelas}`,
+                    }));
+                  } catch {
+                    return [];
+                  }
+                }}
+                onChange={(val) => {
+                  const raw = val && typeof val === 'object' ? val.value : val;
+                  const num = Number(raw || 0);
+                  field.onChange(num);
+                  loadCopyPertemuanByKelas(num);
+                }}
+                error={copyMateriFormHook.formState.errors.sumber_kelas_id?.message}
+              />
+            )}
+          />
+
+          <Controller
+            name="sumber_pertemuan_id"
+            control={copyMateriFormHook.control}
+            render={({ field }) => {
+              const selectedCopyKelasId = Number(copyMateriFormHook.watch('sumber_kelas_id') || 0);
+              return (
+                <AsyncSelect
+                  key={selectedCopyKelasId}
+                  label="Pertemuan Sumber"
+                  placeholder={isLoadingCopyOptions ? 'Memuat daftar pertemuan...' : 'Cari pertemuan yang memiliki materi...'}
+                  value={field.value ? String(field.value) : ''}
+                  defaultOptions={copyPertemuanOptions.map((o) => ({ value: String(o.value), label: o.label }))}
+                  loadOptions={async (input) => {
+                    if (!selectedCopyKelasId) return [];
+                    try {
+                      const res = await lmsService.getKelasOverview(selectedCopyKelasId);
+                      const q = input.trim().toLowerCase();
+                      return (res.data?.pertemuan_list || [])
+                        .filter((p) => p.id !== pertemuanId && (p.materi_list_count ?? 0) > 0)
+                        .map((p) => ({
+                          value: String(p.id),
+                          label: `Pertemuan ${p.pertemuan_ke}${p.materi ? ` — ${p.materi}` : ''} (${p.materi_list_count ?? 0} materi)`,
+                        }))
+                        .filter((opt) => !q || opt.label.toLowerCase().includes(q));
+                    } catch {
+                      return [];
+                    }
+                  }}
+                  onChange={(val) => {
+                    const raw = val && typeof val === 'object' ? val.value : val;
+                    field.onChange(Number(raw || 0));
+                  }}
+                  isDisabled={isLoadingCopyOptions || copyPertemuanOptions.length === 0}
+                  error={copyMateriFormHook.formState.errors.sumber_pertemuan_id?.message}
+                />
+              );
+            }}
+          />
+
+          {!isLoadingCopyOptions && copyPertemuanOptions.length === 0 && (
+            <Alert variant="warning">
+              Belum ada pertemuan lain pada kelas yang dipilih yang memiliki materi pembelajaran.
+            </Alert>
+          )}
+
+          <div className="space-y-2 pt-1">
+            <Controller
+              name="copy_deskripsi"
+              control={copyMateriFormHook.control}
+              render={({ field }) => (
+                <Checkbox
+                  label="Sertakan deskripsi / catatan materi"
+                  checked={Boolean(field.value)}
+                  onChange={(e) => field.onChange(e.target.checked)}
+                />
+              )}
+            />
+            <Controller
+              name="copy_files"
+              control={copyMateriFormHook.control}
+              render={({ field }) => (
+                <Checkbox
+                  label="Sertakan lampiran berkas materi"
+                  checked={Boolean(field.value)}
+                  onChange={(e) => field.onChange(e.target.checked)}
+                />
+              )}
+            />
+          </div>
+        </form>
+      </Modal>
+
       {/* Modal Buat Tugas dengan Zod & react-hook-form */}
       <Modal
         open={showTugasModal}
@@ -2645,6 +2926,8 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
               )}
             />
           </div>
+
+          {renderDosenPengajarField()}
 
           <Input
             type="file"

@@ -42,7 +42,9 @@ export function SippmHero({
           <span className="flex items-center gap-1.5">
             <FlaskConical size={14} /> SIPPM Academic Ecosystem
           </span>
-          <span className="badge badge-sippm">{activePeriodeName}</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-2xs font-bold border border-white/25">
+            {activePeriodeName}
+          </span>
         </span>
       }
       title={title}
@@ -65,33 +67,33 @@ export function SippmHero({
     >
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 min-w-[320px] mt-6">
         <div className="hero-metric">
-          <div className="flex items-center gap-2 text-teal-100 text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-white/85 text-xs font-semibold mb-1">
             <BookOpen size={14} /> Total Proposal
           </div>
           <div className="text-xl md:text-2xl font-extrabold text-white">
             {totalProposal}
           </div>
-          <div className="text-[11px] text-teal-200 mt-0.5">Penelitian & PkM</div>
+          <div className="text-[11px] text-white/75 mt-0.5">Penelitian & PkM</div>
         </div>
 
         <div className="hero-metric">
-          <div className="flex items-center gap-2 text-teal-100 text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-white/85 text-xs font-semibold mb-1">
             <DollarSign size={14} /> Hibah Approved
           </div>
           <div className="text-lg md:text-xl font-extrabold text-white">
             {totalDanaDisetujui > 0 ? formatRupiah(totalDanaDisetujui) : 'Rp 0'}
           </div>
-          <div className="text-[11px] text-teal-200 mt-0.5">Alokasi Anggaran</div>
+          <div className="text-[11px] text-white/75 mt-0.5">Alokasi Anggaran</div>
         </div>
 
         <div className="hero-metric col-span-2 md:col-span-1">
-          <div className="flex items-center gap-2 text-teal-100 text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-white/85 text-xs font-semibold mb-1">
             <Award size={14} /> Target Luaran
           </div>
           <div className="text-xl md:text-2xl font-extrabold text-white">
             {totalPublikasi}
           </div>
-          <div className="text-[11px] text-teal-200 mt-0.5">Scopus & Sinta</div>
+          <div className="text-[11px] text-white/75 mt-0.5">Scopus & Sinta</div>
         </div>
       </div>
     </Hero>

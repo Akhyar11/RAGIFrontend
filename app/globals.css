@@ -130,9 +130,9 @@
 
 /* Module Theme Scopes */
 .theme-sippm {
-  --btn-primary-bg: var(--sippm-600);
-  --btn-primary-hover: var(--sippm-700);
-  --btn-primary-shadow: rgba(13, 148, 136, 0.25);
+  --btn-primary-bg: var(--module-primary, var(--sippm-600));
+  --btn-primary-hover: var(--module-primary-hover, var(--sippm-700));
+  --btn-primary-shadow: var(--module-primary-shadow, rgba(13, 148, 136, 0.25));
 }
 
 .theme-simpeg {
@@ -928,7 +928,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 /* Module Brand Badges */
 .badge-simpeg   { background: #e0e7ff; color: #3730a3; border: 1px solid rgba(79, 70, 229, 0.2); }
-.badge-sippm    { background: #ccfbf1; color: #0f766e; border: 1px solid rgba(13, 148, 136, 0.25); }
+.badge-sippm    { background: var(--module-primary-subtle, #ccfbf1); color: var(--module-primary, #0f766e); border: 1px solid color-mix(in srgb, var(--module-primary, #0d9488) 25%, transparent); }
 .badge-sippm-gold { background: #fef3c7; color: #92400e; border: 1px solid rgba(245, 158, 11, 0.25); }
 .badge-sippm-purple { background: #f3e8ff; color: #6b21a8; border: 1px solid rgba(139, 92, 246, 0.25); }
 .badge-spmb     { background: #d1fae5; color: #065f46; border: 1px solid rgba(16, 185, 129, 0.2); }
@@ -955,10 +955,15 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .bg-sippm-hero {
-  background: linear-gradient(135deg, #0d9488 0%, #0f766e 60%, #115e59 100%);
-  color: white;
+  background: linear-gradient(
+    135deg,
+    var(--module-primary, #0d9488) 0%,
+    var(--module-primary-hover, #0f766e) 55%,
+    var(--module-primary-active, #115e59) 100%
+  );
+  color: var(--module-primary-text, white);
   border-radius: 16px;
-  box-shadow: 0 10px 25px -5px rgba(13, 148, 136, 0.35);
+  box-shadow: 0 10px 25px -5px var(--module-primary-shadow, rgba(13, 148, 136, 0.35));
 }
 .bg-sippm-hero h1,
 .bg-sippm-hero h2,
@@ -2127,8 +2132,13 @@ body.sidebar-resizing {
    HERO — Satu gaya hero untuk semua modul
    ============================================================ */
 .hero {
-  background: linear-gradient(135deg, var(--primary-600) 0%, var(--accent-600) 60%, var(--primary-800) 100%);
-  color: white;
+  background: linear-gradient(
+    135deg,
+    var(--module-primary, var(--primary-600)) 0%,
+    var(--module-primary-hover, var(--primary-700)) 55%,
+    var(--module-primary-active, var(--primary-800)) 100%
+  );
+  color: var(--module-primary-text, white);
   border-radius: var(--radius-xl);
   padding: 2rem;
   box-shadow: var(--shadow-md);
@@ -2141,8 +2151,8 @@ body.sidebar-resizing {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 20% 80%, rgba(99,102,241,0.3) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(59,130,246,0.2) 0%, transparent 50%);
+    radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.16) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.12) 0%, transparent 50%);
 }
 
 .hero-inner {
@@ -2193,7 +2203,7 @@ body.sidebar-resizing {
 
 .hero-btn-white {
   background: #ffffff;
-  color: var(--primary-700);
+  color: var(--module-primary-hover, var(--primary-700));
   font-weight: 700;
   border: none;
   cursor: pointer;

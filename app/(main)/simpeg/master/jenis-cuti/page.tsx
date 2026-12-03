@@ -34,6 +34,7 @@ const masterJenisCutiSchema = z.object({
   durasi_hari: z.number().min(0, 'Durasi hari tidak boleh bernilai negatif').optional(),
   satuan: z.string(),
   lampiran_wajib: z.boolean(),
+  urutan: z.number({ message: 'Nomor urutan wajib diisi' }).int('Nomor urutan harus berupa bilangan bulat').min(0, 'Nomor urutan minimal 0'),
   keterangan: z.string().optional(),
   is_active: z.boolean(),
 }).refine((data) => {
@@ -89,7 +90,7 @@ export default function MasterJenisCutiPage() {
   const [searchCuti, setSearchCuti] = useState('');
   const [filterTipeCuti, setFilterTipeCuti] = useState('');
   const [filterStatusCuti, setFilterStatusCuti] = useState('');
-  const [filterOrderByCuti, setFilterOrderByCuti] = useState('nama');
+  const [filterOrderByCuti, setFilterOrderByCuti] = useState('urutan');
   const [filterOrderDirCuti, setFilterOrderDirCuti] = useState<'asc' | 'desc'>('asc');
   const [showFilterCuti, setShowFilterCuti] = useState(false);
 
@@ -111,6 +112,7 @@ export default function MasterJenisCutiPage() {
       durasi_hari: 0,
       satuan: 'hari',
       lampiran_wajib: false,
+      urutan: 1,
       keterangan: '',
       is_active: true,
     },
@@ -211,6 +213,7 @@ export default function MasterJenisCutiPage() {
   // ── HANDLERS CUTI ──────────────────────────────────────
   const handleOpenCreateCuti = () => {
     setEditCutiId(null);
+    const maxUrutan = dataCutiList.reduce((max, item) => Math.max(max, item.urutan ?? 0), 0);
     formCuti.reset({
       nama: '',
       kode: '',
@@ -218,6 +221,7 @@ export default function MasterJenisCutiPage() {
       durasi_hari: 0,
       satuan: 'hari',
       lampiran_wajib: false,
+      urutan: Math.max(maxUrutan, metaCuti?.total ?? dataCutiList.length) + 1,
       keterangan: '',
       is_active: true,
     });
@@ -233,6 +237,7 @@ export default function MasterJenisCutiPage() {
       durasi_hari: item.durasi_hari || 0,
       satuan: item.satuan || 'hari',
       lampiran_wajib: item.lampiran_wajib,
+      urutan: item.urutan ?? 0,
       keterangan: item.keterangan || '',
       is_active: item.is_active,
     });
@@ -336,6 +341,13 @@ export default function MasterJenisCutiPage() {
 
   // ── COLUMNS CUTI ───────────────────────────────────────
   const columnsCuti: ColumnDef<MasterJenisCuti>[] = [
+    {
+      key: 'urutan',
+      label: 'URUTAN',
+      render: (row) => (
+        <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>
+      ),
+    },
     {
       key: 'nama',
       label: 'JENIS CUTI & KODE',
@@ -613,8 +625,9 @@ export default function MasterJenisCutiPage() {
             <Select
               label="Urut Berdasarkan"
               value={filterOrderByCuti}
-              onChange={(val) => setFilterOrderByCuti(val || 'nama')}
+              onChange={(val) => setFilterOrderByCuti(val || 'urutan')}
               options={[
+                { value: 'urutan', label: 'No. Urutan' },
                 { value: 'nama', label: 'Nama Cuti' },
                 { value: 'kode', label: 'Kode' },
                 { value: 'durasi_hari', label: 'Durasi Hari' },
@@ -640,7 +653,7 @@ export default function MasterJenisCutiPage() {
                 setSearchCuti('');
                 setFilterTipeCuti('');
                 setFilterStatusCuti('');
-                setFilterOrderByCuti('nama');
+                setFilterOrderByCuti('urutan');
                 setFilterOrderDirCuti('asc');
               }}
             >
@@ -835,6 +848,16 @@ export default function MasterJenisCutiPage() {
                   ]}
                 />
               )}
+            />
+
+            <Input
+              type="number"
+              min={0}
+              label="Urutan Tampil *"
+              placeholder="1"
+              hint="Menentukan urutan tampil pada dropdown pengajuan cuti"
+              error={formCuti.formState.errors.urutan?.message}
+              {...formCuti.register('urutan', { valueAsNumber: true })}
             />
 
             <div className="md:col-span-2">

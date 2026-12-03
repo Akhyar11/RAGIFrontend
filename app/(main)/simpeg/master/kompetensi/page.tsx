@@ -30,9 +30,15 @@ import { useAuth } from '@/hooks/useAuth';
 import { getApiErrorMessage } from '@/lib/utils';
 
 // ── ZOD SCHEMAS ──────────────────────────────────────────
+const urutanField = z
+  .number({ message: 'Nomor urutan wajib diisi' })
+  .int('Nomor urutan harus berupa bilangan bulat')
+  .min(0, 'Nomor urutan minimal 0');
+
 const sertifikasiSchema = z.object({
   nama: z.string().min(1, 'Nama sertifikasi wajib diisi'),
   kode: z.string().min(1, 'Kode sertifikasi wajib diisi'),
+  urutan: urutanField,
   deskripsi: z.string().optional(),
   is_active: z.boolean(),
 });
@@ -45,6 +51,7 @@ const tesSchema = z.object({
   }),
   skor_min: z.number().min(0, 'Skor minimal tidak boleh negatif'),
   skor_max: z.number().min(1, 'Skor maksimal minimal 1'),
+  urutan: urutanField,
   deskripsi: z.string().optional(),
   is_active: z.boolean(),
 }).refine((data) => data.skor_max >= data.skor_min, {
@@ -54,6 +61,7 @@ const tesSchema = z.object({
 
 const simpleMasterSchema = z.object({
   nama: z.string().min(1, 'Nama wajib diisi'),
+  urutan: urutanField,
   deskripsi: z.string().optional(),
   is_active: z.boolean(),
 });
@@ -97,7 +105,7 @@ export default function MasterKompetensiPage() {
   const [search, setSearch] = useState('');
   const [filterKategoriTes, setFilterKategoriTes] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('nama');
+  const [filterOrderBy, setFilterOrderBy] = useState('urutan');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('asc');
 
   // Modal & Confirm States
@@ -110,17 +118,17 @@ export default function MasterKompetensiPage() {
   // Forms
   const formSertifikasi = useForm<z.infer<typeof sertifikasiSchema>>({
     resolver: zodResolver(sertifikasiSchema),
-    defaultValues: { nama: '', kode: '', deskripsi: '', is_active: true },
+    defaultValues: { nama: '', kode: '', urutan: 1, deskripsi: '', is_active: true },
   });
 
   const formTes = useForm<z.infer<typeof tesSchema>>({
     resolver: zodResolver(tesSchema),
-    defaultValues: { nama: '', kode: '', kategori: 'bahasa', skor_min: 0, skor_max: 677, deskripsi: '', is_active: true },
+    defaultValues: { nama: '', kode: '', kategori: 'bahasa', skor_min: 0, skor_max: 677, urutan: 1, deskripsi: '', is_active: true },
   });
 
   const formSimple = useForm<z.infer<typeof simpleMasterSchema>>({
     resolver: zodResolver(simpleMasterSchema),
-    defaultValues: { nama: '', deskripsi: '', is_active: true },
+    defaultValues: { nama: '', urutan: 1, deskripsi: '', is_active: true },
   });
 
   // Load Data
@@ -170,14 +178,30 @@ export default function MasterKompetensiPage() {
   }, [loadData]);
 
   // Open Modal Create
+  const getNextUrutan = () => {
+    const activeItems =
+      activeTab === 'sertifikasi'
+        ? sertifikasiList
+        : activeTab === 'tes'
+        ? tesList
+        : activeTab === 'pelatihan'
+        ? pelatihanList
+        : activeTab === 'peran'
+        ? peranList
+        : tingkatList;
+    const maxUrutan = activeItems.reduce((max, item) => Math.max(max, item.urutan ?? 0), 0);
+    return Math.max(maxUrutan, meta?.total ?? activeItems.length) + 1;
+  };
+
   const handleOpenCreate = () => {
     setEditingItem(null);
+    const nextUrutan = getNextUrutan();
     if (activeTab === 'sertifikasi') {
-      formSertifikasi.reset({ nama: '', kode: '', deskripsi: '', is_active: true });
+      formSertifikasi.reset({ nama: '', kode: '', urutan: nextUrutan, deskripsi: '', is_active: true });
     } else if (activeTab === 'tes') {
-      formTes.reset({ nama: '', kode: '', kategori: 'bahasa', skor_min: 0, skor_max: 677, deskripsi: '', is_active: true });
+      formTes.reset({ nama: '', kode: '', kategori: 'bahasa', skor_min: 0, skor_max: 677, urutan: nextUrutan, deskripsi: '', is_active: true });
     } else {
-      formSimple.reset({ nama: '', deskripsi: '', is_active: true });
+      formSimple.reset({ nama: '', urutan: nextUrutan, deskripsi: '', is_active: true });
     }
     setModalOpen(true);
   };
@@ -189,6 +213,7 @@ export default function MasterKompetensiPage() {
       formSertifikasi.reset({
         nama: item.nama,
         kode: item.kode,
+        urutan: item.urutan ?? 0,
         deskripsi: item.deskripsi || '',
         is_active: item.is_active,
       });
@@ -199,12 +224,14 @@ export default function MasterKompetensiPage() {
         kategori: item.kategori,
         skor_min: Number(item.skor_min),
         skor_max: Number(item.skor_max),
+        urutan: item.urutan ?? 0,
         deskripsi: item.deskripsi || '',
         is_active: item.is_active,
       });
     } else {
       formSimple.reset({
         nama: item.nama,
+        urutan: item.urutan ?? 0,
         deskripsi: item.deskripsi || '',
         is_active: item.is_active,
       });
@@ -320,6 +347,13 @@ export default function MasterKompetensiPage() {
   // Columns per Tab
   const columnsSertifikasi: ColumnDef<MasterJenisSertifikasi>[] = [
     {
+      key: 'urutan',
+      label: 'URUTAN',
+      render: (row) => (
+        <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>
+      ),
+    },
+    {
       key: 'nama',
       label: 'KODE & SERTIFIKASI',
       render: (row) => (
@@ -369,6 +403,13 @@ export default function MasterKompetensiPage() {
   ];
 
   const columnsTes: ColumnDef<MasterJenisTes>[] = [
+    {
+      key: 'urutan',
+      label: 'URUTAN',
+      render: (row) => (
+        <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>
+      ),
+    },
     {
       key: 'nama',
       label: 'KODE & NAMA TES',
@@ -430,6 +471,13 @@ export default function MasterKompetensiPage() {
   ];
 
   const columnsSimple: ColumnDef<any>[] = [
+    {
+      key: 'urutan',
+      label: 'URUTAN',
+      render: (row) => (
+        <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>
+      ),
+    },
     {
       key: 'nama',
       label: 'NAMA DATA',
@@ -652,8 +700,9 @@ export default function MasterKompetensiPage() {
             <Select
               label="Urut Berdasarkan"
               value={filterOrderBy}
-              onChange={(val) => setFilterOrderBy(val || 'nama')}
+              onChange={(val) => setFilterOrderBy(val || 'urutan')}
               options={[
+                { value: 'urutan', label: 'No. Urutan' },
                 { value: 'nama', label: 'Nama' },
                 { value: 'created_at', label: 'Tanggal Dibuat' },
                 { value: 'id', label: 'ID' },
@@ -677,7 +726,7 @@ export default function MasterKompetensiPage() {
                 setSearch('');
                 setFilterStatus('');
                 setFilterKategoriTes('');
-                setFilterOrderBy('nama');
+                setFilterOrderBy('urutan');
                 setFilterOrderDir('asc');
               }}
             >
@@ -721,21 +770,32 @@ export default function MasterKompetensiPage() {
                 error={formSertifikasi.formState.errors.kode?.message}
                 {...formSertifikasi.register('kode')}
               />
-              <Controller
-                name="is_active"
-                control={formSertifikasi.control}
-                render={({ field }) => (
-                  <Select
-                    label="Status *"
-                    value={field.value ? 'true' : 'false'}
-                    onChange={(val) => field.onChange(val === 'true')}
-                    options={[
-                      { value: 'true', label: 'Aktif' },
-                      { value: 'false', label: 'Nonaktif' },
-                    ]}
-                  />
-                )}
+              <Input
+                type="number"
+                min={0}
+                label="Urutan Tampil *"
+                placeholder="1"
+                hint="Menentukan urutan tampil pada dropdown"
+                error={formSertifikasi.formState.errors.urutan?.message}
+                {...formSertifikasi.register('urutan', { valueAsNumber: true })}
               />
+              <div className="md:col-span-2">
+                <Controller
+                  name="is_active"
+                  control={formSertifikasi.control}
+                  render={({ field }) => (
+                    <Select
+                      label="Status *"
+                      value={field.value ? 'true' : 'false'}
+                      onChange={(val) => field.onChange(val === 'true')}
+                      options={[
+                        { value: 'true', label: 'Aktif' },
+                        { value: 'false', label: 'Nonaktif' },
+                      ]}
+                    />
+                  )}
+                />
+              </div>
               <div className="md:col-span-2">
                 <Textarea
                   label="Deskripsi / Catatan"
@@ -794,23 +854,30 @@ export default function MasterKompetensiPage() {
                 error={formTes.formState.errors.skor_max?.message}
                 {...formTes.register('skor_max', { valueAsNumber: true })}
               />
-              <div className="md:col-span-2">
-                <Controller
-                  name="is_active"
-                  control={formTes.control}
-                  render={({ field }) => (
-                    <Select
-                      label="Status *"
-                      value={field.value ? 'true' : 'false'}
-                      onChange={(val) => field.onChange(val === 'true')}
-                      options={[
-                        { value: 'true', label: 'Aktif' },
-                        { value: 'false', label: 'Nonaktif' },
-                      ]}
-                    />
-                  )}
-                />
-              </div>
+              <Input
+                type="number"
+                min={0}
+                label="Urutan Tampil *"
+                placeholder="1"
+                hint="Menentukan urutan tampil pada dropdown"
+                error={formTes.formState.errors.urutan?.message}
+                {...formTes.register('urutan', { valueAsNumber: true })}
+              />
+              <Controller
+                name="is_active"
+                control={formTes.control}
+                render={({ field }) => (
+                  <Select
+                    label="Status *"
+                    value={field.value ? 'true' : 'false'}
+                    onChange={(val) => field.onChange(val === 'true')}
+                    options={[
+                      { value: 'true', label: 'Aktif' },
+                      { value: 'false', label: 'Nonaktif' },
+                    ]}
+                  />
+                )}
+              />
               <div className="md:col-span-2">
                 <Textarea
                   label="Deskripsi / Catatan"
@@ -823,7 +890,7 @@ export default function MasterKompetensiPage() {
           )}
 
           {/* TAB PELATIHAN / PERAN / TINGKAT */}
-          {['pelatihan', 'peran', 'tingkat'].includes(activeTab) && (
+          {(activeTab === 'pelatihan' || activeTab === 'peran' || activeTab === 'tingkat') && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
                 <Input
@@ -839,23 +906,30 @@ export default function MasterKompetensiPage() {
                   {...formSimple.register('nama')}
                 />
               </div>
-              <div className="md:col-span-2">
-                <Controller
-                  name="is_active"
-                  control={formSimple.control}
-                  render={({ field }) => (
-                    <Select
-                      label="Status *"
-                      value={field.value ? 'true' : 'false'}
-                      onChange={(val) => field.onChange(val === 'true')}
-                      options={[
-                        { value: 'true', label: 'Aktif' },
-                        { value: 'false', label: 'Nonaktif' },
-                      ]}
-                    />
-                  )}
-                />
-              </div>
+              <Input
+                type="number"
+                min={0}
+                label="Urutan Tampil *"
+                placeholder="1"
+                hint="Menentukan urutan tampil pada dropdown"
+                error={formSimple.formState.errors.urutan?.message}
+                {...formSimple.register('urutan', { valueAsNumber: true })}
+              />
+              <Controller
+                name="is_active"
+                control={formSimple.control}
+                render={({ field }) => (
+                  <Select
+                    label="Status *"
+                    value={field.value ? 'true' : 'false'}
+                    onChange={(val) => field.onChange(val === 'true')}
+                    options={[
+                      { value: 'true', label: 'Aktif' },
+                      { value: 'false', label: 'Nonaktif' },
+                    ]}
+                  />
+                )}
+              />
               <div className="md:col-span-2">
                 <Textarea
                   label="Deskripsi / Keterangan"

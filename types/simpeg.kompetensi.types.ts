@@ -5,6 +5,7 @@ export interface MasterJenisSertifikasi {
   nama: string;
   kode: string;
   deskripsi?: string;
+  urutan?: number;
   is_active: boolean;
 }
 
@@ -16,6 +17,7 @@ export interface MasterJenisTes {
   skor_min: number;
   skor_max: number;
   deskripsi?: string;
+  urutan?: number;
   is_active: boolean;
 }
 
@@ -23,6 +25,7 @@ export interface MasterJenisPelatihan {
   id: number;
   nama: string;
   deskripsi?: string;
+  urutan?: number;
   is_active: boolean;
 }
 
@@ -30,6 +33,7 @@ export interface MasterPeranPelatihan {
   id: number;
   nama: string;
   deskripsi?: string;
+  urutan?: number;
   is_active: boolean;
 }
 
@@ -37,6 +41,7 @@ export interface MasterTingkatKegiatan {
   id: number;
   nama: string;
   deskripsi?: string;
+  urutan?: number;
   is_active: boolean;
 }
 

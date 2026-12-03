@@ -22,6 +22,11 @@ export const simpegKompetensiService = {
     return data;
   },
 
+  getSertifikasiById: async (id: number | string): Promise<ApiResponse<SertifikasiDosen>> => {
+    const { data } = await apiClient.get<ApiResponse<SertifikasiDosen>>(`/simpeg/kompetensi/sertifikasi/${id}`);
+    return data;
+  },
+
   createSertifikasi: async (formData: FormData): Promise<ApiResponse<SertifikasiDosen>> => {
     const { data } = await apiClient.post<ApiResponse<SertifikasiDosen>>('/simpeg/kompetensi/sertifikasi', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -49,6 +54,11 @@ export const simpegKompetensiService = {
     return data;
   },
 
+  getTesById: async (id: number | string): Promise<ApiResponse<RiwayatTes>> => {
+    const { data } = await apiClient.get<ApiResponse<RiwayatTes>>(`/simpeg/kompetensi/tes/${id}`);
+    return data;
+  },
+
   createTes: async (formData: FormData): Promise<ApiResponse<RiwayatTes>> => {
     const { data } = await apiClient.post<ApiResponse<RiwayatTes>>('/simpeg/kompetensi/tes', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -73,6 +83,11 @@ export const simpegKompetensiService = {
     const { data } = await apiClient.get<ApiResponse<RiwayatPelatihan[]>>('/simpeg/kompetensi/pelatihan', {
       params,
     });
+    return data;
+  },
+
+  getPelatihanById: async (id: number | string): Promise<ApiResponse<RiwayatPelatihan>> => {
+    const { data } = await apiClient.get<ApiResponse<RiwayatPelatihan>>(`/simpeg/kompetensi/pelatihan/${id}`);
     return data;
   },
 

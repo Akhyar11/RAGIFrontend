@@ -41,6 +41,7 @@ const jabatanSchema = z.object({
     message: 'Tipe Jabatan wajib dipilih',
   }),
   level_jabatan: z.number().min(1, 'Level Jabatan minimal 1'),
+  urutan: z.number({ message: 'Nomor urut wajib diisi' }).int('Nomor urut harus berupa bilangan bulat').min(0, 'Nomor urut minimal 0'),
   unit_kerja_id: z.string().optional().nullable(),
   is_active: z.boolean(),
 });
@@ -96,7 +97,7 @@ export default function JabatanPage() {
   // Filter & Pagination state for Jabatan
   const [search, setSearch] = useState('');
   const [filterTipe, setFilterTipe] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('nama');
+  const [filterOrderBy, setFilterOrderBy] = useState('urutan');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
@@ -389,10 +390,12 @@ export default function JabatanPage() {
     }
     setEditingJabatan(null);
     setSelectedUnitOption(null);
+    const maxUrutan = jabatanList.reduce((max, item) => Math.max(max, item.urutan ?? 0), 0);
     resetJabatan({
       nama: '',
       tipe: 'struktural',
       level_jabatan: 2,
+      urutan: Math.max(maxUrutan, metaJabatan?.total ?? jabatanList.length) + 1,
       unit_kerja_id: '',
       is_active: true,
     });
@@ -424,6 +427,7 @@ export default function JabatanPage() {
       nama: j.nama,
       tipe: j.tipe,
       level_jabatan: j.level_jabatan,
+      urutan: j.urutan ?? 0,
       unit_kerja_id: j.unit_kerja_id ? j.unit_kerja_id.toString() : '',
       is_active: j.is_active,
     });
@@ -447,6 +451,7 @@ export default function JabatanPage() {
         nama: values.nama,
         tipe: values.tipe as TipeJabatan,
         level_jabatan: values.level_jabatan,
+        urutan: values.urutan,
         is_active: values.is_active,
       };
 
@@ -681,6 +686,11 @@ export default function JabatanPage() {
 
   // Columns for Jabatan DataTable
   const columnsJabatan: ColumnDef<Jabatan>[] = [
+    {
+      key: 'urutan',
+      label: 'Urutan',
+      render: (row) => <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>,
+    },
     {
       key: 'nama',
       label: 'Nama Jabatan',
@@ -1082,7 +1092,7 @@ export default function JabatanPage() {
                 } else {
                   setSearch('');
                   setFilterTipe('');
-                  setFilterOrderBy('nama');
+                  setFilterOrderBy('urutan');
                   setFilterOrderDir('asc');
                   setPage(1);
                 }
@@ -1294,6 +1304,7 @@ export default function JabatanPage() {
                 value={filterOrderBy}
                 onChange={(val) => setFilterOrderBy(val)}
                 options={[
+                  { value: 'urutan', label: 'Nomor Urut' },
                   { value: 'nama', label: 'Nama Jabatan' },
                   { value: 'tipe', label: 'Tipe' },
                   { value: 'level_jabatan', label: 'Level' },
@@ -1373,6 +1384,16 @@ export default function JabatanPage() {
                 {...registerJabatan('level_jabatan', { valueAsNumber: true })}
               />
             </div>
+
+            <Input
+              label="Urutan Tampil"
+              type="number"
+              min={0}
+              required
+              hint="Menentukan urutan tampil pada dropdown Jabatan"
+              error={errorsJabatan.urutan?.message}
+              {...registerJabatan('urutan', { valueAsNumber: true })}
+            />
 
             <Controller
               name="unit_kerja_id"

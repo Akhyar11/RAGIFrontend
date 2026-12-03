@@ -35,6 +35,7 @@ const unitKerjaSchema = z.object({
   tipe: z.enum(['rektorat', 'fakultas', 'prodi', 'lp3m', 'biro', 'unit'], {
     message: 'Tipe Unit Kerja wajib dipilih',
   }),
+  urutan: z.number({ message: 'Nomor urut wajib diisi' }).int('Nomor urut harus berupa bilangan bulat').min(0, 'Nomor urut minimal 0'),
   induk_id: z.string().optional().nullable(),
   is_active: z.boolean(),
 });
@@ -55,7 +56,7 @@ export default function UnitKerjaPage() {
   // Filter & Pagination state
   const [search, setSearch] = useState('');
   const [filterTipe, setFilterTipe] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('nama');
+  const [filterOrderBy, setFilterOrderBy] = useState('urutan');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
@@ -92,6 +93,7 @@ export default function UnitKerjaPage() {
       kode: '',
       nama: '',
       tipe: 'fakultas',
+      urutan: 1,
       induk_id: '',
       is_active: true,
     },
@@ -190,10 +192,12 @@ export default function UnitKerjaPage() {
     }
     setEditingUnit(null);
     setSelectedParentOption(null);
+    const maxUrutan = unitList.reduce((max, item) => Math.max(max, item.urutan ?? 0), 0);
     reset({
       kode: '',
       nama: '',
       tipe: 'fakultas',
+      urutan: Math.max(maxUrutan, meta?.total ?? unitList.length) + 1,
       induk_id: '',
       is_active: true,
     });
@@ -225,6 +229,7 @@ export default function UnitKerjaPage() {
       kode: unit.kode,
       nama: unit.nama,
       tipe: unit.tipe,
+      urutan: unit.urutan ?? 0,
       induk_id: unit.induk_id ? unit.induk_id.toString() : '',
       is_active: unit.is_active,
     });
@@ -248,6 +253,7 @@ export default function UnitKerjaPage() {
         kode: values.kode,
         nama: values.nama,
         tipe: values.tipe as TipeUnitKerja,
+        urutan: values.urutan,
         is_active: values.is_active,
       };
 
@@ -295,6 +301,11 @@ export default function UnitKerjaPage() {
   };
 
   const columns: ColumnDef<UnitKerja>[] = [
+    {
+      key: 'urutan',
+      label: 'Urutan',
+      render: (row) => <span className="font-mono text-xs text-slate-600">#{row.urutan ?? 0}</span>,
+    },
     {
       key: 'kode',
       label: 'Kode Unit',
@@ -467,6 +478,7 @@ export default function UnitKerjaPage() {
               value={filterOrderBy}
               onChange={(val) => setFilterOrderBy(val)}
               options={[
+                { value: 'urutan', label: 'No. Urutan' },
                 { value: 'nama', label: 'Nama Unit' },
                 { value: 'kode', label: 'Kode Unit' },
                 { value: 'tipe', label: 'Tipe Unit' },
@@ -490,7 +502,7 @@ export default function UnitKerjaPage() {
               onClick={() => {
                 setSearch('');
                 setFilterTipe('');
-                setFilterOrderBy('nama');
+                setFilterOrderBy('urutan');
                 setFilterOrderDir('asc');
                 setPage(1);
               }}
@@ -544,27 +556,39 @@ export default function UnitKerjaPage() {
               />
             </div>
 
-            <Controller
-              name="tipe"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  label="Tipe Unit Kerja"
-                  required
-                  value={field.value}
-                  onChange={field.onChange}
-                  error={errors.tipe?.message}
-                  options={[
-                    { value: 'rektorat', label: 'Rektorat / Universitas' },
-                    { value: 'fakultas', label: 'Fakultas' },
-                    { value: 'prodi', label: 'Program Studi' },
-                    { value: 'lp3m', label: 'LPPM / Lembaga Pengabdian' },
-                    { value: 'biro', label: 'Biro Operasional' },
-                    { value: 'unit', label: 'Unit Pelaksana Teknis (UPT)' },
-                  ]}
-                />
-              )}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Controller
+                name="tipe"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label="Tipe Unit Kerja"
+                    required
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errors.tipe?.message}
+                    options={[
+                      { value: 'rektorat', label: 'Rektorat / Universitas' },
+                      { value: 'fakultas', label: 'Fakultas' },
+                      { value: 'prodi', label: 'Program Studi' },
+                      { value: 'lp3m', label: 'LPPM / Lembaga Pengabdian' },
+                      { value: 'biro', label: 'Biro Operasional' },
+                      { value: 'unit', label: 'Unit Pelaksana Teknis (UPT)' },
+                    ]}
+                  />
+                )}
+              />
+
+              <Input
+                label="Urutan Tampil"
+                type="number"
+                min={0}
+                required
+                hint="Menentukan urutan tampil pada dropdown"
+                error={errors.urutan?.message}
+                {...register('urutan', { valueAsNumber: true })}
+              />
+            </div>
 
             <Controller
               name="induk_id"

@@ -96,6 +96,7 @@ export interface UnitKerja {
   kode: string;
   nama: string;
   tipe: TipeUnitKerja;
+  urutan?: number;
   is_active: boolean;
   parent?: UnitKerja | null;
   children?: UnitKerja[];
@@ -111,6 +112,7 @@ export interface Jabatan {
   nama: string;
   tipe: TipeJabatan;
   level_jabatan: number;
+  urutan?: number;
   is_active: boolean;
   unit_kerja?: UnitKerja | null;
   created_at?: string;
@@ -282,6 +284,7 @@ export interface MasterJenisCuti {
   satuan: string;
   lampiran_wajib: boolean;
   keterangan?: string | null;
+  urutan?: number;
   is_active: boolean;
   created_at?: string;
   updated_at?: string;
@@ -723,6 +726,7 @@ export interface MasterJenisSertifikasi {
   nama: string;
   kode: string;
   deskripsi?: string | null;
+  urutan?: number;
   is_active: boolean;
   sertifikasi_dosen_count?: number;
   created_at?: string;
@@ -737,6 +741,7 @@ export interface MasterJenisTes {
   skor_min: number;
   skor_max: number;
   deskripsi?: string | null;
+  urutan?: number;
   is_active: boolean;
   riwayat_tes_count?: number;
   created_at?: string;
@@ -747,6 +752,7 @@ export interface MasterJenisPelatihan {
   id: number;
   nama: string;
   deskripsi?: string | null;
+  urutan?: number;
   is_active: boolean;
   riwayat_pelatihan_count?: number;
   created_at?: string;
@@ -757,6 +763,7 @@ export interface MasterPeranPelatihan {
   id: number;
   nama: string;
   deskripsi?: string | null;
+  urutan?: number;
   is_active: boolean;
   created_at?: string;
   updated_at?: string;
@@ -766,6 +773,7 @@ export interface MasterTingkatKegiatan {
   id: number;
   nama: string;
   deskripsi?: string | null;
+  urutan?: number;
   is_active: boolean;
   created_at?: string;
   updated_at?: string;

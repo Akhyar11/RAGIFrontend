@@ -19,6 +19,7 @@ import {
   Eye,
   Check,
   X,
+  CloudDownload,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -29,6 +30,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
+import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import type { PublikasiIlmiah, StatusVerifikasiLuaran } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -66,6 +69,8 @@ type PublikasiFormValues = z.infer<typeof publikasiSchema>;
 
 export default function PublikasiRegistryPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canPullSister = hasPermission('sippm.luaran.create');
   const [publikasiList, setPublikasiList] = useState<PublikasiIlmiah[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -85,13 +90,14 @@ export default function PublikasiRegistryPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('id');
+  const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState('desc');
-  const [appliedOrderBy, setAppliedOrderBy] = useState('id');
+  const [appliedOrderBy, setAppliedOrderBy] = useState('created_at');
   const [appliedOrderDir, setAppliedOrderDir] = useState('desc');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSisterModalOpen, setIsSisterModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const {
@@ -119,21 +125,51 @@ export default function PublikasiRegistryPage() {
   const fetchPublikasi = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await sippmService.indexPublikasi();
-      const list = Array.isArray(res.data)
-        ? res.data
-        : (res?.data as any)?.items || (res?.data as any)?.data || [];
+      const res = await sippmService.indexPublikasi({
+        page,
+        per_page: limit,
+        search: appliedSearch || undefined,
+        sort_by: appliedOrderBy,
+        sort_order: appliedOrderDir,
+      });
+      const payload = res?.data as
+        | PublikasiIlmiah[]
+        | {
+            items?: PublikasiIlmiah[];
+            data?: PublikasiIlmiah[];
+            current_page?: number;
+            per_page?: number;
+            total?: number;
+            last_page?: number;
+            from?: number;
+            to?: number;
+          }
+        | undefined;
+      const list = Array.isArray(payload)
+        ? payload
+        : payload?.items || payload?.data || [];
 
       setPublikasiList(list);
 
-      setMeta({
-        current_page: page,
-        per_page: limit,
-        total: list.length,
-        last_page: Math.ceil(list.length / limit) || 1,
-        from: list.length > 0 ? (page - 1) * limit + 1 : 0,
-        to: Math.min(page * limit, list.length),
-      });
+      if (!Array.isArray(payload) && typeof payload?.total === 'number') {
+        setMeta({
+          current_page: payload.current_page ?? page,
+          per_page: payload.per_page ?? limit,
+          total: payload.total,
+          last_page: payload.last_page ?? 1,
+          from: payload.from ?? 0,
+          to: payload.to ?? 0,
+        });
+      } else {
+        setMeta({
+          current_page: page,
+          per_page: limit,
+          total: list.length,
+          last_page: Math.ceil(list.length / limit) || 1,
+          from: list.length > 0 ? (page - 1) * limit + 1 : 0,
+          to: Math.min(page * limit, list.length),
+        });
+      }
     } catch (err) {
       console.error('Failed to fetch publikasi list', err);
       toast.error('Gagal memuat daftar publikasi ilmiah');
@@ -141,7 +177,7 @@ export default function PublikasiRegistryPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit]);
+  }, [page, limit, appliedSearch, appliedOrderBy, appliedOrderDir]);
 
   useEffect(() => {
     fetchPublikasi();
@@ -160,9 +196,9 @@ export default function PublikasiRegistryPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
-    setFilterOrderBy('id');
+    setFilterOrderBy('created_at');
     setFilterOrderDir('desc');
-    setAppliedOrderBy('id');
+    setAppliedOrderBy('created_at');
     setAppliedOrderDir('desc');
     setPage(1);
     setShowFilter(false);
@@ -205,11 +241,6 @@ export default function PublikasiRegistryPage() {
   };
 
   const safeList = Array.isArray(publikasiList) ? publikasiList : [];
-  const filteredList = safeList.filter(
-    (item) =>
-      (item.judul_artikel || '').toLowerCase().includes(appliedSearch.toLowerCase()) ||
-      (item.nama_jurnal || item.nama_jurnal_prosiding || '').toLowerCase().includes(appliedSearch.toLowerCase())
-  );
 
   // DataTable Column Definitions
   const columns: ColumnDef<PublikasiIlmiah>[] = [
@@ -218,10 +249,17 @@ export default function PublikasiRegistryPage() {
       label: 'Judul Artikel & Nama Jurnal',
       render: (item: PublikasiIlmiah) => {
         const namaJurnal = item.nama_jurnal_prosiding || item.nama_jurnal || 'Jurnal / Prosiding Kampus';
+        const authorName = item.pegawai?.nama_lengkap;
         return (
           <div className="space-y-0.5">
             <div className="font-bold text-slate-900 text-xs line-clamp-1">{item.judul_artikel}</div>
-            <div className="text-2xs text-purple-700 font-medium">{namaJurnal}</div>
+            <div className="text-2xs text-purple-700 font-medium flex flex-wrap items-center gap-1.5">
+              <span>{namaJurnal}</span>
+              {authorName && <span className="text-slate-500">· {authorName}</span>}
+              {item.sumber_sinkronisasi === 'sister' && (
+                <Badge variant="info" className="text-2xs font-mono">SISTER</Badge>
+              )}
+            </div>
           </div>
         );
       },
@@ -352,7 +390,17 @@ export default function PublikasiRegistryPage() {
           { label: 'Publikasi Ilmiah' },
         ]}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canPullSister && (
+              <Button
+                variant="outline"
+                icon={<CloudDownload size={16} />}
+                onClick={() => setIsSisterModalOpen(true)}
+                className="font-bold"
+              >
+                Tarik SISTER
+              </Button>
+            )}
             <Button
               variant="outline"
               icon={<Filter size={16} />}
@@ -376,10 +424,14 @@ export default function PublikasiRegistryPage() {
       {/* DataTable Component */}
       <DataTable
         columns={columns}
-        data={filteredList}
+        data={safeList}
         isLoading={loading}
         meta={meta}
         onPageChange={(newPage) => setPage(newPage)}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
       />
 
       {/* FILTER DRAWER SLIDE RIGHT-TO-LEFT */}
@@ -404,9 +456,10 @@ export default function PublikasiRegistryPage() {
               value={filterOrderBy}
               onChange={(val) => setFilterOrderBy(val)}
               options={[
-                { value: 'id', label: 'ID Publikasi' },
+                { value: 'created_at', label: 'Tanggal Input' },
                 { value: 'judul_artikel', label: 'Judul Artikel' },
-                { value: 'tahun', label: 'Tahun Terbit' },
+                { value: 'synced_at', label: 'Waktu Sync SISTER' },
+                { value: 'id', label: 'ID Publikasi' },
               ]}
             />
             <Select
@@ -537,6 +590,13 @@ export default function PublikasiRegistryPage() {
           </div>
         </form>
       </Modal>
+
+      <SisterLuaranSyncModal
+        open={isSisterModalOpen}
+        onClose={() => setIsSisterModalOpen(false)}
+        type="publikasi"
+        onSuccess={fetchPublikasi}
+      />
     </div>
   );
 }

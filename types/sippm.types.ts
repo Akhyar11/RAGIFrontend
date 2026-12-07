@@ -573,9 +573,17 @@ export interface PublikasiIlmiah {
   doi_url?: string;
   scopus_eid?: string;
   sinta_article_id?: string;
+  sister_id?: string | null;
   citation_count?: number;
   publisher?: string;
   synced_at?: string;
+  sumber_sinkronisasi?: string | null;
+  pegawai?: {
+    id: number;
+    nip?: string | null;
+    nidn?: string | null;
+    nama_lengkap: string;
+  } | null;
 }
 
 export interface HkiDanBuku {
@@ -591,12 +599,76 @@ export interface HkiDanBuku {
   is_verified_lppm?: boolean;
   created_at?: string;
 
-  // Optional fallbacks
+  // Optional fallbacks & SISTER Metadata
   judul?: string;
   jenis_luaran?: string;
   nomor_pencatatan_isbn?: string;
   tgl_terbit_catat?: string;
   penerbit_lembaga?: string;
+  sister_id?: string | null;
+  sumber_sinkronisasi?: string | null;
+  synced_at?: string | null;
+  pegawai?: {
+    id: number;
+    nip?: string | null;
+    nidn?: string | null;
+    nama_lengkap: string;
+  } | null;
+}
+
+export interface SisterLuaranDosenOption {
+  id: number;
+  nip?: string | null;
+  nidn?: string | null;
+  nuptk?: string | null;
+  nama_lengkap: string;
+  sister_id_sdm: string;
+  unit_kerja?: string;
+}
+
+export interface SisterLuaranSyncPayload {
+  type: 'publikasi' | 'hki';
+  mode: 'single' | 'all';
+  pegawai_id?: number | null;
+}
+
+export interface SisterLuaranSyncResult {
+  type: 'publikasi' | 'hki';
+  mode: 'single' | 'all';
+  dosen_total: number;
+  dosen_processed: number;
+  source_total: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+  skipped_items?: Array<{
+    source_id: string | null;
+    item_ref?: string;
+    reason: string;
+  }>;
+}
+
+export interface SisterLuaranBatchStartResponse {
+  progress_id: string;
+  type: 'publikasi' | 'hki';
+  mode: 'all';
+  dosen_total: number;
+}
+
+export interface SisterLuaranProgress {
+  progress_id: string;
+  type: 'publikasi' | 'hki';
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  phase: string;
+  progress: number;
+  processed: number;
+  total: number;
+  message: string;
+  started_at: string;
+  finished_at?: string | null;
+  result?: SisterLuaranSyncResult | null;
 }
 
 // ------------------------------------------------------------

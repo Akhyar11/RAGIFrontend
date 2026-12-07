@@ -476,6 +476,27 @@ export const sippmService = {
     return data;
   },
 
+  getSisterDosenOptions: async (search?: string): Promise<ApiResponse<import('@/types/sippm.types').SisterLuaranDosenOption[]>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/sippm.types').SisterLuaranDosenOption[]>>('/sippm/luaran/sister/dosen-options', {
+      params: search ? { search } : undefined,
+    });
+    return data;
+  },
+
+  syncSisterLuaran: async (
+    payload: import('@/types/sippm.types').SisterLuaranSyncPayload
+  ): Promise<ApiResponse<import('@/types/sippm.types').SisterLuaranSyncResult | import('@/types/sippm.types').SisterLuaranBatchStartResponse>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<import('@/types/sippm.types').SisterLuaranSyncResult | import('@/types/sippm.types').SisterLuaranBatchStartResponse>
+    >('/sippm/luaran/sister/sync', payload);
+    return data;
+  },
+
+  getSisterLuaranProgress: async (progressId: string): Promise<ApiResponse<import('@/types/sippm.types').SisterLuaranProgress>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/sippm.types').SisterLuaranProgress>>(`/sippm/luaran/sister/progress/${progressId}`);
+    return data;
+  },
+
   // ------------------------------------------------------------
   // Cross-Module Integration & Reference Endpoints
   // ------------------------------------------------------------

@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Check,
   X,
+  CloudDownload,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -27,6 +28,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
+import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import type { HkiDanBuku, StatusVerifikasiLuaran } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -53,6 +56,8 @@ type HkiFormValues = z.infer<typeof hkiSchema>;
 
 export default function HkiRegistryPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canPullSister = hasPermission('sippm.luaran.create');
   const [hkiList, setHkiList] = useState<HkiDanBuku[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -72,13 +77,14 @@ export default function HkiRegistryPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('id');
+  const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState('desc');
-  const [appliedOrderBy, setAppliedOrderBy] = useState('id');
+  const [appliedOrderBy, setAppliedOrderBy] = useState('created_at');
   const [appliedOrderDir, setAppliedOrderDir] = useState('desc');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSisterModalOpen, setIsSisterModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const {
@@ -105,21 +111,51 @@ export default function HkiRegistryPage() {
   const fetchHki = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await sippmService.indexHki();
-      const list = Array.isArray(res.data)
-        ? res.data
-        : (res?.data as any)?.items || (res?.data as any)?.data || [];
+      const res = await sippmService.indexHki({
+        page,
+        per_page: limit,
+        search: appliedSearch || undefined,
+        sort_by: appliedOrderBy,
+        sort_order: appliedOrderDir,
+      });
+      const payload = res?.data as
+        | HkiDanBuku[]
+        | {
+            items?: HkiDanBuku[];
+            data?: HkiDanBuku[];
+            current_page?: number;
+            per_page?: number;
+            total?: number;
+            last_page?: number;
+            from?: number;
+            to?: number;
+          }
+        | undefined;
+      const list = Array.isArray(payload)
+        ? payload
+        : payload?.items || payload?.data || [];
 
       setHkiList(list);
 
-      setMeta({
-        current_page: page,
-        per_page: limit,
-        total: list.length,
-        last_page: Math.ceil(list.length / limit) || 1,
-        from: list.length > 0 ? (page - 1) * limit + 1 : 0,
-        to: Math.min(page * limit, list.length),
-      });
+      if (!Array.isArray(payload) && typeof payload?.total === 'number') {
+        setMeta({
+          current_page: payload.current_page ?? page,
+          per_page: payload.per_page ?? limit,
+          total: payload.total,
+          last_page: payload.last_page ?? 1,
+          from: payload.from ?? 0,
+          to: payload.to ?? 0,
+        });
+      } else {
+        setMeta({
+          current_page: page,
+          per_page: limit,
+          total: list.length,
+          last_page: Math.ceil(list.length / limit) || 1,
+          from: list.length > 0 ? (page - 1) * limit + 1 : 0,
+          to: Math.min(page * limit, list.length),
+        });
+      }
     } catch (err) {
       console.error('Failed to fetch HKI list', err);
       toast.error('Gagal memuat data HKI & Paten');
@@ -127,7 +163,7 @@ export default function HkiRegistryPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit]);
+  }, [page, limit, appliedSearch, appliedOrderBy, appliedOrderDir]);
 
   useEffect(() => {
     fetchHki();
@@ -146,9 +182,9 @@ export default function HkiRegistryPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
-    setFilterOrderBy('id');
+    setFilterOrderBy('created_at');
     setFilterOrderDir('desc');
-    setAppliedOrderBy('id');
+    setAppliedOrderBy('created_at');
     setAppliedOrderDir('desc');
     setPage(1);
     setShowFilter(false);
@@ -192,11 +228,6 @@ export default function HkiRegistryPage() {
   };
 
   const safeList = Array.isArray(hkiList) ? hkiList : [];
-  const filteredList = safeList.filter(
-    (item) =>
-      (item.judul_hki || (item as any).judul || '').toLowerCase().includes(appliedSearch.toLowerCase()) ||
-      (item.kategori_hki || item.jenis_luaran || '').toLowerCase().includes(appliedSearch.toLowerCase())
-  );
 
   // DataTable Column Definitions
   const columns: ColumnDef<HkiDanBuku>[] = [
@@ -205,11 +236,18 @@ export default function HkiRegistryPage() {
       label: 'Judul HKI / Karya',
       render: (item: HkiDanBuku) => {
         const judulHki = item.judul_hki || (item as any).judul || 'HKI / Karya Terdaftar';
+        const authorName = item.pegawai?.nama_lengkap;
         return (
           <div className="space-y-0.5">
             <div className="font-bold text-slate-900 text-xs line-clamp-1">{judulHki}</div>
-            {item.penerbit_lembaga && (
-              <div className="text-2xs text-purple-700 font-medium">{item.penerbit_lembaga}</div>
+            {(item.penerbit_lembaga || authorName || item.sumber_sinkronisasi === 'sister') && (
+              <div className="text-2xs text-purple-700 font-medium flex flex-wrap items-center gap-1.5">
+                {item.penerbit_lembaga && <span>{item.penerbit_lembaga}</span>}
+                {authorName && <span className="text-slate-500">· {authorName}</span>}
+                {item.sumber_sinkronisasi === 'sister' && (
+                  <Badge variant="info" className="text-2xs font-mono">SISTER</Badge>
+                )}
+              </div>
             )}
           </div>
         );
@@ -316,7 +354,17 @@ export default function HkiRegistryPage() {
           { label: 'HKI & Paten' },
         ]}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canPullSister && (
+              <Button
+                variant="outline"
+                icon={<CloudDownload size={16} />}
+                onClick={() => setIsSisterModalOpen(true)}
+                className="font-bold"
+              >
+                Tarik SISTER
+              </Button>
+            )}
             <Button
               variant="outline"
               icon={<Filter size={16} />}
@@ -340,10 +388,14 @@ export default function HkiRegistryPage() {
       {/* DataTable Component */}
       <DataTable
         columns={columns}
-        data={filteredList}
+        data={safeList}
         isLoading={loading}
         meta={meta}
         onPageChange={(newPage) => setPage(newPage)}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
       />
 
       {/* FILTER DRAWER SLIDE RIGHT-TO-LEFT */}
@@ -368,9 +420,11 @@ export default function HkiRegistryPage() {
               value={filterOrderBy}
               onChange={(val) => setFilterOrderBy(val)}
               options={[
+                { value: 'created_at', label: 'Tanggal Input' },
+                { value: 'judul', label: 'Judul HKI' },
+                { value: 'tgl_terbit_catat', label: 'Tanggal Pencatatan' },
+                { value: 'synced_at', label: 'Waktu Sync SISTER' },
                 { value: 'id', label: 'ID HKI' },
-                { value: 'judul_hki', label: 'Judul HKI' },
-                { value: 'tahun', label: 'Tahun Registrasi' },
               ]}
             />
             <Select
@@ -491,6 +545,13 @@ export default function HkiRegistryPage() {
           </div>
         </form>
       </Modal>
+
+      <SisterLuaranSyncModal
+        open={isSisterModalOpen}
+        onClose={() => setIsSisterModalOpen(false)}
+        type="hki"
+        onSuccess={fetchHki}
+      />
     </div>
   );
 }

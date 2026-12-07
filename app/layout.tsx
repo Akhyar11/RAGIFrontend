@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import { Toaster } from 'react-hot-toast';
+import { SystemBrandingProvider } from '@/components/layout/SystemBranding';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        {children}
+        <SystemBrandingProvider>{children}</SystemBrandingProvider>
         <Toaster
           position="top-right"
           toastOptions={{

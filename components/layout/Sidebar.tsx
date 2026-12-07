@@ -17,6 +17,7 @@ import { useDomain } from '@/hooks/useDomain';
 import { SYSTEM_MODULES, APP_NAME, ROUTES, DEFAULT_MODULE_CODE, TENANT_DEFAULT } from '@/lib/constants';
 import { menuService } from '@/services/menu.service';
 import { moduleService, AppModule } from '@/services/module.service';
+import { useSystemTitle } from '@/components/layout/SystemBranding';
 import { SystemLogo } from '@/components/layout/SystemLogo';
 import { Menu } from '@/types/menu';
 
@@ -30,6 +31,7 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
   const setLastActiveModule = useUiStore((s) => s.setLastActiveModule);
   const { user } = useAuth();
   const { isDev: isDevHost, moduleSlug: domainModuleSlug } = useDomain();
+  const systemTitle = useSystemTitle();
 
   const [dynamicMenus, setDynamicMenus] = useState<Menu[]>([]);
   const [loading, setLoading] = useState(true);
@@ -375,7 +377,7 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
   const activeModuleSlug = moduleCode;
 
   // Baris 1: nama aplikasi mengikuti Master Modul portal (setting superadmin).
-  const appName = portalModule?.name || APP_NAME;
+  const appName = systemTitle || portalModule?.name || APP_NAME;
 
   // Baris 2: nama modul aktif + "Utama", otomatis berubah per modul.
   const activeModuleName = appModules.find((m) => m.code === activeModuleSlug)?.name;

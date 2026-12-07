@@ -38,6 +38,7 @@ import toast from 'react-hot-toast';
 import { isAxiosError } from 'axios';
 import apiClient from '@/lib/axios';
 import { feederService } from '@/services/feeder.service';
+import { notifySystemTitleUpdated } from '@/components/layout/SystemBranding';
 import { notifySystemLogoUpdated } from '@/components/layout/SystemLogo';
 import { SpmbAdminNotificationSettings } from '@/components/iam/SpmbAdminNotificationSettings';
 
@@ -128,6 +129,11 @@ const settingsSchema = z.object({
   lms_token_ttl_minutes: z.string().min(1, 'Masa berlaku token minimal 1 menit'),
 
   // Branding & Banner Login (SSO/IAM)
+  system_title: z
+    .string()
+    .trim()
+    .min(1, 'Nama website wajib diisi')
+    .max(100, 'Nama website maksimal 100 karakter'),
   system_logo_url: z.string().optional(),
   login_banner_url: z.string().optional(),
   login_banner_title: z.string().optional(),
@@ -178,6 +184,7 @@ const defaultValues: SettingsFormValues = {
   lms_max_file_tugas_mb: '50',
   lms_allow_token_absensi: 'true',
   lms_token_ttl_minutes: '15',
+  system_title: 'SSO Campus',
   system_logo_url: '',
   login_banner_url: '',
   login_banner_title: 'SSO Campus',
@@ -326,6 +333,7 @@ export default function SystemSettingsPage() {
         lms_allow_token_absensi: settingsData?.lms_allow_token_absensi?.value ?? defaultValues.lms_allow_token_absensi,
         lms_token_ttl_minutes: String(settingsData?.lms_token_ttl_minutes?.value ?? defaultValues.lms_token_ttl_minutes),
 
+        system_title: settingsData?.system_title?.value ?? defaultValues.system_title,
         system_logo_url: settingsData?.system_logo_url?.value ?? defaultValues.system_logo_url,
         login_banner_url: settingsData?.login_banner_url?.value ?? defaultValues.login_banner_url,
         login_banner_title: settingsData?.login_banner_title?.value ?? defaultValues.login_banner_title,
@@ -404,6 +412,7 @@ export default function SystemSettingsPage() {
         );
       case 'loginBanner':
         return (
+          currentValues.system_title !== initialValues.system_title ||
           (currentValues.system_logo_url || '') !== (initialValues.system_logo_url || '') ||
           (currentValues.login_banner_url || '') !== (initialValues.login_banner_url || '') ||
           (currentValues.login_banner_title || '') !== (initialValues.login_banner_title || '') ||
@@ -418,6 +427,7 @@ export default function SystemSettingsPage() {
   const resetSection = (section: string) => {
     switch (section) {
       case 'loginBanner':
+        setValue('system_title', initialValues.system_title);
         setValue('system_logo_url', initialValues.system_logo_url);
         setValue('login_banner_url', initialValues.login_banner_url);
         setValue('login_banner_title', initialValues.login_banner_title);
@@ -564,7 +574,9 @@ export default function SystemSettingsPage() {
       ];
       successMessage = 'Konfigurasi Google Workspace berhasil disimpan.';
     } else if (section === 'loginBanner') {
+      fieldsToValidate = ['system_title'];
       settingsToSave = [
+        { key: 'system_title', value: vals.system_title.trim() },
         { key: 'system_logo_url', value: vals.system_logo_url || '' },
         { key: 'login_banner_url', value: vals.login_banner_url || '' },
         { key: 'login_banner_title', value: vals.login_banner_title || 'SSO Campus' },
@@ -601,6 +613,7 @@ export default function SystemSettingsPage() {
       });
 
       if (section === 'loginBanner') {
+        notifySystemTitleUpdated(vals.system_title.trim());
         notifySystemLogoUpdated(vals.system_logo_url || '');
       }
 
@@ -850,16 +863,16 @@ export default function SystemSettingsPage() {
         {/* ── Left: Settings Sections ── */}
         <div className="settings-sections space-y-6">
 
-          {/* ════════ Section 0: Branding & Banner Foto Halaman Login (SSO/IAM) ════════ */}
+          {/* ════════ Section 0: Branding Website & Banner Login (SSO/IAM) ════════ */}
           <div className="settings-section-card card">
             <div className="settings-section-header">
               <div className="settings-section-icon bg-violet-100 text-violet-700">
                 <ImageIcon size={18} />
               </div>
               <div className="settings-section-title-group">
-                <h2 className="settings-section-title">Branding & Banner Halaman Login (SSO/IAM)</h2>
+                <h2 className="settings-section-title">Branding Website & Halaman Login (SSO/IAM)</h2>
                 <p className="settings-section-desc">
-                  Atur foto banner visual yang tampil pada panel sisi kanan halaman Login, Register, dan Autentikasi SSO Campus menggantikan area kosong gelap bawaan.
+                  Sesuaikan nama website, logo sistem, dan foto banner yang digunakan pada halaman autentikasi.
                 </p>
               </div>
             </div>
@@ -874,6 +887,14 @@ export default function SystemSettingsPage() {
                 </div>
               ) : (
                 <>
+                  <Input
+                    label="Nama Website / Judul Sistem"
+                    placeholder="Contoh: Universitas Contoh"
+                    error={errors.system_title?.message}
+                    hint="Ditampilkan pada judul tab browser, halaman autentikasi, dan nama aplikasi di sidebar."
+                    {...register('system_title')}
+                  />
+
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-4 transition-colors hover:bg-slate-50 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -883,7 +904,7 @@ export default function SystemSettingsPage() {
                       <span className="text-xs text-slate-500">Maks. 2 MB</span>
                     </div>
                     <p className="text-xs leading-relaxed text-slate-500">
-                      Logo digunakan pada halaman autentikasi dan identitas utama aplikasi. Format yang didukung: PNG, JPEG, dan WebP.
+                      Logo digunakan pada halaman autentikasi, sidebar, dan favicon browser. Format yang didukung: PNG, JPEG, dan WebP.
                     </p>
                     <input
                       type="file"

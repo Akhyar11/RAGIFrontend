@@ -30,9 +30,95 @@ import type {
   CreateRubrikPayload,
   PengumumanHibah,
   CreatePengumumanPayload,
+  PublishPengumumanLolosPayload,
   LogbookKegiatan,
   CreateLogbookPayload,
+  MasterReferensiItem,
+  SippmAdminProdiItem,
+  EligibleSippmAdminUser,
+  EvaluateReviewerProposalPayload,
+  ReviewerProposalsResponse,
+  MasterTemplateDokumen,
 } from '@/types/sippm.types';
+
+export type MasterResourceSlug =
+  | 'tipe-mitra'
+  | 'jenis-mitra'
+  | 'kategori-luaran'
+  | 'jenis-luaran'
+  | 'sumber-dana'
+  | 'template-dokumen';
+
+function buildProposalRequestBody(payload: CreateProposalPayload | UpdateProposalPayload | any): {
+  body: FormData | Record<string, any>;
+  isMultipart: boolean;
+} {
+  const hasProposalFile = payload.file_proposal instanceof File;
+  const hasMemberKtmFiles = Array.isArray(payload.anggota) && payload.anggota.some((a: any) => a?.file_ktm instanceof File);
+  const hasMitraFiles =
+    Array.isArray(payload.mitra) &&
+    payload.mitra.some((m: any) => m?.file_surat_permintaan instanceof File || m?.file_surat_pernyataan instanceof File);
+
+  if (!hasProposalFile && !hasMemberKtmFiles && !hasMitraFiles) {
+    return { body: payload, isMultipart: false };
+  }
+
+  const formData = new FormData();
+  const scalarFields = [
+    'periode_id', 'jenis_kegiatan', 'skema_id', 'ketua_pegawai_id', 'program_studi_id',
+    'mitra_kerjasama_id', 'mata_kuliah_id', 'judul', 'abstrak', 'rumpun_ilmu',
+    'target_tkt', 'anggaran_diajukan', 'anggaran_disetujui', 'tgl_mulai', 'tgl_selesai',
+    'tempat_pengabdian', 'alamat_pengabdian', 'provinsi', 'kabupaten_kota',
+    'kecamatan', 'kelurahan_desa', 'status',
+  ];
+
+  scalarFields.forEach((field) => {
+    const val = payload[field];
+    if (val !== undefined && val !== null && val !== '') {
+      formData.append(field, String(val));
+    }
+  });
+
+  if (Array.isArray(payload.anggota)) {
+    const cleanAnggota = payload.anggota.map((a: any, idx: number) => {
+      if (a?.file_ktm instanceof File) {
+        formData.append(`anggota_ktm_files[${idx}]`, a.file_ktm);
+      }
+      const rest = { ...(a || {}) };
+      delete rest.file_ktm;
+      return rest;
+    });
+    formData.append('anggota', JSON.stringify(cleanAnggota));
+  }
+
+  if (Array.isArray(payload.mitra)) {
+    const cleanMitra = payload.mitra.map((m: any, idx: number) => {
+      if (m?.file_surat_permintaan instanceof File) {
+        formData.append(`mitra_surat_permintaan_files[${idx}]`, m.file_surat_permintaan);
+      }
+      if (m?.file_surat_pernyataan instanceof File) {
+        formData.append(`mitra_surat_pernyataan_files[${idx}]`, m.file_surat_pernyataan);
+      }
+      const rest = { ...(m || {}) };
+      delete rest.file_surat_permintaan;
+      delete rest.file_surat_pernyataan;
+      return rest;
+    });
+    formData.append('mitra', JSON.stringify(cleanMitra));
+  }
+
+  ['target_luaran', 'sumber_dana', 'mata_kuliah_integrasi'].forEach((key) => {
+    if (Array.isArray(payload[key])) {
+      formData.append(key, JSON.stringify(payload[key]));
+    }
+  });
+
+  if (payload.file_proposal instanceof File) {
+    formData.append('file_proposal', payload.file_proposal);
+  }
+
+  return { body: formData, isMultipart: true };
+}
 
 
 export const sippmService = {
@@ -93,39 +179,29 @@ export const sippmService = {
   },
 
   createProposal: async (payload: CreateProposalPayload | any): Promise<ApiResponse<ProposalKegiatan>> => {
-    // If payload contains file, use FormData, otherwise clean JSON
-    if (payload.file_proposal && typeof payload.file_proposal !== 'string') {
-      const formData = new FormData();
-      formData.append('periode_id', payload.periode_id.toString());
-      formData.append('skema_id', payload.skema_id.toString());
-      formData.append('ketua_pegawai_id', payload.ketua_pegawai_id.toString());
-      formData.append('judul', payload.judul);
-      formData.append('abstrak', payload.abstrak);
-      formData.append('rumpun_ilmu', payload.rumpun_ilmu);
-      formData.append('anggaran_diajukan', payload.anggaran_diajukan.toString());
+    const { body, isMultipart } = buildProposalRequestBody(payload);
+    const { data } = await apiClient.post<ApiResponse<ProposalKegiatan>>(
+      '/sippm/proposal',
+      body,
+      isMultipart ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return data;
+  },
 
-      if (payload.mitra_kerjasama_id) formData.append('mitra_kerjasama_id', payload.mitra_kerjasama_id.toString());
-      if (payload.mata_kuliah_id) formData.append('mata_kuliah_id', payload.mata_kuliah_id.toString());
-      if (payload.target_tkt) formData.append('target_tkt', payload.target_tkt.toString());
-      if (payload.anggota && payload.anggota.length > 0) {
-        formData.append('anggota', JSON.stringify(payload.anggota));
-      }
-
-      formData.append('file_proposal', payload.file_proposal);
-
-      const { data } = await apiClient.post<ApiResponse<ProposalKegiatan>>('/sippm/proposal', formData, {
+  updateProposal: async (id: number, payload: UpdateProposalPayload | any): Promise<ApiResponse<ProposalKegiatan>> => {
+    const { body, isMultipart } = buildProposalRequestBody(payload);
+    if (isMultipart) {
+      const { data } = await apiClient.post<ApiResponse<ProposalKegiatan>>(`/sippm/proposal/${id}`, body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       return data;
     }
-
-    // Clean JSON Request
-    const { data } = await apiClient.post<ApiResponse<ProposalKegiatan>>('/sippm/proposal', payload);
+    const { data } = await apiClient.put<ApiResponse<ProposalKegiatan>>(`/sippm/proposal/${id}`, body);
     return data;
   },
 
-  updateProposal: async (id: number, payload: UpdateProposalPayload): Promise<ApiResponse<ProposalKegiatan>> => {
-    const { data } = await apiClient.put<ApiResponse<ProposalKegiatan>>(`/sippm/proposal/${id}`, payload);
+  deleteProposal: async (id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/proposal/${id}`);
     return data;
   },
 
@@ -166,6 +242,22 @@ export const sippmService = {
   // ------------------------------------------------------------
   // Reviewer & Decision
   // ------------------------------------------------------------
+  getReviewerProposals: async (params?: Record<string, any>): Promise<ReviewerProposalsResponse> => {
+    const { data } = await apiClient.get<ReviewerProposalsResponse>('/sippm/reviewer/proposals', { params });
+    return data;
+  },
+
+  evaluateReviewerProposal: async (
+    proposalId: number,
+    payload: EvaluateReviewerProposalPayload
+  ): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.post<ApiResponse<any>>(
+      `/sippm/reviewer/proposals/${proposalId}/evaluate`,
+      payload
+    );
+    return data;
+  },
+
   myAssignedProposals: async (): Promise<ApiResponse<ReviewerKegiatan[]>> => {
     const { data } = await apiClient.get<ApiResponse<ReviewerKegiatan[]>>('/sippm/reviewer/assigned');
     return data;
@@ -184,8 +276,22 @@ export const sippmService = {
   // ------------------------------------------------------------
   // Kontrak, Pencairan, & Monev/Laporan
   // ------------------------------------------------------------
-  indexKontrak: async (): Promise<ApiResponse<KontrakKegiatan[]>> => {
-    const { data } = await apiClient.get<ApiResponse<KontrakKegiatan[]>>('/sippm/kontrak');
+  indexKontrak: async (params?: Record<string, any>): Promise<PaginatedResponse<KontrakKegiatan>> => {
+    const { data } = await apiClient.get<PaginatedResponse<KontrakKegiatan>>('/sippm/kontrak', { params });
+    return data;
+  },
+
+  fetchKontrakPdfBlob: async (kontrakId: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/kontrak/${kontrakId}/pdf`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
+
+  fetchKontrakScanBlob: async (kontrakId: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/kontrak/${kontrakId}/scan`, {
+      responseType: 'blob',
+    });
     return data;
   },
 
@@ -211,10 +317,22 @@ export const sippmService = {
     return data;
   },
 
-  uploadSpkTtdBasah: async (kontrakId: number, fileSpkTtd: string): Promise<ApiResponse<any>> => {
-    const { data } = await apiClient.post<ApiResponse<any>>(`/sippm/kontrak/${kontrakId}/upload-spk-ttd`, {
-      file_spk_ttd: fileSpkTtd,
-    });
+  uploadSpkTtdBasah: async (kontrakId: number, fileOrPath: File | string): Promise<ApiResponse<KontrakKegiatan>> => {
+    if (fileOrPath instanceof File) {
+      const formData = new FormData();
+      formData.append('file_scan', fileOrPath);
+      const { data } = await apiClient.post<ApiResponse<KontrakKegiatan>>(
+        `/sippm/kontrak/${kontrakId}/upload-spk-ttd`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+      );
+      return data;
+    }
+
+    const { data } = await apiClient.post<ApiResponse<KontrakKegiatan>>(
+      `/sippm/kontrak/${kontrakId}/upload-spk-ttd`,
+      { file_spk_ttd: fileOrPath }
+    );
     return data;
   },
 
@@ -228,6 +346,73 @@ export const sippmService = {
   uploadResiSikeu: async (pencairanId: number, buktiTransfer: string): Promise<ApiResponse<any>> => {
     const { data } = await apiClient.post<ApiResponse<any>>(`/sippm/pencairan/${pencairanId}/upload-resi-sikeu`, {
       bukti_transfer: buktiTransfer,
+    });
+    return data;
+  },
+
+  indexPencairan: async (params?: Record<string, any>): Promise<PaginatedResponse<KontrakKegiatan>> => {
+    const { data } = await apiClient.get<PaginatedResponse<KontrakKegiatan>>('/sippm/pencairan', { params });
+    return data;
+  },
+
+  kirimBundlePencairan: async (payload: any): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.post<ApiResponse<any[]>>('/sippm/pencairan/kirim-bundle', payload);
+    return data;
+  },
+
+  indexMonev: async (params?: Record<string, any>): Promise<PaginatedResponse<any>> => {
+    const { data } = await apiClient.get<PaginatedResponse<any>>('/sippm/monev', { params });
+    return data;
+  },
+
+  showMonev: async (id: number): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.get<ApiResponse<any>>(`/sippm/monev/${id}`);
+    return data;
+  },
+
+  updateMonev: async (id: number, payload: any): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.put<ApiResponse<any>>(`/sippm/monev/${id}`, payload);
+    return data;
+  },
+
+  fetchMonevPdfBlob: async (id: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/monev/${id}/pdf`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Laporan Akhir (Termin 2 Sudah Dicairkan -> Detail End-to-End)
+  // ------------------------------------------------------------
+  indexLaporanAkhir: async (params?: Record<string, any>): Promise<PaginatedResponse<KontrakKegiatan>> => {
+    const { data } = await apiClient.get<PaginatedResponse<KontrakKegiatan>>('/sippm/laporan-akhir', { params });
+    return data;
+  },
+
+  showLaporanAkhir: async (kontrakId: number): Promise<ApiResponse<KontrakKegiatan>> => {
+    const { data } = await apiClient.get<ApiResponse<KontrakKegiatan>>(`/sippm/laporan-akhir/${kontrakId}`);
+    return data;
+  },
+
+  uploadLaporanAkhir: async (kontrakId: number, formData: FormData): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.post<ApiResponse<any>>(`/sippm/laporan-akhir/${kontrakId}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  verifyLaporanAkhir: async (
+    kontrakId: number,
+    payload: { status_verifikasi: 'disetujui' | 'revisi'; catatan_lppm?: string }
+  ): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.post<ApiResponse<any>>(`/sippm/laporan-akhir/${kontrakId}/verify`, payload);
+    return data;
+  },
+
+  fetchLaporanAkhirFileBlob: async (kontrakId: number, type: 'laporan' | 'logbook' | 'anggaran'): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/laporan-akhir/${kontrakId}/file/${type}`, {
+      responseType: 'blob',
     });
     return data;
   },
@@ -248,8 +433,8 @@ export const sippmService = {
   // ------------------------------------------------------------
   // Luaran Riset (Publikasi & HKI)
   // ------------------------------------------------------------
-  indexPublikasi: async (): Promise<ApiResponse<PublikasiIlmiah[]>> => {
-    const { data } = await apiClient.get<ApiResponse<PublikasiIlmiah[]>>('/sippm/luaran/publikasi');
+  indexPublikasi: async (params?: Record<string, any>): Promise<ApiResponse<PublikasiIlmiah[]>> => {
+    const { data } = await apiClient.get<ApiResponse<PublikasiIlmiah[]>>('/sippm/luaran/publikasi', { params });
     return data;
   },
 
@@ -276,8 +461,8 @@ export const sippmService = {
     return data;
   },
 
-  indexHki: async (): Promise<ApiResponse<HkiDanBuku[]>> => {
-    const { data } = await apiClient.get<ApiResponse<HkiDanBuku[]>>('/sippm/luaran/hki');
+  indexHki: async (params?: Record<string, any>): Promise<ApiResponse<HkiDanBuku[]>> => {
+    const { data } = await apiClient.get<ApiResponse<HkiDanBuku[]>>('/sippm/luaran/hki', { params });
     return data;
   },
 
@@ -299,13 +484,108 @@ export const sippmService = {
     return data;
   },
 
-  getDosenReference: async (): Promise<ApiResponse<any[]>> => {
-    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/dosen');
+  getDosenReference: async (search?: string): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/dosen', { params: search ? { search } : undefined });
     return data;
   },
 
-  getTendikReference: async (): Promise<ApiResponse<any[]>> => {
-    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/tendik');
+  getTendikReference: async (search?: string): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/tendik', { params: search ? { search } : undefined });
+    return data;
+  },
+
+  getProgramStudiReference: async (search?: string): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/program-studi', { params: search ? { search } : undefined });
+    return data;
+  },
+
+  getMahasiswaReference: async (search?: string): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/mahasiswa', { params: search ? { search } : undefined });
+    return data;
+  },
+
+  getMataKuliahReference: async (search?: string): Promise<ApiResponse<any[]>> => {
+    const { data } = await apiClient.get<ApiResponse<any[]>>('/sippm/ref/mata-kuliah', { params: search ? { search } : undefined });
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Master Referensi SIPPM (Mitra, Luaran, Sumber Dana, Template)
+  // ------------------------------------------------------------
+  indexMaster: async <T = MasterReferensiItem>(
+    resource: MasterResourceSlug,
+    params?: Record<string, any>
+  ): Promise<PaginatedResponse<T>> => {
+    const { data } = await apiClient.get<PaginatedResponse<T>>(`/sippm/master/${resource}`, { params });
+    return data;
+  },
+
+  storeMaster: async <T = MasterReferensiItem>(
+    resource: Exclude<MasterResourceSlug, 'template-dokumen'>,
+    payload: Record<string, any>
+  ): Promise<ApiResponse<T>> => {
+    const { data } = await apiClient.post<ApiResponse<T>>(`/sippm/master/${resource}`, payload);
+    return data;
+  },
+
+  updateMaster: async <T = MasterReferensiItem>(
+    resource: Exclude<MasterResourceSlug, 'template-dokumen'>,
+    id: number,
+    payload: Record<string, any>
+  ): Promise<ApiResponse<T>> => {
+    const { data } = await apiClient.put<ApiResponse<T>>(`/sippm/master/${resource}/${id}`, payload);
+    return data;
+  },
+
+  destroyMaster: async (resource: MasterResourceSlug, id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/${resource}/${id}`);
+    return data;
+  },
+
+  storeTemplateDokumen: async (payload: {
+    jenis_kegiatan: 'penelitian' | 'pengabdian';
+    tipe_dokumen?: 'proposal' | 'laporan';
+    nama: string;
+    kategori?: string;
+    file: File;
+    is_active?: boolean;
+  }): Promise<ApiResponse<MasterTemplateDokumen>> => {
+    const formData = new FormData();
+    formData.append('jenis_kegiatan', payload.jenis_kegiatan);
+    formData.append('tipe_dokumen', payload.tipe_dokumen || 'proposal');
+    formData.append('nama', payload.nama);
+    if (payload.kategori) formData.append('kategori', payload.kategori);
+    formData.append('is_active', payload.is_active === false ? '0' : '1');
+    formData.append('file', payload.file);
+
+    const { data } = await apiClient.post<ApiResponse<MasterTemplateDokumen>>('/sippm/master/template-dokumen', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  updateTemplateDokumen: async (
+    id: number,
+    payload: {
+      jenis_kegiatan?: 'penelitian' | 'pengabdian';
+      tipe_dokumen?: 'proposal' | 'laporan';
+      nama?: string;
+      kategori?: string;
+      file?: File | null;
+      is_active?: boolean;
+    }
+  ): Promise<ApiResponse<MasterTemplateDokumen>> => {
+    const formData = new FormData();
+    if (payload.jenis_kegiatan) formData.append('jenis_kegiatan', payload.jenis_kegiatan);
+    if (payload.tipe_dokumen) formData.append('tipe_dokumen', payload.tipe_dokumen);
+    if (payload.nama) formData.append('nama', payload.nama);
+    if (payload.kategori !== undefined) formData.append('kategori', payload.kategori || '');
+    if (payload.is_active !== undefined) formData.append('is_active', payload.is_active ? '1' : '0');
+    if (payload.file instanceof File) formData.append('file', payload.file);
+
+    const { data } = await apiClient.post<ApiResponse<MasterTemplateDokumen>>(`/sippm/master/template-dokumen/${id}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return data;
   },
 
@@ -406,6 +686,86 @@ export const sippmService = {
 
   publishPengumuman: async (id: number): Promise<ApiResponse<PengumumanHibah>> => {
     const { data } = await apiClient.post<ApiResponse<PengumumanHibah>>(`/sippm/pengumuman/${id}/publish`);
+    return data;
+  },
+
+  getLolosProposalsForPengumuman: async (
+    params?: Record<string, any>
+  ): Promise<PaginatedResponse<ProposalKegiatan>> => {
+    const { data } = await apiClient.get<PaginatedResponse<ProposalKegiatan>>(
+      '/sippm/pengumuman/lolos-proposals',
+      { params }
+    );
+    return data;
+  },
+
+  publishPengumumanLolos: async (
+    payload: PublishPengumumanLolosPayload
+  ): Promise<ApiResponse<PengumumanHibah>> => {
+    const { data } = await apiClient.post<ApiResponse<PengumumanHibah>>(
+      '/sippm/pengumuman/publish-lolos',
+      payload
+    );
+    return data;
+  },
+
+  fetchPengumumanLolosPdfBlob: async (pengumumanId: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/pengumuman/${pengumumanId}/pdf-lolos`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
+
+  fetchFormPenilaianPdfBlob: async (proposalId: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/sippm/proposal/${proposalId}/form-penilaian`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Master Admin SIPPM Prodi
+  // ------------------------------------------------------------
+  getSippmAdminProdiList: async (params?: Record<string, any>): Promise<PaginatedResponse<SippmAdminProdiItem>> => {
+    const { data } = await apiClient.get<PaginatedResponse<SippmAdminProdiItem>>('/sippm/master/admin-prodi', {
+      params,
+    });
+    return data;
+  },
+
+  getEligibleSippmAdminUsers: async (params?: Record<string, any>): Promise<PaginatedResponse<EligibleSippmAdminUser>> => {
+    const { data } = await apiClient.get<PaginatedResponse<EligibleSippmAdminUser>>(
+      '/sippm/master/admin-prodi/eligible-users',
+      { params }
+    );
+    return data;
+  },
+
+  storeSippmAdminProdi: async (payload: {
+    user_id: number;
+    program_studi_id: number;
+    jabatan?: string;
+    is_active?: boolean;
+  }): Promise<ApiResponse<SippmAdminProdiItem>> => {
+    const { data } = await apiClient.post<ApiResponse<SippmAdminProdiItem>>('/sippm/master/admin-prodi', payload);
+    return data;
+  },
+
+  updateSippmAdminProdi: async (
+    id: number,
+    payload: {
+      user_id?: number;
+      program_studi_id?: number;
+      jabatan?: string;
+      is_active?: boolean;
+    }
+  ): Promise<ApiResponse<SippmAdminProdiItem>> => {
+    const { data } = await apiClient.put<ApiResponse<SippmAdminProdiItem>>(`/sippm/master/admin-prodi/${id}`, payload);
+    return data;
+  },
+
+  destroySippmAdminProdi: async (id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/admin-prodi/${id}`);
     return data;
   },
 };

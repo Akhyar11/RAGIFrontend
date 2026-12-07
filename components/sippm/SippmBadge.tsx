@@ -15,18 +15,26 @@ export function SippmBadge({ status, type = 'proposal', showDot = true }: SippmB
       // Proposal Statuses
       case 'draft':
         return { label: 'Draft', className: 'badge badge-gray' };
+      case 'diajukan':
       case 'submitted':
         return { label: 'Diajukan', className: 'badge badge-blue' };
+      case 'plot_reviewer':
+      case 'penilaian':
       case 'under_review':
         return { label: 'Dalam Review', className: 'badge badge-indigo' };
+      case 'revisi':
       case 'revision':
         return { label: 'Perlu Revisi', className: 'badge badge-orange' };
+      case 'lolos':
       case 'approved':
-        return { label: 'Disetujui', className: 'badge badge-sippm' };
+        return { label: 'Disetujui / Lolos', className: 'badge badge-sippm' };
+      case 'ditolak':
       case 'rejected':
         return { label: 'Ditolak', className: 'badge badge-red' };
+      case 'berjalan':
       case 'contracted':
-        return { label: 'Kontrak Hibah', className: 'badge badge-sippm-gold' };
+        return { label: 'Kontrak / Berjalan', className: 'badge badge-sippm-gold' };
+      case 'selesai':
       case 'completed':
         return { label: 'Selesai', className: 'badge badge-green' };
 

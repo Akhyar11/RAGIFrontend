@@ -33,10 +33,19 @@ import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
 
 const hkiSchema = z.object({
-  judul_hki: z.string().min(5, 'Judul HKI minimal 5 karakter'),
-  kategori_hki: z.enum(['paten', 'paten_sederhana', 'hak_cipta', 'merek', 'desain_industri', 'buku_ajar', 'prototype'] as const),
-  nomor_pendaftaran: z.string().optional(),
-  nomor_sertifikat: z.string().optional(),
+  judul_hki: z.string().min(5, 'Judul HKI / Buku minimal 5 karakter'),
+  kategori_hki: z.enum([
+    'hak_cipta',
+    'paten',
+    'desain_industri',
+    'rahasia_dagang',
+    'buku_ajar',
+    'buku_monograf',
+    'book_chapter',
+  ] as const),
+  nomor_pencatatan_isbn: z.string().min(3, 'Nomor pendaftaran / ISBN wajib diisi'),
+  penerbit_lembaga: z.string().min(3, 'Penerbit / Lembaga pencatat wajib diisi'),
+  tgl_terbit_catat: z.string().min(1, 'Tanggal terbit / pencatatan wajib diisi'),
   tahun: z.number().min(2000, 'Tahun tidak valid').max(2030, 'Tahun tidak valid'),
 });
 
@@ -84,9 +93,10 @@ export default function HkiRegistryPage() {
     defaultValues: {
       judul_hki: '',
       kategori_hki: 'hak_cipta',
-      nomor_pendaftaran: 'EC00202612345',
-      nomor_sertifikat: '000789123',
-      tahun: 2026,
+      nomor_pencatatan_isbn: '',
+      penerbit_lembaga: 'DJKI Kementerian Hukum dan HAM',
+      tgl_terbit_catat: new Date().toISOString().split('T')[0],
+      tahun: new Date().getFullYear(),
     },
   });
 
@@ -147,13 +157,23 @@ export default function HkiRegistryPage() {
   const onSubmit = async (data: HkiFormValues) => {
     try {
       setSubmitting(true);
-      await sippmService.storeHki(data);
-      toast.success('HKI / Paten baru berhasil didaftarkan!');
+      await sippmService.storeHki({
+        judul_hki: data.judul_hki,
+        judul: data.judul_hki,
+        kategori_hki: data.kategori_hki,
+        jenis_luaran: data.kategori_hki,
+        nomor_pendaftaran: data.nomor_pencatatan_isbn,
+        nomor_pencatatan_isbn: data.nomor_pencatatan_isbn,
+        penerbit_lembaga: data.penerbit_lembaga,
+        tgl_terbit_catat: data.tgl_terbit_catat,
+        tahun: data.tahun,
+      } as any);
+      toast.success('HKI / Buku baru berhasil didaftarkan!');
       setIsModalOpen(false);
       reset();
       fetchHki();
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Gagal mendaftarkan HKI / Paten';
+      const msg = err.response?.data?.message || 'Gagal mendaftarkan HKI / Buku';
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -387,13 +407,14 @@ export default function HkiRegistryPage() {
       <Modal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Registrasi HKI & Paten Baru"
+        title="Registrasi HKI & Buku Baru"
         size="lg"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
-            label="Judul HKI / Ciptaan / Paten"
-            placeholder="Ketik judul HKI atau karya..."
+            label="Judul HKI / Ciptaan / Buku"
+            required
+            placeholder="Ketik judul HKI, paten, atau buku karya ilmiah..."
             error={errors.judul_hki?.message}
             {...register('judul_hki')}
           />
@@ -402,40 +423,52 @@ export default function HkiRegistryPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Select
               label="Kategori Kekayaan Intelektual"
+              required
               value={selectedKategori}
               onChange={(val) => setValue('kategori_hki', val as any)}
               options={[
-                { value: 'hak_cipta', label: 'Hak Cipta Program/Karya' },
+                { value: 'hak_cipta', label: 'Hak Cipta Karya / Software' },
                 { value: 'paten', label: 'Paten Terdaftar' },
-                { value: 'paten_sederhana', label: 'Paten Sederhana' },
-                { value: 'merek', label: 'Merek Dagang' },
                 { value: 'desain_industri', label: 'Desain Industri' },
-                { value: 'buku_ajar', label: 'Buku Ajar / Monograf' },
-                { value: 'prototype', label: 'Prototype Industri' },
+                { value: 'rahasia_dagang', label: 'Rahasia Dagang' },
+                { value: 'buku_ajar', label: 'Buku Ajar' },
+                { value: 'buku_monograf', label: 'Buku Monograf' },
+                { value: 'book_chapter', label: 'Book Chapter' },
               ]}
               error={errors.kategori_hki?.message}
             />
 
             <Input
+              label="Nomor Pendaftaran / ISBN"
+              required
+              placeholder="EC002026xxxx / 978-623-..."
+              error={errors.nomor_pencatatan_isbn?.message}
+              {...register('nomor_pencatatan_isbn')}
+            />
+
+            <Input
+              label="Penerbit / Lembaga Pencatat"
+              required
+              placeholder="DJKI Kemenkumham / Nama Penerbit"
+              error={errors.penerbit_lembaga?.message}
+              {...register('penerbit_lembaga')}
+            />
+
+            <Input
+              label="Tanggal Terbit / Pencatatan"
+              type="date"
+              required
+              error={errors.tgl_terbit_catat?.message}
+              {...register('tgl_terbit_catat')}
+            />
+
+            <Input
               label="Tahun Registrasi"
               type="number"
+              required
               placeholder="2026"
               error={errors.tahun?.message}
               {...register('tahun', { valueAsNumber: true })}
-            />
-
-            <Input
-              label="Nomor Pendaftaran Permohonan"
-              placeholder="EC002026xxxx"
-              error={errors.nomor_pendaftaran?.message}
-              {...register('nomor_pendaftaran')}
-            />
-
-            <Input
-              label="Nomor Sertifikat HKI / Paten"
-              placeholder="000789xxx"
-              error={errors.nomor_sertifikat?.message}
-              {...register('nomor_sertifikat')}
             />
           </div>
 

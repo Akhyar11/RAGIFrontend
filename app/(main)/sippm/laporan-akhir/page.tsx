@@ -1,0 +1,420 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { Filter, RotateCcw, Eye, FileText, ClipboardCheck } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Drawer } from '@/components/ui/Drawer';
+import { DataTable, ColumnDef } from '@/components/ui/DataTable';
+import { Badge } from '@/components/ui/Badge';
+import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
+import { sippmService } from '@/services/sippm.service';
+import type { KontrakKegiatan, PeriodeHibah } from '@/types/sippm.types';
+import type { PaginationMeta } from '@/types/api.types';
+
+const JENIS_KEGIATAN_OPTIONS = [
+  { value: '', label: 'Semua Jenis Kegiatan' },
+  { value: 'penelitian', label: 'Penelitian' },
+  { value: 'pengabdian', label: 'Pengabdian kepada Masyarakat' },
+];
+
+const STATUS_LAPORAN_OPTIONS = [
+  { value: '', label: 'Semua Status Laporan' },
+  { value: 'belum_unggah', label: 'Belum Unggah Laporan Akhir' },
+  { value: 'diajukan', label: 'Menunggu Verifikasi LPPM' },
+  { value: 'revisi', label: 'Perlu Revisi' },
+  { value: 'disetujui', label: 'Disetujui (Selesai)' },
+];
+
+interface FilterState {
+  periode_id: string;
+  jenis_kegiatan: string;
+  status_verifikasi: string;
+  search: string;
+  sort_by: string;
+  sort_dir: 'asc' | 'desc';
+}
+
+const DEFAULT_FILTER: FilterState = {
+  periode_id: '',
+  jenis_kegiatan: '',
+  status_verifikasi: '',
+  search: '',
+  sort_by: 'created_at',
+  sort_dir: 'desc',
+};
+
+function formatRupiah(val: number | string | null | undefined): string {
+  if (val === null || val === undefined || isNaN(Number(val))) return '-';
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number(val));
+}
+
+function renderStatusLaporanBadge(kontrak: KontrakKegiatan) {
+  const akhir = kontrak.laporan?.find((l) => l.jenis_laporan === 'akhir');
+  if (!akhir) {
+    return (
+      <Badge variant="gray" className="text-2xs font-semibold">
+        Belum Unggah
+      </Badge>
+    );
+  }
+  switch (akhir.status_verifikasi) {
+    case 'disetujui':
+      return (
+        <Badge variant="green" className="text-2xs font-semibold">
+          Disetujui (Selesai)
+        </Badge>
+      );
+    case 'revisi':
+      return (
+        <Badge variant="yellow" className="text-2xs font-semibold">
+          Perlu Revisi
+        </Badge>
+      );
+    case 'diajukan':
+      return (
+        <Badge variant="blue" className="text-2xs font-semibold">
+          Menunggu Verifikasi
+        </Badge>
+      );
+    default:
+      return (
+        <Badge variant="gray" className="text-2xs font-semibold">
+          {akhir.status_verifikasi || 'Draft'}
+        </Badge>
+      );
+  }
+}
+
+export default function LaporanAkhirPage() {
+  const router = useRouter();
+  const [rows, setRows] = useState<KontrakKegiatan[]>([]);
+  const [periodeList, setPeriodeList] = useState<PeriodeHibah[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [meta, setMeta] = useState<PaginationMeta>({
+    current_page: 1,
+    per_page: 10,
+    total: 0,
+    last_page: 1,
+    from: 0,
+    to: 0,
+  });
+
+  const [showFilter, setShowFilter] = useState(false);
+  const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
+  const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
+
+  useEffect(() => {
+    sippmService
+      .indexPeriode({ per_page: 100 })
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+        setPeriodeList(list);
+      })
+      .catch(() => setPeriodeList([]));
+  }, []);
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await sippmService.indexLaporanAkhir({
+        page,
+        per_page: limit,
+        periode_id: applied.periode_id || undefined,
+        jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_verifikasi: applied.status_verifikasi || undefined,
+        search: applied.search || undefined,
+        sort_by: applied.sort_by,
+        sort_dir: applied.sort_dir,
+      });
+
+      const list = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+      setRows(list);
+      if (res.meta) {
+        setMeta(res.meta);
+      }
+    } catch {
+      toast.error('Gagal memuat daftar Laporan Akhir');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, limit, applied]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleOpenKontrakPdf = async (kontrakId: number) => {
+    const toastId = toast.loading('Membuka dokumen kontrak...');
+    try {
+      const blob = await sippmService.fetchKontrakPdfBlob(kontrakId);
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener,noreferrer');
+      toast.dismiss(toastId);
+    } catch {
+      toast.dismiss(toastId);
+      toast.error('Gagal membuka dokumen kontrak');
+    }
+  };
+
+  const handleOpenMonevPdf = async (monevId: number) => {
+    const toastId = toast.loading('Membuka dokumen Instrumen Monev...');
+    try {
+      const blob = await sippmService.fetchMonevPdfBlob(monevId);
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener,noreferrer');
+      toast.dismiss(toastId);
+    } catch {
+      toast.dismiss(toastId);
+      toast.error('Gagal membuka dokumen Monev');
+    }
+  };
+
+  const periodeSelectOptions = [
+    { value: '', label: 'Semua Periode Hibah' },
+    ...periodeList.map((p) => ({
+      value: String(p.id),
+      label: `${p.nama_periode}${p.tahun_anggaran ? ` (${p.tahun_anggaran})` : ''}`,
+    })),
+  ];
+
+  const columns: ColumnDef<KontrakKegiatan>[] = [
+    {
+      key: 'nomor_kontrak',
+      label: 'No Kontrak / Kode',
+      render: (row) => (
+        <div className="space-y-0.5">
+          <div className="font-mono text-xs font-bold text-slate-900">{row.nomor_kontrak}</div>
+          <div className="text-2xs text-slate-500 capitalize">
+            {row.proposal?.kode_proposal || '-'} · {row.proposal?.jenis_kegiatan || '-'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'periode',
+      label: 'Periode Hibah',
+      render: (row) => (
+        <div className="space-y-0.5">
+          <div className="text-xs font-semibold text-slate-900">
+            {row.proposal?.periode?.nama_periode || '-'}
+          </div>
+          <div className="text-2xs text-slate-500">
+            Tahun {row.proposal?.periode?.tahun_anggaran || '-'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'proposal',
+      label: 'Judul Kegiatan & Ketua',
+      render: (row) => (
+        <div className="space-y-0.5 max-w-xs">
+          <div className="font-semibold text-slate-900 text-xs line-clamp-2">
+            {row.proposal?.judul || '-'}
+          </div>
+          <div className="text-2xs text-slate-500">
+            {row.proposal?.ketua?.nama_lengkap || row.proposal?.ketua_pegawai?.nama_lengkap || '-'}
+            {row.proposal?.program_studi?.nama ? ` · ${row.proposal.program_studi.nama}` : ''}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'dana',
+      label: 'Dana & Pencairan',
+      render: (row) => (
+        <div className="space-y-1">
+          <div className="text-xs font-bold text-emerald-700">
+            {formatRupiah(row.dana_disetujui)}
+          </div>
+          <Badge variant="green" className="text-2xs">
+            Termin 1 & 2 Cair
+          </Badge>
+        </div>
+      ),
+    },
+    {
+      key: 'luaran',
+      label: 'Luaran & Monev',
+      render: (row) => {
+        const pubCount = row.proposal?.publikasi?.length || 0;
+        const hkiCount = row.proposal?.hki_dan_buku?.length || 0;
+        return (
+          <div className="space-y-0.5">
+            <div className="text-xs font-semibold text-slate-800">
+              {pubCount + hkiCount > 0 ? `${pubCount} Publikasi, ${hkiCount} HKI/Buku` : 'Belum ada luaran'}
+            </div>
+            <div className="text-2xs text-slate-500">
+              Monev: {row.monev?.persentase_capaian ?? '-'}% ({row.monev?.status_monev === 'selesai' ? 'Selesai' : 'Draft'})
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status_laporan',
+      label: 'Status Laporan Akhir',
+      render: (row) => renderStatusLaporanBadge(row),
+    },
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      align: 'right',
+      render: (row) => {
+        const items: DropdownMenuItem[] = [
+          {
+            label: 'Lihat Detail Lengkap & Laporan Akhir',
+            icon: <Eye size={14} />,
+            onClick: () => router.push(`/sippm/laporan-akhir/${row.id}`),
+          },
+          {
+            label: 'Lihat Dokumen Kontrak (PDF)',
+            icon: <FileText size={14} />,
+            onClick: () => handleOpenKontrakPdf(row.id),
+          },
+        ];
+        if (row.monev?.id) {
+          items.push({
+            label: 'Lihat Dokumen Monev (PDF)',
+            icon: <ClipboardCheck size={14} />,
+            onClick: () => handleOpenMonevPdf(row.monev!.id),
+          });
+        }
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={items} />
+          </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="w-full space-y-4 md:space-y-6 animate-fade-in">
+      <PageHeader
+        title="Laporan Akhir Kegiatan Hibah"
+        description="Daftar penelitian & pengabdian yang pencairan Termin 2-nya telah selesai. Memuat informasi lengkap dari pengajuan proposal, kontrak, monev, realisasi luaran, hingga unggah & verifikasi Laporan Akhir."
+        breadcrumbs={[
+          { label: 'Portal SSO', href: '/dashboard' },
+          { label: 'SIPPM', href: '/sippm' },
+          { label: 'Laporan Akhir' },
+        ]}
+        action={
+          <Button
+            variant="outline"
+            icon={<Filter size={16} />}
+            onClick={() => setShowFilter(true)}
+            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+            className="font-semibold"
+          >
+            Filter
+          </Button>
+        }
+      />
+
+      <DataTable
+        columns={columns}
+        data={rows}
+        isLoading={loading}
+        meta={meta}
+        onPageChange={(newPage) => setPage(newPage)}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        emptyMessage="Belum ada proposal dengan Termin 2 Sudah Dicairkan."
+      />
+
+      <Drawer
+        isOpen={showFilter}
+        onClose={() => setShowFilter(false)}
+        title="Filter Laporan Akhir"
+        width="380px"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={14} />}
+              onClick={() => {
+                setDraft(DEFAULT_FILTER);
+                setApplied(DEFAULT_FILTER);
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setApplied(draft);
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label="Periode Hibah"
+            value={draft.periode_id}
+            onChange={(val) => setDraft((prev) => ({ ...prev, periode_id: val }))}
+            options={periodeSelectOptions}
+          />
+          <Select
+            label="Jenis Kegiatan"
+            value={draft.jenis_kegiatan}
+            onChange={(val) => setDraft((prev) => ({ ...prev, jenis_kegiatan: val }))}
+            options={JENIS_KEGIATAN_OPTIONS}
+          />
+          <Select
+            label="Status Laporan Akhir"
+            value={draft.status_verifikasi}
+            onChange={(val) => setDraft((prev) => ({ ...prev, status_verifikasi: val }))}
+            options={STATUS_LAPORAN_OPTIONS}
+          />
+          <Input
+            label="Cari Proposal / No. Kontrak / Ketua"
+            placeholder="Ketik judul, kode, atau nama ketua..."
+            value={draft.search}
+            onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
+          />
+          <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+            <Select
+              label="Urut Berdasarkan"
+              value={draft.sort_by}
+              onChange={(val) => setDraft((prev) => ({ ...prev, sort_by: val }))}
+              options={[
+                { value: 'created_at', label: 'Tanggal Kontrak' },
+                { value: 'nomor_kontrak', label: 'Nomor Kontrak' },
+                { value: 'dana_disetujui', label: 'Dana Disetujui' },
+              ]}
+            />
+            <Select
+              label="Arah"
+              value={draft.sort_dir}
+              onChange={(val) => setDraft((prev) => ({ ...prev, sort_dir: val as 'asc' | 'desc' }))}
+              options={[
+                { value: 'desc', label: 'Terbaru / Z - A' },
+                { value: 'asc', label: 'Terlama / A - Z' },
+              ]}
+            />
+          </div>
+        </div>
+      </Drawer>
+    </div>
+  );
+}

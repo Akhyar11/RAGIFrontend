@@ -7,9 +7,18 @@
 import type { PaginationMeta } from './api.types';
 
 export type JenisKegiatan = 'penelitian' | 'pengabdian';
+export type SumberDanaSkema = 'internal' | 'dikti_bima' | 'mitra_industri' | 'mandiri';
 export type KategoriSkema = 'dasar' | 'terapan' | 'pengembangan';
 export type StatusProposal = 
   | 'draft' 
+  | 'diajukan'
+  | 'plot_reviewer'
+  | 'penilaian'
+  | 'revisi'
+  | 'lolos'
+  | 'ditolak'
+  | 'berjalan'
+  | 'selesai'
   | 'submitted' 
   | 'under_review' 
   | 'revision' 
@@ -18,20 +27,40 @@ export type StatusProposal =
   | 'contracted'
   | 'completed'
   | 'disetujui_kaprodi'
-  | 'disetujui_admin'
-  | 'lolos';
+  | 'disetujui_admin';
 
 export type PeranAnggota = 'ketua' | 'anggota_dosen' | 'anggota_mahasiswa' | 'mitra';
-export type JenisTim = 'dosen' | 'tendik' | 'mahasiswa' | 'dosen_eksternal' | 'eksternal';
+export type JenisTim = 'dosen' | 'tendik' | 'mahasiswa' | 'alumni' | 'dosen_eksternal' | 'eksternal';
 export type StatusReviewer = 'assigned' | 'in_review' | 'completed';
 export type RekomendasiReviewer = 'terima' | 'revisi' | 'tolak';
 
-export type StatusPencairan = 'pending' | 'verified' | 'disbursed' | 'rejected' | 'pengajuan';
+export type StatusPencairan = 'pending' | 'verified' | 'disbursed' | 'rejected' | 'pengajuan' | 'disetujui' | 'dicairkan' | 'cair' | 'ditolak';
 export type JenisLaporan = 'kemajuan' | 'akhir';
 export type StatusLaporan = 'draft' | 'submitted' | 'approved' | 'revision';
 
+export type JenisPublikasi = 
+  | 'jurnal_internasional_bereputasi' 
+  | 'jurnal_nasional_terakreditasi' 
+  | 'prosiding_internasional' 
+  | 'prosiding_nasional' 
+  | 'jurnal_non_akreditasi';
+
+export type IndexingPublikasi = 
+  | 'scopus_q1' | 'scopus_q2' | 'scopus_q3' | 'scopus_q4'
+  | 'sinta_1' | 'sinta_2' | 'sinta_3' | 'sinta_4' | 'sinta_5' | 'sinta_6'
+  | 'wos' | 'lainnya';
+
+export type JenisLuaranHki = 
+  | 'paten' 
+  | 'hak_cipta' 
+  | 'desain_industri' 
+  | 'rahasia_dagang' 
+  | 'buku_ajar' 
+  | 'buku_monograf' 
+  | 'book_chapter';
+
 export type KategoriPublikasi = 'scopus' | 'wos' | 'sinta_1_2' | 'sinta_3_6' | 'international' | 'national_indexed';
-export type KategoriHki = 'paten' | 'paten_sederhana' | 'hak_cipta' | 'merek' | 'desain_industri' | 'buku_ajar' | 'prototype';
+export type KategoriHki = 'paten' | 'paten_sederhana' | 'hak_cipta' | 'merek' | 'desain_industri' | 'buku_ajar' | 'prototype' | JenisLuaranHki;
 export type StatusVerifikasiLuaran = 'pending' | 'verified' | 'rejected';
 
 export interface RubrikIndikator {
@@ -97,6 +126,105 @@ export interface SkemaKegiatan {
 }
 
 // ------------------------------------------------------------
+// Master Referensi Tambahan (Mitra, Luaran, Sumber Dana, Template)
+// ------------------------------------------------------------
+
+export interface MasterReferensiItem {
+  id: number;
+  kode?: string;
+  nama: string;
+  deskripsi?: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type MasterTipeMitra = MasterReferensiItem;
+export type MasterJenisMitra = MasterReferensiItem;
+export type MasterKategoriLuaran = MasterReferensiItem;
+export type MasterSumberDana = MasterReferensiItem;
+
+export interface MasterJenisLuaran extends MasterReferensiItem {
+  kategori_luaran_id: number;
+  kategori?: MasterKategoriLuaran;
+}
+
+export interface MasterTemplateDokumen {
+  id: number;
+  jenis_kegiatan: JenisKegiatan;
+  tipe_dokumen: 'proposal' | 'laporan';
+  nama: string;
+  kategori?: string;
+  file_path: string;
+  file_url?: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ProposalMitra {
+  id?: number;
+  proposal_id?: number;
+  tipe_mitra_id: number;
+  jenis_mitra_id: number;
+  nama_mitra: string;
+  nama_pimpinan?: string;
+  jabatan_pimpinan?: string;
+  alamat_mitra?: string;
+  jarak_mitra_pt?: number | string;
+  kontribusi_pendanaan?: string;
+  bidang_masalah?: string;
+  file_surat_permintaan_path?: string;
+  file_surat_pernyataan_path?: string;
+  file_surat_permintaan_url?: string;
+  file_surat_pernyataan_url?: string;
+  tipe_mitra?: MasterTipeMitra;
+  jenis_mitra?: MasterJenisMitra;
+}
+
+export interface ProposalLuaran {
+  id?: number;
+  proposal_id?: number;
+  kategori_luaran_id: number;
+  jenis_luaran_id?: number;
+  deskripsi: string;
+  link_luaran?: string;
+  file_luaran_path?: string;
+  kategori_luaran?: MasterKategoriLuaran;
+  jenis_luaran?: MasterJenisLuaran;
+}
+
+export interface ProposalDana {
+  id?: number;
+  proposal_id?: number;
+  sumber_dana_id: number;
+  jumlah: number;
+  keterangan?: string;
+  sumber_dana?: MasterSumberDana;
+}
+
+export interface ProposalMataKuliah {
+  id?: number;
+  proposal_id?: number;
+  mata_kuliah_id?: number;
+  program_studi_id?: number;
+  kode_mata_kuliah?: string;
+  nama_mata_kuliah?: string;
+  deskripsi?: string;
+  mata_kuliah?: {
+    id: number;
+    kode_mk: string;
+    nama: string;
+    total_sks?: number;
+  };
+  program_studi?: {
+    id: number;
+    kode_prodi: string;
+    nama: string;
+  };
+}
+
+// ------------------------------------------------------------
 // Proposal & Anggota
 // ------------------------------------------------------------
 
@@ -106,16 +234,35 @@ export interface AnggotaKegiatan {
   jenis_tim: JenisTim;
   pegawai_id?: number;
   mahasiswa_id?: number;
+  nim_mahasiswa?: string;
+  nama_mahasiswa?: string;
+  program_studi_id?: number;
   mata_kuliah_id?: number;
   nama_eksternal?: string;
   instansi_eksternal?: string;
   nidn_eksternal?: string;
+  nik_eksternal?: string;
+  alamat_eksternal?: string;
+  email_eksternal?: string;
+  telepon_eksternal?: string;
+  whatsapp_eksternal?: string;
+  file_ktm_path?: string;
+  file_ktm_url?: string;
   peran_dalam_tim?: string;
   tugas_kegiatan?: string;
   pegawai?: {
     id: number;
     nip: string;
     nama_lengkap: string;
+  };
+  mahasiswa?: {
+    id: number;
+    nim: string;
+    nama_lengkap: string;
+  };
+  program_studi?: {
+    id: number;
+    nama: string;
   };
   created_at?: string;
 
@@ -136,19 +283,35 @@ export interface MataKuliahAktif {
 export interface ProposalKegiatan {
   id: number;
   periode_id: number;
-  skema_id: number;
+  skema_id?: number;
   ketua_pegawai_id: number;
+  program_studi_id?: number;
   mitra_kerjasama_id?: number;
   mata_kuliah_id?: number;
   kode_proposal?: string;
+  jenis_kegiatan: JenisKegiatan;
   judul: string;
   abstrak: string;
-  rumpun_ilmu: string;
+  rumpun_ilmu?: string;
   target_tkt?: number;
   anggaran_diajukan: number;
   anggaran_disetujui?: number;
+  tgl_mulai?: string;
+  tgl_selesai?: string;
+  tempat_pengabdian?: string;
+  alamat_pengabdian?: string;
+  provinsi?: string;
+  kabupaten_kota?: string;
+  kecamatan?: string;
+  kelurahan_desa?: string;
   status: StatusProposal;
   file_proposal?: string;
+  file_proposal_url?: string;
+  file_form_penilaian_path?: string;
+  file_form_penilaian_url?: string;
+  penilai_lppm_user_id?: number;
+  penilai_lppm_nama?: string;
+  tgl_penilaian_lppm?: string;
   tgl_submission?: string;
   catatan_revisi?: string;
 
@@ -161,8 +324,33 @@ export interface ProposalKegiatan {
     nama_lengkap: string;
     program_studi?: string;
   };
+  ketua_pegawai?: {
+    id: number;
+    nip: string;
+    nama_lengkap: string;
+    unit_kerja?: {
+      id: number;
+      nama?: string;
+      nama_unit?: string;
+    };
+  };
+  program_studi?: {
+    id: number;
+    kode_prodi: string;
+    nama: string;
+    jenjang?: string;
+  };
   anggota?: AnggotaKegiatan[];
+  mitra?: ProposalMitra[];
+  target_luaran?: ProposalLuaran[];
+  sumber_dana?: ProposalDana[];
+  mata_kuliah_integrasi?: ProposalMataKuliah[];
   reviewers?: ReviewerKegiatan[];
+  reviewer?: ReviewerKegiatan[];
+  penilaian_rubrik_details?: any[];
+  logbooks?: any[];
+  publikasi?: PublikasiIlmiah[];
+  hki_dan_buku?: HkiDanBuku[];
   kontrak?: KontrakKegiatan;
   created_at?: string;
   updated_at?: string;
@@ -215,15 +403,99 @@ export interface ReviewerKegiatan {
 export interface PencairanDanaHibah {
   id: number;
   kontrak_id: number;
+  periode_id?: number;
+  sikeu_pengajuan_id?: number;
   termin_ke: number; // 1 (70%), 2 (30%)
   persen_pencairan: number;
   nominal: number;
   status: StatusPencairan;
   status_termin?: string;
+  tgl_cair?: string;
   catatan_keuangan?: string;
+  catatan_pengajuan?: string;
   catatan_verifikasi?: string;
   bukti_transfer?: string;
+  periode?: {
+    id: number;
+    nama_periode: string;
+    tahun_anggaran?: string | number;
+  };
   created_at?: string;
+}
+
+export interface MonevHibah {
+  id: number;
+  proposal_id: number;
+  kontrak_id: number;
+  tanggal_pelaksanaan?: string | null;
+  bidang_keahlian?: string | null;
+  lokasi_jenis: 'laboratorium' | 'lapangan' | 'lainnya';
+  lokasi_lainnya?: string | null;
+  nama_alamat_lokasi?: string | null;
+  cara_pemantauan: 'kunjungan_laboratorium' | 'peninjauan_lapangan' | 'wawancara' | 'lainnya';
+  cara_pemantauan_lainnya?: string | null;
+  capaian_tahapan: 'persiapan' | 'pelaksanaan' | 'pengolahan_data' | 'penulisan_laporan';
+  persentase_capaian: number;
+  kesesuaian_waktu: boolean;
+  alasan_tidak_sesuai?: 'pencairan_terlambat' | 'pemesanan_lama' | 'sumber_data' | 'lainnya' | null;
+  alasan_lainnya?: string | null;
+  publikasi_ada: boolean;
+  judul_artikel?: string | null;
+  nama_jurnal?: string | null;
+  nama_prosiding?: string | null;
+  tanggal_publikasi?: string | null;
+  potensi_hki: 'hak_cipta' | 'hak_paten' | 'tidak_ada';
+  status_bahan_ajar: 'direncanakan' | 'digunakan' | 'tidak_ada';
+  penilaian_umum?: string | null;
+  pemonev_user_id?: number | null;
+  pemonev_nama?: string | null;
+  tanggal_monev?: string | null;
+  status_monev?: string | null;
+  monev_completed_at?: string | null;
+  file_monev_pdf_path?: string | null;
+  file_monev_pdf_url?: string | null;
+  proposal?: ProposalKegiatan;
+  kontrak?: KontrakKegiatan;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpdateMonevHibahPayload {
+  tanggal_pelaksanaan?: string | null;
+  bidang_keahlian?: string | null;
+  lokasi_jenis: 'laboratorium' | 'lapangan' | 'lainnya';
+  lokasi_lainnya?: string | null;
+  nama_alamat_lokasi?: string | null;
+  cara_pemantauan: 'kunjungan_laboratorium' | 'peninjauan_lapangan' | 'wawancara' | 'lainnya';
+  cara_pemantauan_lainnya?: string | null;
+  capaian_tahapan: 'persiapan' | 'pelaksanaan' | 'pengolahan_data' | 'penulisan_laporan';
+  persentase_capaian: number;
+  kesesuaian_waktu: boolean;
+  alasan_tidak_sesuai?: 'pencairan_terlambat' | 'pemesanan_lama' | 'sumber_data' | 'lainnya' | null;
+  alasan_lainnya?: string | null;
+  publikasi_ada: boolean;
+  judul_artikel?: string | null;
+  nama_jurnal?: string | null;
+  nama_prosiding?: string | null;
+  tanggal_publikasi?: string | null;
+  potensi_hki: 'hak_cipta' | 'hak_paten' | 'tidak_ada';
+  status_bahan_ajar: 'direncanakan' | 'digunakan' | 'tidak_ada';
+  penilaian_umum: string;
+  pemonev_nama?: string | null;
+  tanggal_monev?: string | null;
+}
+
+export interface PencairanBundleItemPayload {
+  kontrak_id: number;
+  termin_ke: 1 | 2;
+  nominal: number;
+  persen_pencairan?: number;
+  catatan?: string;
+}
+
+export interface KirimBundlePencairanPayload {
+  catatan_bundle?: string;
+  items: PencairanBundleItemPayload[];
 }
 
 export interface KontrakKegiatan {
@@ -234,12 +506,18 @@ export interface KontrakKegiatan {
   tgl_mulai: string;
   tgl_selesai: string;
   file_kontrak?: string;
+  file_kontrak_url?: string;
   file_spk_ttd?: string;
+  file_spk_ttd_url?: string;
   status_spk?: string;
+  status_spk_label?: string;
+  tgl_kontrak?: string;
+  tgl_upload_scan?: string;
   status: string;
   is_signed?: boolean;
   proposal?: ProposalKegiatan;
   pencairan_dana?: PencairanDanaHibah[];
+  monev?: MonevHibah;
   laporan?: LaporanKegiatan[];
   created_at?: string;
 
@@ -252,11 +530,16 @@ export interface LaporanKegiatan {
   kontrak_id: number;
   jenis_laporan: JenisLaporan;
   persentase_capaian: number;
-  ringkasan_progress: string;
+  ringkasan_progress?: string;
   file_laporan?: string;
+  file_laporan_url?: string | null;
   file_logbook?: string;
+  file_logbook_url?: string | null;
   file_penggunaan_anggaran?: string;
-  status_verifikasi?: StatusLaporan;
+  file_penggunaan_anggaran_url?: string | null;
+  status_verifikasi?: StatusLaporan | 'diajukan' | 'disetujui' | 'revisi';
+  catatan_lppm?: string | null;
+  submitted_at?: string | null;
   catatan_reviewer?: string;
   created_at?: string;
 }
@@ -326,7 +609,9 @@ export interface ProposalFilterParams {
   search?: string;
   periode_id?: number;
   skema_id?: number;
+  program_studi_id?: number;
   ketua_pegawai_id?: number;
+  pegawai_id?: number;
   jenis_kegiatan?: JenisKegiatan;
   status?: StatusProposal;
   sort_by?: string;
@@ -339,30 +624,57 @@ export interface ProposalFilterParams {
 
 export interface CreateProposalPayload {
   periode_id: number;
-  skema_id: number;
+  jenis_kegiatan: JenisKegiatan;
+  skema_id?: number;
   ketua_pegawai_id: number;
+  program_studi_id?: number;
   mitra_kerjasama_id?: number;
   mata_kuliah_id?: number;
   judul: string;
   abstrak: string;
-  rumpun_ilmu: string;
+  rumpun_ilmu?: string;
   target_tkt?: number;
   anggaran_diajukan: number;
-  file_proposal?: string;
+  tgl_mulai?: string;
+  tgl_selesai?: string;
+  tempat_pengabdian?: string;
+  alamat_pengabdian?: string;
+  provinsi?: string;
+  kabupaten_kota?: string;
+  kecamatan?: string;
+  kelurahan_desa?: string;
+  file_proposal?: File | string;
   anggota?: Array<{
     jenis_tim: JenisTim;
     pegawai_id?: number;
     mahasiswa_id?: number;
+    nim_mahasiswa?: string;
+    nama_mahasiswa?: string;
+    program_studi_id?: number;
     mata_kuliah_id?: number;
     nama_eksternal?: string;
     instansi_eksternal?: string;
     nidn_eksternal?: string;
+    nik_eksternal?: string;
+    alamat_eksternal?: string;
+    email_eksternal?: string;
+    telepon_eksternal?: string;
+    whatsapp_eksternal?: string;
+    file_ktm?: File | null;
+    file_ktm_path?: string;
     peran_dalam_tim?: string;
     tugas_kegiatan?: string;
   }>;
+  mitra?: Array<ProposalMitra & {
+    file_surat_permintaan?: File | null;
+    file_surat_pernyataan?: File | null;
+  }>;
+  target_luaran?: ProposalLuaran[];
+  sumber_dana?: ProposalDana[];
+  mata_kuliah_integrasi?: ProposalMataKuliah[];
 }
 
-export interface UpdateProposalPayload extends Partial<CreateProposalPayload> {}
+export type UpdateProposalPayload = Partial<CreateProposalPayload>;
 
 export interface CreatePeriodePayload {
   tahun_anggaran: string;
@@ -379,7 +691,8 @@ export interface CreateSkemaPayload {
   nama_skema: string;
   kode_skema: string;
   jenis_kegiatan: JenisKegiatan;
-  kategori_skema: KategoriSkema;
+  sumber_dana?: SumberDanaSkema;
+  kategori_skema?: KategoriSkema;
   maksimal_dana: number;
   kuota_proposal?: number;
   persyaratan?: string;
@@ -395,8 +708,17 @@ export interface SubmitPenilaianPayload {
   skor_rekam_jejak: number;
   skor_substansi: number;
   skor_rab: number;
+  skor_rencana_anggaran?: number;
+  skor_total?: number;
   catatan_reviewer: string;
-  rekomendasi: RekomendasiReviewer;
+  catatan_revisi?: string;
+  rekomendasi: RekomendasiReviewer | 'diterima' | 'ditolak';
+  file_penilaian?: string;
+  rubrik_details?: Array<{
+    rubrik_id: number;
+    skor: number;
+    catatan?: string;
+  }>;
 }
 
 export interface FinalizeDecisionPayload {
@@ -431,23 +753,35 @@ export interface SubmitLaporanPayload {
 
 export interface CreatePublikasiPayload {
   proposal_id?: number;
+  pegawai_id?: number;
   judul_artikel: string;
-  nama_jurnal: string;
-  kategori_publikasi: KategoriPublikasi;
+  nama_jurnal?: string;
+  nama_jurnal_prosiding?: string;
+  jenis_publikasi?: JenisPublikasi | string;
+  indexing?: IndexingPublikasi | string;
+  volume_issue_tahun?: string;
+  kategori_publikasi?: KategoriPublikasi;
   issn_isbn?: string;
   volume?: string;
   nomor?: string;
-  tahun: number;
+  tahun?: number;
   doi?: string;
+  url_artikel?: string;
 }
 
 export interface CreateHkiPayload {
   proposal_id?: number;
-  judul_hki: string;
-  kategori_hki: KategoriHki;
+  pegawai_id?: number;
+  judul_hki?: string;
+  judul?: string;
+  kategori_hki?: KategoriHki;
+  jenis_luaran?: JenisLuaranHki | string;
   nomor_pendaftaran?: string;
   nomor_sertifikat?: string;
-  tahun: number;
+  nomor_pencatatan_isbn?: string;
+  penerbit_lembaga?: string;
+  tgl_terbit_catat?: string;
+  tahun?: number;
 }
 
 export interface Iku5StandardProdi {
@@ -476,6 +810,9 @@ export interface JadwalItem {
 export interface PengumumanHibah {
   id: number;
   periode_id?: number;
+  jenis_pengumuman?: 'penerimaan' | 'hasil_lolos';
+  program_studi_id?: number;
+  jenis_kegiatan?: JenisKegiatan;
   nomor_surat: string;
   tgl_surat: string;
   hal_surat: string;
@@ -485,22 +822,50 @@ export interface PengumumanHibah {
   kategori_pendanaan: string;
   tgl_buka_proposal: string;
   tgl_tutup_proposal: string;
+  tgl_batas_revisi?: string;
   nama_ketua_uppm: string;
   nik_ketua_uppm?: string;
   nama_direktur: string;
   nik_direktur?: string;
   file_draft_pdf_path?: string;
+  file_draft_pdf_url?: string;
   file_signed_pdf_path?: string;
+  file_signed_pdf_url?: string;
   file_template_mitra_indo_path?: string;
   file_template_mitra_intl_path?: string;
   status: StatusPengumuman;
   lampiran_jadwal?: JadwalItem[];
+  lampiran_proposal_ids?: number[];
+  program_studi?: {
+    id: number;
+    kode_prodi: string;
+    nama: string;
+    jenjang?: string;
+  };
   published_at?: string;
   created_at?: string;
   updated_at?: string;
 }
 
+export interface PublishPengumumanLolosPayload {
+  nomor_surat: string;
+  tgl_surat: string;
+  hal_surat?: string;
+  tahun_anggaran?: string;
+  periode_id?: number;
+  program_studi_id?: number | null;
+  jenis_kegiatan?: JenisKegiatan | null;
+  tgl_batas_revisi?: string;
+  nama_direktur: string;
+  nik_direktur?: string;
+  nama_ketua_uppm: string;
+  nik_ketua_uppm?: string;
+  tujuan_yth?: string;
+  proposal_ids?: number[];
+}
+
 export interface CreatePengumumanPayload {
+  periode_id?: number;
   nomor_surat: string;
   tgl_surat: string;
   hal_surat?: string;
@@ -508,7 +873,9 @@ export interface CreatePengumumanPayload {
   tgl_buka_proposal: string;
   tgl_tutup_proposal: string;
   nama_ketua_uppm: string;
+  nik_ketua_uppm?: string;
   nama_direktur: string;
+  nik_direktur?: string;
   kualifikasi_dosen?: string;
   kategori_pendanaan?: string;
   lampiran_jadwal?: JadwalItem[];
@@ -533,5 +900,81 @@ export interface CreateLogbookPayload {
   persentase_capaian: number;
   anggaran_terpakai?: number;
   file_bukti?: File | string;
+}
+
+export interface SippmAdminProdiItem {
+  id: number;
+  user_id: number;
+  program_studi_id: number;
+  jabatan: string;
+  is_active: boolean;
+  assigned_by?: number;
+  user?: {
+    id: number;
+    name: string;
+    username: string;
+    email?: string;
+    pegawai?: {
+      id: number;
+      nama_lengkap?: string;
+      nip?: string;
+      nidn?: string;
+    };
+  };
+  program_studi?: {
+    id: number;
+    kode_prodi: string;
+    nama: string;
+    jenjang?: string;
+    fakultas?: {
+      id: number;
+      nama: string;
+    };
+  };
+  assigner?: {
+    id: number;
+    name: string;
+    username: string;
+  };
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface EligibleSippmAdminUser {
+  id: number;
+  name: string;
+  username: string;
+  email?: string;
+  identifier?: string;
+  homebase?: string;
+}
+
+export interface EvaluateReviewerProposalPayload {
+  stage: 'kaprodi' | 'admin';
+  scores: Record<number, number>;
+  catatan?: string;
+  keputusan?: 'lanjut' | 'revisi' | 'ditolak';
+  anggaran_disetujui?: number;
+}
+
+export interface ReviewerProposalsResponse {
+  status: string;
+  message: string;
+  data: ProposalKegiatan[];
+  meta: PaginationMeta;
+  stage_counts: {
+    tahap1: number;
+    tahap2: number;
+    tahap3: number;
+    revisi: number;
+  };
+  is_prodi_scoped: boolean;
+  scoped_prodis: Array<{
+    id: number;
+    kode_prodi: string;
+    nama: string;
+    jenjang?: string;
+  }>;
+  filters?: Record<string, any>;
 }
 

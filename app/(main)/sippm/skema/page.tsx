@@ -25,7 +25,7 @@ const skemaSchema = z.object({
   nama_skema: z.string().min(3, 'Nama skema minimal 3 karakter'),
   kode_skema: z.string().min(2, 'Kode skema minimal 2 karakter'),
   jenis_kegiatan: z.enum(['penelitian', 'pengabdian'] as const),
-  kategori_skema: z.enum(['dasar', 'terapan', 'pengembangan'] as const),
+  sumber_dana: z.enum(['internal', 'dikti_bima', 'mitra_industri', 'mandiri'] as const),
   maksimal_dana: z.number().min(1000000, 'Dana minimal Rp 1.000.000'),
 });
 
@@ -44,7 +44,7 @@ export default function MasterSkemaPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [filterJenis, setFilterJenis] = useState('');
-  const [filterKategori, setFilterKategori] = useState('');
+  const [filterSumberDana, setFilterSumberDana] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -68,7 +68,7 @@ export default function MasterSkemaPage() {
       nama_skema: '',
       kode_skema: '',
       jenis_kegiatan: 'penelitian',
-      kategori_skema: 'terapan',
+      sumber_dana: 'internal',
       maksimal_dana: 25000000,
     },
   });
@@ -82,7 +82,7 @@ export default function MasterSkemaPage() {
         limit,
         search: search || undefined,
         jenis_kegiatan: filterJenis || undefined,
-        kategori_skema: filterKategori || undefined,
+        sumber_dana: filterSumberDana || undefined,
         orderBy: filterOrderBy,
         orderDir: filterOrderDir,
       };
@@ -108,7 +108,7 @@ export default function MasterSkemaPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, search, filterJenis, filterKategori, filterOrderBy, filterOrderDir]);
+  }, [canRead, page, limit, search, filterJenis, filterSumberDana, filterOrderBy, filterOrderDir]);
 
   useEffect(() => {
     fetchSkema();
@@ -120,7 +120,7 @@ export default function MasterSkemaPage() {
       nama_skema: '',
       kode_skema: '',
       jenis_kegiatan: 'penelitian',
-      kategori_skema: 'terapan',
+      sumber_dana: 'internal',
       maksimal_dana: 25000000,
     });
     setIsModalOpen(true);
@@ -132,7 +132,7 @@ export default function MasterSkemaPage() {
       nama_skema: item.nama || item.nama_skema || '',
       kode_skema: item.kode || item.kode_skema || '',
       jenis_kegiatan: (item.tipe || item.jenis_kegiatan || 'penelitian') as any,
-      kategori_skema: (item.sumber_dana || item.kategori_skema || 'terapan') as any,
+      sumber_dana: ((item.sumber_dana || 'internal') as any),
       maksimal_dana: Number(item.maksimal_anggaran || item.maksimal_dana || 25000000),
     });
     setIsModalOpen(true);
@@ -215,11 +215,17 @@ export default function MasterSkemaPage() {
       },
     },
     {
-      key: 'kategori_skema',
-      label: 'Kategori',
+      key: 'sumber_dana',
+      label: 'Sumber Dana',
       render: (row) => {
-        const kat = row.sumber_dana || row.kategori_skema || 'internal';
-        return <span className="capitalize font-medium opacity-80 text-xs">{kat.replace(/_/g, ' ')}</span>;
+        const sumber = row.sumber_dana || 'internal';
+        const labelMap: Record<string, string> = {
+          internal: 'Internal LPPM',
+          dikti_bima: 'Kemendikbud (BIMA)',
+          mitra_industri: 'Mitra Industri',
+          mandiri: 'Mandiri',
+        };
+        return <span className="capitalize font-medium opacity-80 text-xs">{labelMap[sumber] || sumber.replace(/_/g, ' ')}</span>;
       },
     },
     {
@@ -358,17 +364,18 @@ export default function MasterSkemaPage() {
           />
 
           <Select
-            label="Filter Kategori Skema"
-            value={filterKategori}
+            label="Filter Sumber Dana"
+            value={filterSumberDana}
             onChange={(val) => {
-              setFilterKategori(val);
+              setFilterSumberDana(val);
               setPage(1);
             }}
             options={[
-              { value: '', label: 'Semua Kategori' },
-              { value: 'dasar', label: 'Dasar' },
-              { value: 'terapan', label: 'Terapan' },
-              { value: 'pengembangan', label: 'Pengembangan' },
+              { value: '', label: 'Semua Sumber Dana' },
+              { value: 'internal', label: 'Dana Internal LPPM' },
+              { value: 'dikti_bima', label: 'Kemendikbudristek (BIMA/DRTPM)' },
+              { value: 'mitra_industri', label: 'Mitra Industri / Kerjasama' },
+              { value: 'mandiri', label: 'Mandiri' },
             ]}
           />
 
@@ -463,16 +470,17 @@ export default function MasterSkemaPage() {
             />
 
             <Select
-              label="Kategori Skema"
+              label="Sumber Pendanaan"
               required
-              value={watch('kategori_skema')}
-              onChange={(val) => setValue('kategori_skema', val as any)}
+              value={watch('sumber_dana')}
+              onChange={(val) => setValue('sumber_dana', val as any)}
               options={[
-                { value: 'dasar', label: 'Dasar' },
-                { value: 'terapan', label: 'Terapan' },
-                { value: 'pengembangan', label: 'Pengembangan' },
+                { value: 'internal', label: 'Dana Internal LPPM' },
+                { value: 'dikti_bima', label: 'Kemendikbudristek (BIMA/DRTPM)' },
+                { value: 'mitra_industri', label: 'Mitra Industri / Kerjasama' },
+                { value: 'mandiri', label: 'Mandiri' },
               ]}
-              error={errors.kategori_skema?.message}
+              error={errors.sumber_dana?.message}
             />
           </div>
         </form>

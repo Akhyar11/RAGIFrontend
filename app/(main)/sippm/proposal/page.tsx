@@ -2,10 +2,24 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { FilePlus, Filter, Search, Eye, Edit, Send, Users, ShieldAlert, User, Shield, UserCheck, FlaskConical } from 'lucide-react';
+import {
+  FilePlus,
+  Filter,
+  Eye,
+  Edit,
+  Send,
+  Trash2,
+  Users,
+  ShieldAlert,
+  User,
+  FlaskConical,
+  HeartHandshake,
+  ArrowRight,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Drawer } from '@/components/ui/Drawer';
+import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -15,29 +29,38 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { SippmBadge } from '@/components/sippm/SippmBadge';
 import { sippmService } from '@/services/sippm.service';
-import { simpegService } from '@/services/simpeg.service';
 import type { ProposalKegiatan, StatusProposal, JenisKegiatan } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function ProposalListPage() {
   const router = useRouter();
-  const { user, hasPermission } = useAuth();
+  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
 
-  // Pure RBAC checks (per rbac-refactoring-standard)
   const canRead = hasPermission('sippm.proposal.read') || hasPermission('sippm.proposal.manage');
   const canCreate = hasPermission('sippm.proposal.create') || hasPermission('sippm.proposal.manage');
-  const isLppmAdmin = hasPermission('sippm.proposal.manage') || hasPermission('sippm.reviewer.assign');
+  const isLppmAdmin =
+    isAdmin ||
+    isSuperAdmin ||
+    hasRole('admin_lppm') ||
+    hasPermission('sippm.proposal.assign_reviewer') ||
+    hasPermission('sippm.proposal.finalize') ||
+    hasPermission('sippm.proposal.manage');
 
   const [loading, setLoading] = useState(true);
   const [proposals, setProposals] = useState<ProposalKegiatan[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | undefined>();
+
+  // Create Type Chooser Modal
+  const [showCreateChooser, setShowCreateChooser] = useState(false);
 
   // Filter Drawer & Pagination state
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [filterJenis, setFilterJenis] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterPeriode, setFilterPeriode] = useState<string>('all');
+  const [selectedPeriodeOption, setSelectedPeriodeOption] = useState<any>(null);
   const [filterDosen, setFilterDosen] = useState<string>('all');
   const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
@@ -55,6 +78,8 @@ export default function ProposalListPage() {
         search: search || undefined,
         jenis_kegiatan: filterJenis !== 'all' ? (filterJenis as JenisKegiatan) : undefined,
         status: filterStatus !== 'all' ? (filterStatus as StatusProposal) : undefined,
+        periode_id: filterPeriode !== 'all' ? Number(filterPeriode) : undefined,
+        pegawai_id: isLppmAdmin && filterDosen !== 'all' ? Number(filterDosen) : undefined,
         sort_by: filterOrderBy,
         sort_dir: filterOrderDir,
       };
@@ -80,34 +105,55 @@ export default function ProposalListPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, search, filterJenis, filterStatus, filterOrderBy, filterOrderDir]);
+  }, [canRead, isLppmAdmin, page, limit, search, filterJenis, filterStatus, filterPeriode, filterDosen, filterOrderBy, filterOrderDir]);
 
   useEffect(() => {
-    fetchProposals();
+    const timer = setTimeout(() => {
+      void fetchProposals();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchProposals]);
 
   const loadDosenOptions = useCallback(async (inputValue: string) => {
     try {
-      const res = await simpegService.getPegawaiList({ search: inputValue || undefined, jenis_pegawai: 'dosen' });
-      const list = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+      const res = await sippmService.getDosenReference(inputValue || undefined);
+      const list = Array.isArray(res.data) ? res.data : [];
       return [
-        { value: 'all', label: 'Semua Dosen Pengusul' },
+        { value: 'all', label: 'Semua Dosen' },
         ...list.map((d: any) => ({
           value: d.id.toString(),
-          label: `${d.nama_lengkap || d.name} (${d.unit_kerja?.nama || 'Dosen'})`,
+          label: `${d.nama_lengkap} (${d.nip || '-'})`,
         })),
       ];
-    } catch (err) {
-      return [{ value: 'all', label: 'Semua Dosen Pengusul' }];
+    } catch {
+      return [{ value: 'all', label: 'Semua Dosen' }];
+    }
+  }, []);
+
+  const loadPeriodeOptions = useCallback(async (inputValue: string) => {
+    try {
+      const res: any = await sippmService.indexPeriode({ search: inputValue || undefined, per_page: 50 });
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return [
+        { value: 'all', label: 'Semua Periode Hibah' },
+        ...list.map((p: any) => ({
+          value: p.id.toString(),
+          label: `${p.tahun_anggaran} - ${p.nama_gelombang || p.nama_periode || ''}`,
+        })),
+      ];
+    } catch {
+      return [{ value: 'all', label: 'Semua Periode Hibah' }];
     }
   }, []);
 
   const [confirmSubmitId, setConfirmSubmitId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmitProposal = (id: number) => {
-    setConfirmSubmitId(id);
-  };
+  const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; item: ProposalKegiatan | null; isLoading: boolean }>({
+    isOpen: false,
+    item: null,
+    isLoading: false,
+  });
 
   const executeSubmitProposal = async () => {
     if (!confirmSubmitId) return;
@@ -117,10 +163,30 @@ export default function ProposalListPage() {
       toast.success('Proposal berhasil diajukan ke LPPM');
       fetchProposals();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Gagal mengajukan proposal');
+      const errors = err?.response?.data?.errors;
+      if (errors && typeof errors === 'object') {
+        const firstMsg = Object.values(errors).flat()[0];
+        toast.error(String(firstMsg || 'Lengkapi data proposal sebelum mengajukan'));
+      } else {
+        toast.error(err?.response?.data?.message || 'Gagal mengajukan proposal');
+      }
     } finally {
       setSubmitting(false);
       setConfirmSubmitId(null);
+    }
+  };
+
+  const executeDeleteProposal = async () => {
+    if (!deleteModal.item) return;
+    try {
+      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      await sippmService.deleteProposal(deleteModal.item.id);
+      toast.success('Draf proposal berhasil dihapus');
+      setDeleteModal({ isOpen: false, item: null, isLoading: false });
+      fetchProposals();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal menghapus proposal');
+      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
     }
   };
 
@@ -128,51 +194,66 @@ export default function ProposalListPage() {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
 
-  // Scoped list filtering (dosen mode vs admin mode)
-  const displayedProposals = proposals.filter((p) => {
-    if (!isLppmAdmin) {
-      const isMine =
-        p.dosen_ketua_id === user?.id ||
-        p.ketua?.nip === user?.username ||
-        ((user as any)?.nama_lengkap && p.ketua?.nama_lengkap && p.ketua.nama_lengkap.toLowerCase().includes((user as any).nama_lengkap.toLowerCase()));
-      if (!isMine) return false;
-    }
-
-    if (isLppmAdmin && filterDosen !== 'all') {
-      const matchesDosen =
-        p.dosen_ketua_id === Number(filterDosen) ||
-        p.ketua?.nama_lengkap === filterDosen;
-      if (!matchesDosen) return false;
-    }
-
-    return true;
-  });
-
   const columns: ColumnDef<ProposalKegiatan>[] = [
     {
       key: 'judul',
-      label: 'Judul Proposal & Skema',
-      render: (row) => (
-        <div>
-          <div className="font-bold text-slate-900 text-xs line-clamp-1">{row.judul}</div>
-          <div className="flex items-center gap-2 text-2xs text-slate-500 mt-1">
-            <span className="font-medium text-primary-700">{row.skema?.nama_skema || row.skema?.nama || 'Skema Riset'}</span>
-            <span>•</span>
-            <span className="capitalize">{row.rumpun_ilmu}</span>
+      label: 'Judul Proposal & Jenis',
+      render: (row) => {
+        const jenis = row.jenis_kegiatan || row.skema?.tipe || row.skema?.jenis_kegiatan || 'penelitian';
+        const subLabel =
+          jenis === 'penelitian'
+            ? row.skema?.nama_skema || row.skema?.nama || 'Penelitian'
+            : row.tempat_pengabdian || row.skema?.nama_skema || 'Pengabdian Masyarakat';
+        return (
+          <div>
+            <div className="font-bold text-slate-900 text-xs line-clamp-1">{row.judul}</div>
+            <div className="flex items-center gap-1.5 text-2xs text-slate-500 mt-1">
+              <span
+                className="font-bold uppercase tracking-wide"
+                style={{ color: 'var(--module-primary, #0d9488)' }}
+              >
+                {jenis === 'pengabdian' ? 'Pengabdian' : 'Penelitian'}
+              </span>
+              <span>•</span>
+              <span className="truncate max-w-[220px]">{subLabel}</span>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'ketua',
-      label: 'Ketua Pengusul',
+      label: 'Ketua & Tim',
+      render: (row) => {
+        const anggotaCount = row.anggota?.length ?? 0;
+        const prodiName = row.program_studi?.nama || row.ketua_pegawai?.unit_kerja?.nama_unit || row.ketua_pegawai?.unit_kerja?.nama;
+        return (
+          <div>
+            <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+              <User size={13} className="text-slate-400 shrink-0" />
+              <span className="truncate">{row.ketua?.nama_lengkap || row.ketua_pegawai?.nama_lengkap || 'Dosen Pengusul'}</span>
+            </div>
+            <div className="text-2xs text-slate-400 mt-0.5">
+              {prodiName ? `${prodiName} • ` : ''}
+              {anggotaCount} Anggota Tim
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'periode',
+      label: 'Periode & Pelaksanaan',
       render: (row) => (
         <div>
-          <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-            <User size={14} className="text-slate-400" />
-            {row.ketua?.nama_lengkap || 'Dosen Pengusul'}
+          <div className="text-xs font-medium text-slate-800">
+            {row.periode?.tahun_anggaran || '-'}
           </div>
-          <div className="text-2xs text-slate-400 font-mono mt-0.5">{row.ketua?.nip || 'NIP Verified'}</div>
+          <div className="text-2xs text-slate-400 mt-0.5">
+            {row.tgl_mulai && row.tgl_selesai
+              ? `${row.tgl_mulai} s.d. ${row.tgl_selesai}`
+              : row.periode?.nama_gelombang || '-'}
+          </div>
         </div>
       ),
     },
@@ -180,9 +261,12 @@ export default function ProposalListPage() {
       key: 'anggaran_diajukan',
       label: 'Dana Diusulkan',
       render: (row) => (
-        <span className="font-bold text-primary-700 text-xs">
-          {formatRupiah(row.anggaran_diajukan ?? row.dana_diusulkan ?? 0)}
-        </span>
+        <div>
+          <span className="font-bold text-xs" style={{ color: 'var(--module-primary, #0d9488)' }}>
+            {formatRupiah(row.anggaran_diajukan ?? row.dana_diusulkan ?? 0)}
+          </span>
+          <div className="text-2xs text-slate-400 font-mono mt-0.5">{row.kode_proposal || `#${row.id}`}</div>
+        </div>
       ),
     },
     {
@@ -203,7 +287,7 @@ export default function ProposalListPage() {
           },
         ];
 
-        if (isLppmAdmin && row.status === 'submitted') {
+        if (isLppmAdmin && (row.status === 'diajukan' || row.status === 'submitted')) {
           menuItems.push({
             label: 'Plot Reviewer',
             icon: <Users size={14} />,
@@ -211,7 +295,8 @@ export default function ProposalListPage() {
           });
         }
 
-        if (row.status === 'draft') {
+        const isEditableStatus = ['draft', 'revisi', 'revision'].includes(row.status);
+        if (isEditableStatus) {
           menuItems.push({
             label: 'Edit Proposal',
             icon: <Edit size={14} />,
@@ -220,7 +305,16 @@ export default function ProposalListPage() {
           menuItems.push({
             label: 'Ajukan ke LPPM',
             icon: <Send size={14} />,
-            onClick: () => handleSubmitProposal(row.id),
+            onClick: () => setConfirmSubmitId(row.id),
+          });
+        }
+
+        if (row.status === 'draft' && (isLppmAdmin || hasPermission('sippm.proposal.delete'))) {
+          menuItems.push({
+            label: 'Hapus Draft',
+            icon: <Trash2 size={14} />,
+            variant: 'danger',
+            onClick: () => setDeleteModal({ isOpen: true, item: row, isLoading: false }),
           });
         }
 
@@ -257,20 +351,21 @@ export default function ProposalListPage() {
         title="Proposal Usulan Riset & PkM"
         description={
           isLppmAdmin
-            ? 'Panel Admin LPPM untuk mengelola, meninjau, dan memplot reviewer proposal seluruh dosen.'
-            : 'Daftar pengajuan proposal usulan hibah penelitian dan pengabdian masyarakat milik Anda.'
+            ? 'Panel Admin LPPM untuk mengelola seluruh pengajuan proposal penelitian dan pengabdian masyarakat.'
+            : 'Daftar pengajuan proposal penelitian & pengabdian masyarakat yang melibatkan Anda (Ketua maupun Anggota Tim).'
         }
         action={
           <div className="flex gap-2">
             <Button
               variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
             >
               Filter
             </Button>
             {canCreate && (
-              <Button icon={<FilePlus size={16} />} onClick={() => router.push('/sippm/proposal/create')}>
+              <Button icon={<FilePlus size={16} />} onClick={() => setShowCreateChooser(true)}>
                 Buat Proposal Baru
               </Button>
             )}
@@ -281,7 +376,7 @@ export default function ProposalListPage() {
       {/* Main DataTable */}
       <DataTable
         columns={columns}
-        data={displayedProposals}
+        data={proposals}
         isLoading={loading}
         meta={meta}
         onPageChange={(newPage) => setPage(newPage)}
@@ -292,10 +387,81 @@ export default function ProposalListPage() {
         emptyMessage={
           <div className="py-8 text-center opacity-70">
             <FlaskConical size={48} className="mx-auto mb-4 opacity-40" />
-            <p>Tidak ada proposal usulan yang cocok.</p>
+            <p>Belum ada proposal usulan yang sesuai.</p>
           </div>
         }
       />
+
+      {/* Modal Pemilihan Jenis Proposal (Penelitian vs Pengabdian) */}
+      <Modal
+        isOpen={showCreateChooser}
+        onClose={() => setShowCreateChooser(false)}
+        title="Pilih Jenis Proposal Usulan"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500">
+            Silakan pilih jenis proposal kegiatan yang akan Anda ajukan:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateChooser(false);
+                router.push('/sippm/proposal/create/penelitian');
+              }}
+              className="group p-5 rounded-xl border-2 border-slate-200 bg-white hover:border-[var(--module-primary,#0d9488)] hover:bg-[var(--module-primary-subtle,rgba(13,148,136,0.06))] transition-all text-left flex flex-col gap-3 cursor-pointer"
+            >
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105"
+                style={{
+                  backgroundColor: 'var(--module-primary-subtle, rgba(13,148,136,0.12))',
+                  color: 'var(--module-primary, #0d9488)',
+                }}
+              >
+                <FlaskConical size={28} />
+              </div>
+              <div className="flex-1">
+                <div className="font-bold text-sm text-slate-900 flex items-center justify-between">
+                  Proposal Penelitian
+                  <ArrowRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pengajuan usulan riset dasar, terapan, atau pengembangan berbasis skema penelitian.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateChooser(false);
+                router.push('/sippm/proposal/create/pengabdian');
+              }}
+              className="group p-5 rounded-xl border-2 border-slate-200 bg-white hover:border-[var(--module-primary,#0d9488)] hover:bg-[var(--module-primary-subtle,rgba(13,148,136,0.06))] transition-all text-left flex flex-col gap-3 cursor-pointer"
+            >
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105"
+                style={{
+                  backgroundColor: 'var(--module-primary-subtle, rgba(13,148,136,0.12))',
+                  color: 'var(--module-primary, #0d9488)',
+                }}
+              >
+                <HeartHandshake size={28} />
+              </div>
+              <div className="flex-1">
+                <div className="font-bold text-sm text-slate-900 flex items-center justify-between">
+                  Proposal Pengabdian
+                  <ArrowRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pengajuan kegiatan Pengabdian kepada Masyarakat (PkM) lengkap dengan lokasi &amp; mitra.
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Filter Drawer Slide Right-to-Left */}
       <Drawer
@@ -305,8 +471,8 @@ export default function ProposalListPage() {
       >
         <div className="space-y-4">
           <Input
-            label="Pencarian Judul / Pengusul"
-            placeholder="Cari proposal..."
+            label="Pencarian Judul / Kode / Dosen"
+            placeholder="Cari judul, kode, atau nama dosen..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -316,12 +482,12 @@ export default function ProposalListPage() {
 
           {isLppmAdmin && (
             <AsyncSelect
-              label="Filter Dosen Pengusul"
-              placeholder="Cari & pilih dosen pengusul..."
+              label="Filter Dosen (Ketua / Anggota)"
+              placeholder="Cari & pilih dosen..."
               loadOptions={loadDosenOptions}
               value={
                 filterDosen === 'all'
-                  ? { value: 'all', label: 'Semua Dosen Pengusul' }
+                  ? { value: 'all', label: 'Semua Dosen' }
                   : selectedDosenOption
               }
               onChange={(val: any) => {
@@ -334,7 +500,7 @@ export default function ProposalListPage() {
           )}
 
           <Select
-            label="Filter Jenis Kegiatan"
+            label="Jenis Kegiatan"
             value={filterJenis}
             onChange={(val) => {
               setFilterJenis(val);
@@ -347,8 +513,25 @@ export default function ProposalListPage() {
             ]}
           />
 
+          <AsyncSelect
+            label="Periode Hibah"
+            placeholder="Pilih periode..."
+            loadOptions={loadPeriodeOptions}
+            value={
+              filterPeriode === 'all'
+                ? { value: 'all', label: 'Semua Periode Hibah' }
+                : selectedPeriodeOption
+            }
+            onChange={(val: any) => {
+              setFilterPeriode(val ? val.value : 'all');
+              setSelectedPeriodeOption(val);
+              setPage(1);
+            }}
+            isClearable
+          />
+
           <Select
-            label="Filter Status Proposal"
+            label="Status Proposal"
             value={filterStatus}
             onChange={(val) => {
               setFilterStatus(val);
@@ -357,17 +540,19 @@ export default function ProposalListPage() {
             options={[
               { value: 'all', label: 'Semua Status' },
               { value: 'draft', label: 'Draft' },
-              { value: 'submitted', label: 'Diajukan' },
-              { value: 'under_review', label: 'Dalam Review' },
-              { value: 'approved', label: 'Disetujui' },
-              { value: 'rejected', label: 'Ditolak' },
-              { value: 'contracted', label: 'Kontrak Hibah' },
+              { value: 'diajukan', label: 'Diajukan' },
+              { value: 'plot_reviewer', label: 'Plot Reviewer' },
+              { value: 'penilaian', label: 'Penilaian' },
+              { value: 'revisi', label: 'Perlu Revisi' },
+              { value: 'lolos', label: 'Disetujui / Lolos' },
+              { value: 'ditolak', label: 'Ditolak' },
+              { value: 'berjalan', label: 'Kontrak / Berjalan' },
+              { value: 'selesai', label: 'Selesai' },
             ]}
           />
 
-          <hr className="my-2" />
+          <hr className="border-t border-slate-200 my-2" />
 
-          {/* Grid 2 Kolom Sorting */}
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urut Berdasarkan"
@@ -376,17 +561,19 @@ export default function ProposalListPage() {
               options={[
                 { value: 'created_at', label: 'Tanggal Dibuat' },
                 { value: 'judul', label: 'Judul Proposal' },
+                { value: 'jenis_kegiatan', label: 'Jenis Kegiatan' },
                 { value: 'anggaran_diajukan', label: 'Dana Diusulkan' },
+                { value: 'status', label: 'Status' },
               ]}
             />
 
             <Select
-              label="Arah Pengurutan"
+              label="Arah"
               value={filterOrderDir}
               onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
               options={[
-                { value: 'desc', label: 'Mundur (DESC)' },
-                { value: 'asc', label: 'Maju (ASC)' },
+                { value: 'desc', label: 'Z - A (Turun)' },
+                { value: 'asc', label: 'A - Z (Naik)' },
               ]}
             />
           </div>
@@ -399,10 +586,27 @@ export default function ProposalListPage() {
         onClose={() => setConfirmSubmitId(null)}
         onConfirm={executeSubmitProposal}
         title="Ajukan Proposal ke LPPM"
-        message="Apakah Anda yakin ingin mengajukan proposal ini? Proposal yang telah diajukan tidak dapat diubah kembali dan akan diproses ke tahap seleksi."
+        message="Apakah Anda yakin ingin mengajukan proposal ini? Proposal yang telah diajukan akan diproses ke tahap seleksi LPPM."
         confirmText="Ya, Ajukan"
         variant="primary"
         isLoading={submitting}
+      />
+
+      {/* Confirm Dialog for Delete Draft */}
+      <ConfirmDialog
+        isOpen={deleteModal.isOpen}
+        onClose={() => setDeleteModal({ isOpen: false, item: null, isLoading: false })}
+        onConfirm={executeDeleteProposal}
+        isLoading={deleteModal.isLoading}
+        title="Hapus Draf Proposal"
+        message={
+          <span>
+            Apakah Anda yakin ingin menghapus draf proposal <strong>{deleteModal.item?.judul}</strong>? Tindakan ini tidak dapat dibatalkan.
+          </span>
+        }
+        confirmText="Hapus"
+        cancelText="Batal"
+        variant="danger"
       />
     </div>
   );

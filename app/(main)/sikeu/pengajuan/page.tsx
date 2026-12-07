@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Filter, Plus, Eye, Building2, Briefcase, CheckCircle2, Wallet, Check, Download, BadgeCheck, Ban, Banknote, CalendarDays, History } from 'lucide-react';
+import { Filter, Plus, Eye, Building2, Briefcase, CheckCircle2, Wallet, Check, Download, BadgeCheck, Ban, Banknote, CalendarDays, History, Award } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { pengajuanOperasionalService, type PengajuanOperasional } from '@/services/pengajuan-operasional.service';
 import { sikeuService } from '@/services/sikeu.service';
@@ -94,9 +94,14 @@ type CairkanReferralFormValues = z.infer<typeof cairkanReferralSchema>;
 
 export default function PengajuanOperasionalPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'operasional' | 'simpeg' | 'spmb' | 'gaji'>('operasional');
+  const [activeTab, setActiveTab] = useState<'operasional' | 'simpeg' | 'spmb' | 'gaji' | 'hibah_sippm'>('operasional');
   const [data, setData] = useState<PengajuanOperasional[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Tab HIBAH INTERNAL SIPPM — data & detail modal
+  const [hibahSippmData, setHibahSippmData] = useState<PengajuanOperasional[]>([]);
+  const [hibahSippmMeta, setHibahSippmMeta] = useState<any>(undefined);
+  const [detailHibahBundle, setDetailHibahBundle] = useState<PengajuanOperasional | null>(null);
 
   // Tab SPMB (Referral) — data & modal state
   const [referralData, setReferralData] = useState<ReferralInvoice[]>([]);
@@ -266,6 +271,18 @@ export default function PengajuanOperasionalPage() {
         });
         setGajiData(Array.isArray(res.data) ? res.data : []);
         setGajiMeta((res as any).meta ?? undefined);
+        return;
+      }
+      if (activeTab === 'hibah_sippm') {
+        const res = await pengajuanOperasionalService.list({
+          tab: 'hibah_sippm',
+          page,
+          per_page: limit,
+          search: applied.search || undefined,
+          status: applied.status !== 'all' ? applied.status : undefined,
+        });
+        setHibahSippmData(Array.isArray(res.data) ? res.data : []);
+        setHibahSippmMeta((res as any).meta ?? undefined);
         return;
       }
       const res = await pengajuanOperasionalService.list({
@@ -838,6 +855,85 @@ export default function PengajuanOperasionalPage() {
     },
   ];
 
+  // TAB HIBAH INTERNAL (BUNDLE SIPPM PER PERIODE) COLUMNS
+  const columnsHibahSippm: ColumnDef<PengajuanOperasional>[] = [
+    {
+      key: 'nomor_pengajuan',
+      label: 'BUNDLE / PERIODE HIBAH',
+      render: (row) => (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-slate-900 text-xs font-mono">{row.nomor_pengajuan}</span>
+            <Badge variant="info" className="text-2xs">HIBAH SIPPM</Badge>
+          </div>
+          <p className="text-xs font-medium text-slate-800 line-clamp-1">{row.judul_pengajuan}</p>
+          <p className="text-2xs text-slate-400">Ref: {row.referensi_eksternal || row.sumber_id || '-'}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'proposal',
+      label: 'PROPOSAL',
+      render: (row) => (
+        <div>
+          <p className="text-xs font-semibold text-slate-900">{row.items?.length || 0} Proposal</p>
+          <p className="text-2xs text-slate-400">Bundle per periode hibah</p>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'STATUS',
+      render: (row) => {
+        const s = STATUS_LABEL[row.status] || { label: row.status, variant: 'secondary' as const };
+        return <Badge variant={s.variant}>{s.label}</Badge>;
+      },
+    },
+    {
+      key: 'nominal_diajukan',
+      label: 'TOTAL DANA HIBAH',
+      render: (row) => (
+        <span className="font-bold tabular-nums text-xs text-emerald-700">
+          {formatRupiah(Number(row.nominal_diajukan) || 0)}
+        </span>
+      ),
+    },
+    {
+      key: 'created_at',
+      label: 'TANGGAL',
+      render: (row) => <span className="text-xs text-slate-600">{row.created_at ? formatDate(row.created_at) : '-'}</span>,
+    },
+    {
+      key: 'actions',
+      label: 'AKSI',
+      align: 'right',
+      render: (row) => {
+        const items: any[] = [
+          {
+            label: 'Lihat Rincian Proposal Bundle',
+            icon: <Eye size={16} />,
+            onClick: () => setDetailHibahBundle(row),
+          },
+          {
+            label: 'Buka Halaman Detail Pengajuan',
+            icon: <Building2 size={16} />,
+            onClick: () => router.push(`/sikeu/pengajuan/${row.id}`),
+          },
+        ];
+
+        if (row.status === 'disetujui') {
+          items.unshift({
+            label: 'Cairkan Dana Hibah',
+            icon: <Wallet size={16} style={{ color: 'var(--module-primary)' }} />,
+            onClick: () => handleOpenCairkan(row),
+          });
+        }
+
+        return <DropdownMenu items={items} />;
+      },
+    },
+  ];
+
 
 
   return (
@@ -935,6 +1031,22 @@ export default function PengajuanOperasionalPage() {
           <Wallet size={16} />
           <span>Gaji SIMPEG</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('hibah_sippm');
+            setPage(1);
+          }}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+            activeTab === 'hibah_sippm'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
+              : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Award size={16} />
+          <span>Hibah Internal (SIPPM)</span>
+        </button>
       </div>
 
       {/* DATA TABLE DENGAN SERVER-SIDE PAGINATION & META (ATURAN 5 ADMIN CRUD) */}
@@ -992,6 +1104,20 @@ export default function PengajuanOperasionalPage() {
             setPage(1);
           }}
           emptyMessage="Belum ada bundle penggajian dari SIMPEG."
+        />
+      )}
+      {activeTab === 'hibah_sippm' && (
+        <DataTable
+          data={hibahSippmData}
+          isLoading={loading}
+          columns={columnsHibahSippm}
+          meta={hibahSippmMeta}
+          onPageChange={(newPage) => setPage(newPage)}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit);
+            setPage(1);
+          }}
+          emptyMessage="Belum ada bundle pencairan dana Hibah Internal dari SIPPM."
         />
       )}
 
@@ -1708,6 +1834,68 @@ export default function PengajuanOperasionalPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal Detail Proposal dalam Bundle Hibah Internal SIPPM */}
+      <Modal
+        open={Boolean(detailHibahBundle)}
+        onClose={() => setDetailHibahBundle(null)}
+        title={`Rincian Bundle Hibah Internal — ${detailHibahBundle?.nomor_pengajuan || ''}`}
+        size="lg"
+      >
+        {detailHibahBundle && (
+          <div className="space-y-4">
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-xs">
+              <div className="font-bold text-slate-900">{detailHibahBundle.judul_pengajuan}</div>
+              <div className="text-2xs text-slate-500">{detailHibahBundle.deskripsi}</div>
+              <div className="text-xs font-semibold text-emerald-700 pt-1">
+                Total Bundle: {formatRupiah(Number(detailHibahBundle.nominal_diajukan) || 0)}
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              {(detailHibahBundle.items || []).map((item, idx) => (
+                <div
+                  key={(item as any).id ?? idx}
+                  className="p-3 rounded-lg border border-slate-200 bg-white flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-slate-900">
+                      {idx + 1}. {item.nama_barang}
+                    </div>
+                    {item.keterangan && (
+                      <div className="text-2xs text-slate-500">{item.keterangan}</div>
+                    )}
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 shrink-0 tabular-nums">
+                    {formatRupiah(Number((item as any).subtotal ?? Number(item.qty || 1) * Number(item.harga_satuan || 0)))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setDetailHibahBundle(null)}>
+                Tutup
+              </Button>
+              {detailHibahBundle.status === 'disetujui' && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Wallet size={14} />}
+                  onClick={() => {
+                    const target = detailHibahBundle;
+                    setDetailHibahBundle(null);
+                    handleOpenCairkan(target);
+                  }}
+                >
+                  Cairkan Dana Hibah
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
 
     </div>

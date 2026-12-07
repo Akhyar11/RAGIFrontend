@@ -36,10 +36,30 @@ import toast from 'react-hot-toast';
 
 const publikasiSchema = z.object({
   judul_artikel: z.string().min(5, 'Judul artikel minimal 5 karakter'),
-  nama_jurnal: z.string().min(3, 'Nama jurnal wajib diisi'),
-  kategori_publikasi: z.enum(['scopus', 'wos', 'sinta_1_2', 'sinta_3_6', 'international', 'national_indexed'] as const),
-  tahun: z.number().min(2000, 'Tahun tidak valid').max(2030, 'Tahun tidak valid'),
-  doi_url: z.string().optional(),
+  nama_jurnal: z.string().min(3, 'Nama jurnal / prosiding wajib diisi'),
+  jenis_publikasi: z.enum([
+    'jurnal_internasional_bereputasi',
+    'jurnal_nasional_terakreditasi',
+    'prosiding_internasional',
+    'prosiding_nasional',
+    'jurnal_non_akreditasi',
+  ] as const),
+  indexing: z.enum([
+    'scopus_q1',
+    'scopus_q2',
+    'scopus_q3',
+    'scopus_q4',
+    'sinta_1',
+    'sinta_2',
+    'sinta_3',
+    'sinta_4',
+    'sinta_5',
+    'sinta_6',
+    'wos',
+    'lainnya',
+  ] as const),
+  volume_issue_tahun: z.string().min(1, 'Volume / Issue / Tahun wajib diisi'),
+  doi: z.string().optional(),
 });
 
 type PublikasiFormValues = z.infer<typeof publikasiSchema>;
@@ -86,13 +106,15 @@ export default function PublikasiRegistryPage() {
     defaultValues: {
       judul_artikel: '',
       nama_jurnal: '',
-      kategori_publikasi: 'scopus',
-      tahun: 2026,
-      doi_url: 'https://doi.org/10.1016/j.future.2026.01.001',
+      jenis_publikasi: 'jurnal_internasional_bereputasi',
+      indexing: 'scopus_q1',
+      volume_issue_tahun: '',
+      doi: '',
     },
   });
 
-  const selectedKategori = watch('kategori_publikasi');
+  const selectedJenisPublikasi = watch('jenis_publikasi');
+  const selectedIndexing = watch('indexing');
 
   const fetchPublikasi = useCallback(async () => {
     try {
@@ -149,7 +171,16 @@ export default function PublikasiRegistryPage() {
   const onSubmit = async (data: PublikasiFormValues) => {
     try {
       setSubmitting(true);
-      await sippmService.storePublikasi(data);
+      await sippmService.storePublikasi({
+        judul_artikel: data.judul_artikel,
+        nama_jurnal: data.nama_jurnal,
+        nama_jurnal_prosiding: data.nama_jurnal,
+        jenis_publikasi: data.jenis_publikasi,
+        indexing: data.indexing,
+        volume_issue_tahun: data.volume_issue_tahun,
+        doi: data.doi || undefined,
+        url_artikel: data.doi ? (data.doi.startsWith('http') ? data.doi : `https://doi.org/${data.doi}`) : undefined,
+      } as any);
       toast.success('Publikasi ilmiah baru berhasil didaftarkan!');
       setIsModalOpen(false);
       reset();
@@ -418,6 +449,7 @@ export default function PublikasiRegistryPage() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
             label="Judul Artikel Ilmiah"
+            required
             placeholder="Ketik judul artikel ilmiah..."
             error={errors.judul_artikel?.message}
             {...register('judul_artikel')}
@@ -427,39 +459,62 @@ export default function PublikasiRegistryPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Nama Jurnal / Proceedings"
-              placeholder="Misal: IEEE Access / Jurnal Sains Kampus"
+              required
+              placeholder="Misal: IEEE Access / Jurnal Rekayasa Sains"
               error={errors.nama_jurnal?.message}
               {...register('nama_jurnal')}
             />
 
             <Select
-              label="Kategori Pengindeks"
-              value={selectedKategori}
-              onChange={(val) => setValue('kategori_publikasi', val as any)}
+              label="Jenis Publikasi"
+              required
+              value={selectedJenisPublikasi}
+              onChange={(val) => setValue('jenis_publikasi', val as any)}
               options={[
-                { value: 'scopus', label: 'Scopus (Q1/Q2/Q3/Q4)' },
-                { value: 'wos', label: 'Web of Science (WoS)' },
-                { value: 'sinta_1_2', label: 'Sinta 1 - Sinta 2' },
-                { value: 'sinta_3_6', label: 'Sinta 3 - Sinta 6' },
-                { value: 'international', label: 'Internasional Bereputasi' },
-                { value: 'national_indexed', label: 'Nasional Terakreditasi' },
+                { value: 'jurnal_internasional_bereputasi', label: 'Jurnal Internasional Bereputasi' },
+                { value: 'jurnal_nasional_terakreditasi', label: 'Jurnal Nasional Terakreditasi (SINTA)' },
+                { value: 'prosiding_internasional', label: 'Prosiding Internasional' },
+                { value: 'prosiding_nasional', label: 'Prosiding Nasional' },
+                { value: 'jurnal_non_akreditasi', label: 'Jurnal Ilmiah Non-Akreditasi' },
               ]}
-              error={errors.kategori_publikasi?.message}
+              error={errors.jenis_publikasi?.message}
+            />
+
+            <Select
+              label="Kategori Pengindeks (Indexing)"
+              required
+              value={selectedIndexing}
+              onChange={(val) => setValue('indexing', val as any)}
+              options={[
+                { value: 'scopus_q1', label: 'Scopus Q1' },
+                { value: 'scopus_q2', label: 'Scopus Q2' },
+                { value: 'scopus_q3', label: 'Scopus Q3' },
+                { value: 'scopus_q4', label: 'Scopus Q4' },
+                { value: 'sinta_1', label: 'SINTA 1' },
+                { value: 'sinta_2', label: 'SINTA 2' },
+                { value: 'sinta_3', label: 'SINTA 3' },
+                { value: 'sinta_4', label: 'SINTA 4' },
+                { value: 'sinta_5', label: 'SINTA 5' },
+                { value: 'sinta_6', label: 'SINTA 6' },
+                { value: 'wos', label: 'Web of Science (WoS)' },
+                { value: 'lainnya', label: 'Lainnya / Google Scholar' },
+              ]}
+              error={errors.indexing?.message}
             />
 
             <Input
-              label="Tahun Terbit"
-              type="number"
-              placeholder="2026"
-              error={errors.tahun?.message}
-              {...register('tahun', { valueAsNumber: true })}
+              label="Volume / Issue / Tahun Terbit"
+              required
+              placeholder="Misal: Vol. 14 No. 2 (2026)"
+              error={errors.volume_issue_tahun?.message}
+              {...register('volume_issue_tahun')}
             />
 
             <Input
-              label="Link DOI / URL Artikel"
-              placeholder="https://doi.org/10.xxx"
-              error={errors.doi_url?.message}
-              {...register('doi_url')}
+              label="DOI / URL Artikel"
+              placeholder="10.1016/j.xxx atau https://doi.org/..."
+              error={errors.doi?.message}
+              {...register('doi')}
             />
           </div>
 

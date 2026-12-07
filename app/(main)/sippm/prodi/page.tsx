@@ -77,9 +77,12 @@ export default function LaporanProdiPage() {
     try {
       setLoading(true);
 
-      const [resUnitKerja, resIku] = await Promise.allSettled([
-        simpegService.getUnitKerjaList({ per_page: 50 }),
-        sippmService.indexIku5Standards({ per_page: 50 } as any),
+      const [resUnitKerja, resIku, resDosen, resPublikasi, resHki] = await Promise.allSettled([
+        simpegService.getUnitKerjaList({ per_page: 100 }),
+        sippmService.indexIku5Standards({ per_page: 100 } as any),
+        simpegService.getPegawaiList({ per_page: 200, jenis_pegawai: 'dosen' }),
+        sippmService.indexPublikasi({ per_page: 200 }),
+        sippmService.indexHki({ per_page: 200 }),
       ]);
 
       const units: any[] =
@@ -96,42 +99,98 @@ export default function LaporanProdiPage() {
             : (resIku.value.data as any)?.data || []
           : [];
 
+      const allDosen: any[] =
+        resDosen.status === 'fulfilled' && resDosen.value?.data
+          ? Array.isArray(resDosen.value.data)
+            ? resDosen.value.data
+            : (resDosen.value.data as any)?.data || []
+          : [];
+
+      const allPublikasi: any[] =
+        resPublikasi.status === 'fulfilled' && resPublikasi.value?.data
+          ? Array.isArray(resPublikasi.value.data)
+            ? resPublikasi.value.data
+            : (resPublikasi.value.data as any)?.data || []
+          : [];
+
+      const allHki: any[] =
+        resHki.status === 'fulfilled' && resHki.value?.data
+          ? Array.isArray(resHki.value.data)
+            ? resHki.value.data
+            : (resHki.value.data as any)?.data || []
+          : [];
+
       // Filter only prodi / academic units
       const prodiUnits = units.filter(
         (u) =>
           u.jenis_unit === 'prodi' ||
           u.jenis_unit === 'akademik' ||
           (u.nama || '').toLowerCase().includes('prodi') ||
+          (u.nama || '').toLowerCase().includes('jurusan') ||
           (u.nama || '').toLowerCase().includes('teknik') ||
           (u.nama || '').toLowerCase().includes('sistem') ||
           (u.nama || '').toLowerCase().includes('manajemen') ||
-          (u.nama || '').toLowerCase().includes('komputer')
+          (u.nama || '').toLowerCase().includes('komputer') ||
+          (u.nama || '').toLowerCase().includes('informatika')
       );
 
       const displayUnits = prodiUnits.length > 0 ? prodiUnits : units.slice(0, 10);
 
       const rows: ProdiMonitoringRow[] = displayUnits.map((u, index) => {
         const std = ikuStandards.find(
-          (s) => s.unit_kerja_id === u.id || String(s.prodi_id) === String(u.id)
+          (s) => Number(s.unit_kerja_id) === Number(u.id) || String(s.prodi_id) === String(u.id)
         );
 
-        const targetScopus = std?.target_publikasi_scopus || std?.target_scopus || 3;
-        const targetSinta = std?.target_publikasi_sinta || std?.target_sinta || 5;
-        const targetHki = std?.target_hki_paten || std?.target_hki || 4;
-        const capaian = 90 + ((u.id * 7) % 35); // Estimated rate 90-125%
+        const targetScopus = Number(std?.target_publikasi_scopus ?? std?.target_scopus ?? 0);
+        const targetSinta = Number(std?.target_publikasi_sinta ?? std?.target_sinta ?? 0);
+        const targetHki = Number(std?.target_hki_paten ?? std?.target_hki ?? 0);
+
+        // Filter dosen whose homebase unit is this prodi
+        const prodiDosen = allDosen.filter(
+          (d) => Number(d.unit_kerja_id) === Number(u.id) || Number(d.unit_kerja?.id) === Number(u.id)
+        );
+        const dosenIds = new Set(prodiDosen.map((d) => Number(d.id)));
+
+        // Real counts of publications & HKI produced by dosen of this prodi
+        const prodiPublikasi = allPublikasi.filter(
+          (p) => dosenIds.has(Number(p.pegawai_id)) || (p.pegawai?.id && dosenIds.has(Number(p.pegawai.id)))
+        );
+        const actualScopus = prodiPublikasi.filter((p) => {
+          const idx = (p.indexing || '').toLowerCase();
+          return idx.includes('scopus') || idx.includes('wos') || (p.jenis_publikasi || '').includes('internasional');
+        }).length;
+        const actualSinta = prodiPublikasi.filter((p) => {
+          const idx = (p.indexing || '').toLowerCase();
+          return idx.includes('sinta') || (p.jenis_publikasi || '').includes('nasional');
+        }).length;
+
+        const prodiHki = allHki.filter(
+          (h) => dosenIds.has(Number(h.pegawai_id)) || (h.pegawai?.id && dosenIds.has(Number(h.pegawai.id)))
+        );
+        const actualHki = prodiHki.length;
+
+        const totalTarget = targetScopus + targetSinta + targetHki;
+        const totalActual = actualScopus + actualSinta + actualHki;
+
+        let capaian = 0;
+        if (totalTarget > 0) {
+          capaian = Math.round((totalActual / totalTarget) * 100);
+        } else if (totalActual > 0) {
+          capaian = 100;
+        }
 
         return {
-          id: u.kode || u.id,
+          id: u.id,
           kode: u.kode || `P${String(index + 1).padStart(2, '0')}`,
           nama: u.nama,
-          fakultas: u.parent?.nama || 'Fakultas Ilmu Terapan & Bisnis',
-          pimpinan_unit: u.kepala_pegawai?.nama_lengkap || 'Ketua Program Studi',
+          fakultas: u.parent?.nama || '-',
+          pimpinan_unit: u.kepala_pegawai?.nama_lengkap || u.kepalaPegawai?.nama_lengkap || '-',
           target_scopus: targetScopus,
           target_sinta: targetSinta,
           target_hki: targetHki,
           capaian_iku: capaian,
-          total_dosen: 8 + ((u.id * 3) % 12),
-          status: capaian >= 100 ? 'mencapai' : capaian >= 75 ? 'dalam_progres' : 'perlu_perhatian',
+          total_dosen: prodiDosen.length,
+          status: capaian >= 100 ? 'mencapai' : capaian >= 50 ? 'dalam_progres' : 'perlu_perhatian',
         };
       });
 

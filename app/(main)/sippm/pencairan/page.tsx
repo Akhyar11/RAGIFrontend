@@ -2,59 +2,129 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import {
-  CreditCard,
-  Plus,
-  Search,
-  CheckCircle2,
-  XCircle,
-  DollarSign,
-  Upload,
-  Building,
+  Send,
   FileText,
-  Printer,
-  ShieldCheck,
-  Download,
-  Award,
   Filter,
-  RotateCcw,
   Eye,
-  ExternalLink,
+  RotateCcw,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
-import type { PencairanDanaHibah, KontrakKegiatan } from '@/types/sippm.types';
+import type { KontrakKegiatan, PencairanDanaHibah, PeriodeHibah } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
 
-const pencairanSchema = z.object({
-  kontrak_kegiatan_id: z.number().min(1, 'Pilih kontrak hibah'),
-  termin_ke: z.number().min(1, 'Termin minimal 1').max(2, 'Termin maksimal 2'),
-  nominal_cair: z.number().min(1000000, 'Nominal pencairan minimal Rp 1.000.000'),
-  nama_bank: z.string().min(2, 'Nama bank wajib diisi'),
-  nomor_rekening: z.string().min(5, 'Nomor rekening wajib diisi'),
-});
+const JENIS_KEGIATAN_OPTIONS = [
+  { value: '', label: 'Semua Jenis Kegiatan' },
+  { value: 'penelitian', label: 'Penelitian' },
+  { value: 'pengabdian', label: 'Pengabdian kepada Masyarakat' },
+];
 
-type PencairanFormValues = z.infer<typeof pencairanSchema>;
+const STATUS_PENCAIRAN_OPTIONS = [
+  { value: '', label: 'Semua Status Pencairan' },
+  { value: 'siap_dicairkan', label: 'Siap Dicairkan' },
+  { value: 'belum_diajukan', label: 'Belum Diajukan ke SIKEU' },
+  { value: 'menunggu_sikeu', label: 'Menunggu Pencairan SIKEU' },
+  { value: 'sudah_dicairkan', label: 'Sudah Dicairkan' },
+];
+
+interface FilterState {
+  periode_id: string;
+  jenis_kegiatan: string;
+  status_pencairan: string;
+  search: string;
+  sort_by: string;
+  sort_dir: 'asc' | 'desc';
+}
+
+const DEFAULT_FILTER: FilterState = {
+  periode_id: '',
+  jenis_kegiatan: '',
+  status_pencairan: '',
+  search: '',
+  sort_by: 'created_at',
+  sort_dir: 'desc',
+};
+
+function formatRupiah(val: number | string | null | undefined): string {
+  if (val === null || val === undefined || isNaN(Number(val))) return '-';
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number(val));
+}
+
+function renderTerminStatus(
+  terminData: PencairanDanaHibah | undefined,
+  terminKe: number,
+  kontrak?: KontrakKegiatan
+) {
+  if (!terminData) {
+    if (terminKe === 2) {
+      const t1 = kontrak?.pencairan_dana?.find((p) => p.termin_ke === 1);
+      const t1Cair = Boolean(t1 && (t1.status === 'cair' || t1.status_termin === 'already_disburse'));
+      if (kontrak?.monev?.status_monev === 'selesai') {
+        return (
+          <Badge variant="green" className="text-2xs font-semibold">
+            Siap Dicairkan
+          </Badge>
+        );
+      }
+      return (
+        <Badge variant="gray" className="text-2xs font-semibold">
+          {t1Cair ? 'Menunggu Monev' : 'Menunggu Termin 1'}
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="gray" className="text-2xs font-semibold">
+        Belum Diajukan
+      </Badge>
+    );
+  }
+  if (terminData.status === 'cair' || terminData.status_termin === 'already_disburse') {
+    return (
+      <Badge variant="green" className="text-2xs font-semibold">
+        Sudah Dicairkan
+      </Badge>
+    );
+  }
+  if (terminData.sikeu_pengajuan_id) {
+    return (
+      <Badge variant="blue" className="text-2xs font-semibold">
+        Menunggu Pencairan SIKEU
+      </Badge>
+    );
+  }
+  if (terminData.status_termin === 'waiting_disburse') {
+    return (
+      <Badge variant="green" className="text-2xs font-semibold">
+        Siap Dicairkan
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="gray" className="text-2xs font-semibold">
+      Menunggu Verifikasi SPK
+    </Badge>
+  );
+}
 
 export default function PencairanPage() {
   const router = useRouter();
-  const [pencairanList, setPencairanList] = useState<PencairanDanaHibah[]>([]);
   const [kontrakList, setKontrakList] = useState<KontrakKegiatan[]>([]);
+  const [periodeList, setPeriodeList] = useState<PeriodeHibah[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Pagination Meta State
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -66,165 +136,160 @@ export default function PencairanPage() {
     to: 0,
   });
 
-  // Filter & Search State
   const [showFilter, setShowFilter] = useState(false);
-  const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('id');
-  const [filterOrderDir, setFilterOrderDir] = useState('desc');
-  const [appliedOrderBy, setAppliedOrderBy] = useState('id');
-  const [appliedOrderDir, setAppliedOrderDir] = useState('desc');
+  const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
+  const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
 
-  // Modal States
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [selectedSpkKontrak, setSelectedSpkKontrak] = useState<KontrakKegiatan | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<PencairanFormValues>({
-    resolver: zodResolver(pencairanSchema) as any,
-    defaultValues: {
-      kontrak_kegiatan_id: 0,
-      termin_ke: 1,
-      nominal_cair: 17500000,
-      nama_bank: 'Bank Mandiri',
-      nomor_rekening: '1370001234567',
-    },
-  });
-
-  const selectedKontrakId = watch('kontrak_kegiatan_id');
-  const selectedTermin = watch('termin_ke');
+  useEffect(() => {
+    sippmService
+      .indexPeriode({ per_page: 100 })
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+        setPeriodeList(list);
+      })
+      .catch(() => {
+        setPeriodeList([]);
+      });
+  }, []);
 
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const resKontrak = await sippmService.indexKontrak();
-      if (resKontrak.data) {
-        const list = Array.isArray(resKontrak.data) ? resKontrak.data : (resKontrak.data as any).data || [];
-        setKontrakList(list);
+      const res = await sippmService.indexPencairan({
+        page,
+        per_page: limit,
+        periode_id: applied.periode_id || undefined,
+        jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_pencairan: applied.status_pencairan || undefined,
+        search: applied.search || undefined,
+        sort_by: applied.sort_by,
+        sort_dir: applied.sort_dir,
+      });
 
-        setMeta({
-          current_page: page,
-          per_page: limit,
-          total: list.length,
-          last_page: Math.ceil(list.length / limit) || 1,
-          from: list.length > 0 ? (page - 1) * limit + 1 : 0,
-          to: Math.min(page * limit, list.length),
-        });
+      const list = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+      setKontrakList(list);
+      if (res.meta) {
+        setMeta(res.meta);
       }
-    } catch (err) {
-      console.error('Failed to load pencairan data', err);
-      toast.error('Gagal memuat data pencairan dana & berkas SPK');
+    } catch {
+      toast.error('Gagal memuat daftar pencairan dana hibah');
     } finally {
       setLoading(false);
     }
-  }, [page, limit]);
+  }, [page, limit, applied]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  // Apply Filter Handler
   const handleApplyFilter = () => {
-    setAppliedSearch(search);
-    setAppliedOrderBy(filterOrderBy);
-    setAppliedOrderDir(filterOrderDir);
+    setApplied(draft);
     setPage(1);
     setShowFilter(false);
   };
 
-  // Reset Filter Handler
   const handleResetFilter = () => {
-    setSearch('');
-    setAppliedSearch('');
-    setFilterOrderBy('id');
-    setFilterOrderDir('desc');
-    setAppliedOrderBy('id');
-    setAppliedOrderDir('desc');
+    setDraft(DEFAULT_FILTER);
+    setApplied(DEFAULT_FILTER);
     setPage(1);
     setShowFilter(false);
   };
 
-  const onSubmit = async (data: PencairanFormValues) => {
+  const handleGoToPengajuanBundle = () => {
+    const params = new URLSearchParams();
+    if (applied.periode_id) params.set('periode_id', applied.periode_id);
+    if (applied.jenis_kegiatan) params.set('jenis_kegiatan', applied.jenis_kegiatan);
+    if (applied.status_pencairan) params.set('status_pencairan', applied.status_pencairan);
+    if (applied.search) params.set('search', applied.search);
+    if (applied.sort_by) params.set('sort_by', applied.sort_by);
+    if (applied.sort_dir) params.set('sort_dir', applied.sort_dir);
+
+    const qs = params.toString();
+    router.push(qs ? `/sippm/pencairan/pengajuan?${qs}` : '/sippm/pencairan/pengajuan');
+  };
+
+  const handleOpenKontrakPdf = async (kontrakId: number) => {
+    const toastId = toast.loading('Membuka dokumen kontrak...');
     try {
-      setSubmitting(true);
-      await sippmService.requestPencairan(data.kontrak_kegiatan_id, {
-        termin: data.termin_ke,
-        nominal: data.nominal_cair,
-        catatan_keuangan: `Pencairan bank ${data.nama_bank} - Rek: ${data.nomor_rekening}`,
-      });
-      toast.success('Permohonan pencairan dana hibah berhasil diajukan!');
-      setIsModalOpen(false);
-      reset();
-      fetchData();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Gagal mengajukan pencairan dana hibah';
-      toast.error(msg);
-    } finally {
-      setSubmitting(false);
+      const blob = await sippmService.fetchKontrakPdfBlob(kontrakId);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      toast.dismiss(toastId);
+    } catch {
+      toast.dismiss(toastId);
+      toast.error('Gagal membuka file dokumen kontrak PDF');
     }
   };
 
-  const formatRupiah = (val: number | null) => {
-    if (val === null || val === undefined || isNaN(val)) return '-';
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
+  const periodeSelectOptions = [
+    { value: '', label: 'Semua Periode Hibah' },
+    ...periodeList.map((p) => ({
+      value: String(p.id),
+      label: `${p.nama_periode}${p.tahun_anggaran ? ` (${p.tahun_anggaran})` : ''}`,
+    })),
+  ];
 
-  const filteredKontrak = kontrakList.filter(
-    (k) =>
-      k.nomor_kontrak.toLowerCase().includes(appliedSearch.toLowerCase()) ||
-      (k.proposal?.judul || '').toLowerCase().includes(appliedSearch.toLowerCase()) ||
-      (k.proposal?.ketua?.nama_lengkap || (k.proposal as any)?.ketua_pegawai?.nama_lengkap || '')
-        .toLowerCase()
-        .includes(appliedSearch.toLowerCase())
-  );
-
-  // DataTable Column Definitions
   const columns: ColumnDef<KontrakKegiatan>[] = [
     {
       key: 'nomor_kontrak',
       label: 'No Kontrak SPK',
-      render: (row: KontrakKegiatan) => (
-        <span className="font-mono text-xs font-bold text-amber-800">{row.nomor_kontrak}</span>
+      render: (row) => (
+        <div className="space-y-0.5">
+          <div className="font-mono text-xs font-bold text-slate-900">{row.nomor_kontrak}</div>
+          <div className="text-2xs text-slate-500 capitalize">
+            {row.proposal?.jenis_kegiatan || '-'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'periode',
+      label: 'Periode Hibah',
+      render: (row) => (
+        <div className="space-y-0.5">
+          <div className="text-xs font-semibold text-slate-900">
+            {row.proposal?.periode?.nama_periode || '-'}
+          </div>
+          <div className="text-2xs text-slate-500">
+            Tahun {row.proposal?.periode?.tahun_anggaran || '-'}
+          </div>
+        </div>
       ),
     },
     {
       key: 'proposal',
       label: 'Proposal & Ketua Dosen',
-      render: (row: KontrakKegiatan) => (
-        <div className="space-y-0.5">
-          <div className="font-bold text-slate-900 text-xs line-clamp-1">{row.proposal?.judul || 'Proposal Usulan'}</div>
+      render: (row) => (
+        <div className="space-y-0.5 max-w-xs">
+          <div className="font-semibold text-slate-900 text-xs line-clamp-2">
+            {row.proposal?.judul || 'Proposal Usulan'}
+          </div>
           <div className="text-2xs text-slate-500">
-            Ketua: {row.proposal?.ketua?.nama_lengkap || (row.proposal as any)?.ketua_pegawai?.nama_lengkap || '-'}
+            {row.proposal?.ketua?.nama_lengkap || row.proposal?.ketua_pegawai?.nama_lengkap || '-'}
+            {row.proposal?.program_studi?.nama ? ` · ${row.proposal.program_studi.nama}` : ''}
           </div>
         </div>
       ),
     },
     {
       key: 'dana_disetujui',
-      label: 'Nominal Dana Disetujui',
-      render: (row: KontrakKegiatan) => {
-        const totalDana = (row as any).dana_disetujui || row.nominal_dana || 0;
-        return <span className="font-extrabold text-emerald-700 text-xs">{formatRupiah(totalDana)}</span>;
+      label: 'Dana Disetujui',
+      render: (row) => {
+        const totalDana = Number(row.dana_disetujui || row.nominal_dana || 0);
+        return <span className="font-bold text-emerald-700 text-xs">{formatRupiah(totalDana)}</span>;
       },
     },
     {
       key: 'termin1',
       label: 'Termin 1 (70%)',
-      render: (row: KontrakKegiatan) => {
-        const totalDana = (row as any).dana_disetujui || row.nominal_dana || 0;
+      render: (row) => {
+        const t1 = row.pencairan_dana?.find((p) => p.termin_ke === 1);
+        const totalDana = Number(row.dana_disetujui || row.nominal_dana || 0);
+        const nominal = t1 ? Number(t1.nominal) : Math.round(totalDana * 0.7);
         return (
           <div className="space-y-1">
-            <div className="text-xs font-bold text-slate-800">{formatRupiah(totalDana * 0.7)}</div>
-            <Badge variant="green" className="text-2xs font-bold">
-              Ready to Disburse (70%)
-            </Badge>
+            <div className="text-xs font-semibold text-slate-800">{formatRupiah(nominal)}</div>
+            {renderTerminStatus(t1, 1, row)}
           </div>
         );
       },
@@ -232,14 +297,14 @@ export default function PencairanPage() {
     {
       key: 'termin2',
       label: 'Termin 2 (30%)',
-      render: (row: KontrakKegiatan) => {
-        const totalDana = (row as any).dana_disetujui || row.nominal_dana || 0;
+      render: (row) => {
+        const t2 = row.pencairan_dana?.find((p) => p.termin_ke === 2);
+        const totalDana = Number(row.dana_disetujui || row.nominal_dana || 0);
+        const nominal = t2 ? Number(t2.nominal) : Math.round(totalDana * 0.3);
         return (
           <div className="space-y-1">
-            <div className="text-xs font-bold text-slate-800">{formatRupiah(totalDana * 0.3)}</div>
-            <Badge variant="gray" className="text-2xs font-bold">
-              Menunggu LPJ 70%
-            </Badge>
+            <div className="text-xs font-semibold text-slate-800">{formatRupiah(nominal)}</div>
+            {renderTerminStatus(t2, 2, row)}
           </div>
         );
       },
@@ -248,29 +313,19 @@ export default function PencairanPage() {
       key: 'aksi',
       label: 'Aksi',
       align: 'right',
-      render: (row: KontrakKegiatan) => (
+      render: (row) => (
         <div className="flex justify-end">
           <DropdownMenu
             items={[
               {
-                label: 'Lihat File Dokumen SPK',
-                icon: <FileText size={14} className="text-indigo-600" />,
-                onClick: () => setSelectedSpkKontrak(row),
-              },
-              {
-                label: 'Ajukan Pencairan Termin',
-                icon: <DollarSign size={14} className="text-emerald-600" />,
-                onClick: () => {
-                  setValue('kontrak_kegiatan_id', row.id);
-                  const totalDana = (row as any).dana_disetujui || row.nominal_dana || 0;
-                  setValue('nominal_cair', Math.round(totalDana * 0.7));
-                  setIsModalOpen(true);
-                },
+                label: 'Lihat Dokumen Kontrak (PDF)',
+                icon: <FileText size={14} />,
+                onClick: () => handleOpenKontrakPdf(row.id),
               },
               {
                 label: 'Lihat Detail Proposal',
                 icon: <Eye size={14} />,
-                onClick: () => router.push(`/sippm/proposal/${row.proposal?.id || row.id}`),
+                onClick: () => router.push(`/sippm/proposal/${row.proposal?.id || row.proposal_id}`),
               },
             ]}
           />
@@ -280,11 +335,10 @@ export default function PencairanPage() {
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Page Header (Atomic Standard) */}
+    <div className="w-full space-y-4 md:space-y-6 animate-fade-in">
       <PageHeader
-        title="Pencairan Dana Hibah & Berkas SPK Legal"
-        description="Lihat berkas fisik Surat Perjanjian Kerja (SPK) resmi, pengajuan pencairan Termin 1 (70%) & Termin 2 (30%), serta LPJ."
+        title="Pencairan Dana Hibah"
+        description="Kelola jadwal pencairan Termin 1 (70%) & Termin 2 (30%) berdasarkan Periode Hibah dan ajukan bundle ke SIKEU."
         breadcrumbs={[
           { label: 'Portal SSO', href: '/dashboard' },
           { label: 'SIPPM', href: '/sippm' },
@@ -294,25 +348,18 @@ export default function PencairanPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<ExternalLink size={16} />}
-              onClick={() => router.push('/sikeu/pemasukan')}
-              className="font-bold"
-            >
-              Integrasi SIKEU
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               onClick={() => setShowFilter(true)}
-              className="font-bold"
+              style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+              className="font-semibold"
             >
               Filter
             </Button>
             <Button
               variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => setIsModalOpen(true)}
-              className="font-bold"
+              icon={<Send size={16} />}
+              onClick={handleGoToPengajuanBundle}
+              className="font-semibold"
             >
               Pengajuan Pencairan Dana
             </Button>
@@ -320,320 +367,88 @@ export default function PencairanPage() {
         }
       />
 
-      {/* DataTable Component */}
       <DataTable
         columns={columns}
-        data={filteredKontrak}
+        data={kontrakList}
         isLoading={loading}
         meta={meta}
         onPageChange={(newPage) => setPage(newPage)}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        emptyMessage="Belum ada data kontrak proposal pada filter ini."
       />
 
-      {/* FILTER DRAWER SLIDE RIGHT-TO-LEFT */}
       <Drawer
-        open={showFilter}
+        isOpen={showFilter}
         onClose={() => setShowFilter(false)}
-        title="Filter & Urutkan Pencairan Dana SPK"
+        title="Filter Pencairan Dana"
+        width="380px"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="outline" icon={<RotateCcw size={14} />} onClick={handleResetFilter}>
+              Reset
+            </Button>
+            <Button variant="primary" onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
         <div className="space-y-4">
-          <Input
-            label="Cari No SPK / Judul / Dosen"
-            placeholder="Ketik no SPK, judul proposal, atau nama dosen..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+          <Select
+            label="Periode Hibah"
+            value={draft.periode_id}
+            onChange={(val) => setDraft((prev) => ({ ...prev, periode_id: val }))}
+            options={periodeSelectOptions}
           />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+          <Select
+            label="Jenis Kegiatan"
+            value={draft.jenis_kegiatan}
+            onChange={(val) => setDraft((prev) => ({ ...prev, jenis_kegiatan: val }))}
+            options={JENIS_KEGIATAN_OPTIONS}
+          />
 
-          <div className="grid grid-cols-2 gap-4">
+          <Select
+            label="Status Pencairan"
+            value={draft.status_pencairan}
+            onChange={(val) => setDraft((prev) => ({ ...prev, status_pencairan: val }))}
+            options={STATUS_PENCAIRAN_OPTIONS}
+          />
+
+          <Input
+            label="Cari Proposal / No. Kontrak / Ketua"
+            placeholder="Ketik judul, kode, nomor kontrak, atau nama ketua..."
+            value={draft.search}
+            onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
+          />
+
+          <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
             <Select
               label="Urut Berdasarkan"
-              value={filterOrderBy}
-              onChange={(val) => setFilterOrderBy(val)}
+              value={draft.sort_by}
+              onChange={(val) => setDraft((prev) => ({ ...prev, sort_by: val }))}
               options={[
-                { value: 'id', label: 'ID Kontrak' },
+                { value: 'created_at', label: 'Tanggal Kontrak' },
                 { value: 'nomor_kontrak', label: 'Nomor SPK' },
-                { value: 'created_at', label: 'Tanggal Terbit' },
+                { value: 'dana_disetujui', label: 'Dana Disetujui' },
+                { value: 'id', label: 'ID Kontrak' },
               ]}
             />
             <Select
               label="Arah"
-              value={filterOrderDir}
-              onChange={(val) => setFilterOrderDir(val)}
+              value={draft.sort_dir}
+              onChange={(val) => setDraft((prev) => ({ ...prev, sort_dir: val as 'asc' | 'desc' }))}
               options={[
-                { value: 'desc', label: 'Z - A (Terbaru)' },
-                { value: 'asc', label: 'A - Z (Terlama)' },
+                { value: 'desc', label: 'Terbaru / Z - A' },
+                { value: 'asc', label: 'Terlama / A - Z' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              icon={<Filter size={14} />}
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
-            </Button>
           </div>
         </div>
       </Drawer>
-
-      {/* MODAL PREVIEW DOKUMEN SPK KONTRAK PROFESIONAL */}
-      <Modal
-        open={Boolean(selectedSpkKontrak)}
-        onClose={() => setSelectedSpkKontrak(null)}
-        title="Dokumen Fisik Surat Perjanjian Kerja (SPK)"
-        size="lg"
-      >
-        {selectedSpkKontrak && (
-          <div className="space-y-4">
-            <div className="flex justify-end gap-2 print:hidden">
-              <Button
-                variant="outline"
-                icon={<Printer size={15} />}
-                onClick={() => window.print()}
-                className="font-bold text-xs"
-              >
-                Cetak SPK
-              </Button>
-            </div>
-
-            {/* DOKUMEN FISIK SPK */}
-            <div className="p-8 border border-slate-300 rounded-xl bg-white space-y-6 text-slate-900 font-serif leading-relaxed shadow-xs">
-              {/* Kop Surat Universitas */}
-              <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1">
-                <h3 className="font-extrabold text-lg tracking-wider text-slate-900 uppercase font-sans">
-                  UNIVERSITAS SSO CAMPUS INTEGRATED
-                </h3>
-                <h4 className="font-bold text-sm tracking-wide text-primary-800 uppercase font-sans">
-                  LEMBAGA PENELITIAN DAN PENGABDIAN KEPADA MASYARAKAT (LPPM)
-                </h4>
-                <p className="text-2xs font-sans text-slate-600">
-                  Jl. Kampus Terpadu No. 1, Gedung Rektorat Lantai 3 • Telp: (021) 789-0123 • Email: lppm@campus.ac.id
-                </p>
-              </div>
-
-              {/* Judul Dokumen SPK */}
-              <div className="text-center space-y-1 py-2">
-                <h2 className="text-base font-extrabold underline uppercase tracking-wide font-sans">
-                  SURAT PERJANJIAN KERJA (SPK) PENELITIAN / PkM
-                </h2>
-                <div className="text-xs font-mono font-bold text-slate-700">
-                  Nomor Surat: {selectedSpkKontrak.nomor_kontrak}
-                </div>
-              </div>
-
-              {/* Pembuka */}
-              <p className="text-xs text-justify font-sans">
-                Pada hari ini, tanggal <strong>{selectedSpkKontrak.tgl_mulai || '01 September 2026'}</strong>, bertempat di Kantor LPPM Universitas SSO Campus, Pihak-pihak di bawah ini:
-              </p>
-
-              {/* Para Pihak */}
-              <div className="space-y-3 text-xs font-sans pl-4">
-                <div className="grid grid-cols-12 gap-2">
-                  <div className="col-span-3 font-bold">1. Nama Pihak I</div>
-                  <div className="col-span-9">: Dr. Ir. Superadmin, M.T. (Kepala LPPM Universitas)</div>
-                  <div className="col-span-3 font-bold">   Jabatan</div>
-                  <div className="col-span-9">: Ketua Lembaga Penelitian &amp; Pengabdian Masyarakat</div>
-                  <div className="col-span-12 text-slate-600 italic">
-                    Bertindak untuk dan atas nama LPPM Universitas SSO Campus, selanjutnya disebut <strong>PIHAK PERTAMA</strong>.
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 pt-2 border-t border-slate-100">
-                  <div className="col-span-3 font-bold">2. Nama Pihak II</div>
-                  <div className="col-span-9">
-                    : {selectedSpkKontrak.proposal?.ketua?.nama_lengkap || (selectedSpkKontrak.proposal as any)?.ketua_pegawai?.nama_lengkap || 'Dosen Ketua Pengusul'}
-                  </div>
-                  <div className="col-span-3 font-bold">   NIP / NIDN</div>
-                  <div className="col-span-9">
-                    : {selectedSpkKontrak.proposal?.ketua?.nip || (selectedSpkKontrak.proposal as any)?.ketua_pegawai?.nip || '198501012010121001'}
-                  </div>
-                  <div className="col-span-3 font-bold">   Rumpun Ilmu</div>
-                  <div className="col-span-9">: {selectedSpkKontrak.proposal?.rumpun_ilmu || 'Teknologi Informasi'}</div>
-                  <div className="col-span-12 text-slate-600 italic">
-                    Bertindak selaku Ketua Tim Pengusul Kegiatan, selanjutnya disebut <strong>PIHAK KEDUA</strong>.
-                  </div>
-                </div>
-              </div>
-
-              {/* Pasal-Pasal Perjanjian */}
-              <div className="space-y-3 text-xs font-sans pt-2">
-                <div>
-                  <div className="font-bold text-center uppercase">Pasal 1: Judul &amp; Skema Kegiatan</div>
-                  <p className="text-justify mt-1">
-                    PIHAK PERTAMA memberikan tugas hibah kepada PIHAK KEDUA dan PIHAK KEDUA menerima tugas pelaksanaan hibah riset dengan judul usulan:
-                    <br />
-                    <strong className="block mt-1 p-2 bg-slate-50 border rounded-lg text-slate-900">
-                      &quot;{selectedSpkKontrak.proposal?.judul}&quot;
-                    </strong>
-                  </p>
-                </div>
-
-                <div>
-                  <div className="font-bold text-center uppercase">Pasal 2: Alokasi &amp; Besaran Dana Hibah</div>
-                  <p className="text-justify mt-1">
-                    Besaran dana hibah pelaksanaan kegiatan yang disetujui oleh PIHAK PERTAMA adalah sebesar:
-                    <br />
-                    <strong className="text-emerald-800 text-sm block mt-1">
-                      {formatRupiah((selectedSpkKontrak as any).dana_disetujui || selectedSpkKontrak.nominal_dana || 0)}
-                    </strong>
-                    Pencairan dana dilakukan secara bertahap dalam 2 (dua) termin, yaitu Termin 1 (70%) dan Termin 2 (30%) setelah penyerahan LPJ Kemajuan.
-                  </p>
-                </div>
-
-                <div>
-                  <div className="font-bold text-center uppercase">Pasal 3: Jangka Waktu Pelaksanaan</div>
-                  <p className="text-justify mt-1">
-                    Pelaksanaan kegiatan dilakukan dalam jangka waktu terhitung sejak tanggal{' '}
-                    <strong>{selectedSpkKontrak.tgl_mulai || '01 September 2026'}</strong> sampai dengan tanggal{' '}
-                    <strong>{selectedSpkKontrak.tgl_selesai || '28 Februari 2027'}</strong>.
-                  </p>
-                </div>
-              </div>
-
-              {/* Tanda Tangan Legal Pihak I & II */}
-              <div className="pt-6 border-t border-slate-200 grid grid-cols-2 gap-8 text-xs font-sans text-center">
-                <div className="space-y-12">
-                  <div>
-                    <div>PIHAK KEDUA (Ketua Pengusul)</div>
-                    <div className="text-2xs text-slate-500">Dosen Pengampu / Peneliti Utama</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="font-bold underline">
-                      {selectedSpkKontrak.proposal?.ketua?.nama_lengkap || (selectedSpkKontrak.proposal as any)?.ketua_pegawai?.nama_lengkap || 'Dosen Pengusul'}
-                    </div>
-                    <div className="text-2xs text-slate-500">
-                      NIP: {selectedSpkKontrak.proposal?.ketua?.nip || (selectedSpkKontrak.proposal as any)?.ketua_pegawai?.nip || '-'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-12">
-                  <div>
-                    <div>PIHAK PERTAMA (LPPM)</div>
-                    <div className="text-2xs text-slate-500">Kepala LPPM SSO Campus</div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="font-bold underline flex items-center justify-center gap-1 text-primary-800">
-                      <ShieldCheck size={16} className="text-primary-600" /> Dr. Ir. Superadmin, M.T.
-                    </div>
-                    <div className="text-2xs text-slate-500">NIP: 197805122003121002</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Digital Stamp */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-2xs font-sans text-slate-400">
-                <span>Dokumen Sah &amp; Diterbitkan Secara Elektronik oleh SIPPM Integrated System</span>
-                <span className="font-mono">VERIFIED SPK DIGITAL CODE: #{selectedSpkKontrak.id}-2026-OK</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* FORM MODAL PENGAJUAN PENCAIRAN DANA (UI KIT & GRID 2 KOLOM) */}
-      <Modal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Pengajuan Pencairan Dana Hibah"
-        size="lg"
-      >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Select
-            label="Pilih Kontrak SPK Hibah"
-            value={selectedKontrakId}
-            onChange={(val) => {
-              const idNum = Number(val);
-              setValue('kontrak_kegiatan_id', idNum);
-              const found = kontrakList.find((k) => k.id === idNum);
-              if (found) {
-                const totalDana = (found as any).dana_disetujui || found.nominal_dana || 0;
-                setValue('nominal_cair', Math.round(totalDana * (selectedTermin === 1 ? 0.7 : 0.3)));
-              }
-            }}
-            options={[
-              { value: 0, label: '-- Pilih Kontrak SPK --' },
-              ...kontrakList.map((k) => ({
-                value: k.id,
-                label: `${k.nomor_kontrak} - ${k.proposal?.judul || 'Proposal Usulan'}`,
-              })),
-            ]}
-            error={errors.kontrak_kegiatan_id?.message}
-          />
-
-          {/* Grid 2 Kolom per crud-ui-standard */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select
-              label="Termin Ke-"
-              value={selectedTermin}
-              onChange={(val) => {
-                const tNum = Number(val);
-                setValue('termin_ke', tNum);
-                const found = kontrakList.find((k) => k.id === selectedKontrakId);
-                if (found) {
-                  const totalDana = (found as any).dana_disetujui || found.nominal_dana || 0;
-                  setValue('nominal_cair', Math.round(totalDana * (tNum === 1 ? 0.7 : 0.3)));
-                }
-              }}
-              options={[
-                { value: 1, label: 'Termin 1 (70% Dana Initial)' },
-                { value: 2, label: 'Termin 2 (30% Pelunasan LPJ)' },
-              ]}
-            />
-
-            <Input
-              label="Nominal Pencairan (Rp)"
-              type="number"
-              placeholder="17500000"
-              error={errors.nominal_cair?.message}
-              {...register('nominal_cair', { valueAsNumber: true })}
-              className="font-bold text-emerald-800"
-            />
-
-            <Input
-              label="Nama Bank Rekening"
-              placeholder="Misal: Bank Mandiri / BNI"
-              error={errors.nama_bank?.message}
-              {...register('nama_bank')}
-            />
-
-            <Input
-              label="Nomor Rekening Tujuan"
-              placeholder="137000xxxx"
-              error={errors.nomor_rekening?.message}
-              {...register('nomor_rekening')}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={submitting}
-              className="font-bold"
-            >
-              Kirim Pengajuan Pencairan
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

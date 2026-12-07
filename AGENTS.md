@@ -150,13 +150,6 @@ Tetap **DILARANG**: opsi untuk entitas yang punya tabel/ID (prodi, jalur, gelomb
 </RULE[module_color_theme_reviewer]>
 
 
-
-<RULE[no_ujian_spmb]>
-# No Ujian/CBT Policy for SPMB
-Agent **DILARANG KERAS** menyarankan, merancang, atau membuat fitur yang berkaitan dengan "Ujian", "Seleksi Ujian", "CBT (Computer Based Test)", atau "Jadwal Ujian" di dalam modul SPMB (Penerimaan Mahasiswa Baru). Proses SPMB dalam sistem ini sepenuhnya **TIDAK MENGGUNAKAN** ujian tulis maupun ujian komputer. Penerimaan murni didasarkan pada jalur pendaftaran dan seleksi administrasi/berkas. Jangan pernah menganggap atau berasumsi bahwa SPMB membutuhkan fitur tes/ujian.
-</RULE[no_ujian_spmb]>
-
-
 <RULE[strict_commit_policy]>
 # ⚠️ KEBIJAKAN MUTLAK: DILARANG BYPASS AUDITOR ⚠️
 Agent DILARANG KERAS menggunakan opsi `--no-verify` atau mekanisme bypass apa pun (seperti `git push --no-verify`) saat melakukan commit atau push. 

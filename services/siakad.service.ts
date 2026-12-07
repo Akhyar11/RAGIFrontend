@@ -638,6 +638,57 @@ export const siakadService = {
     return response.data;
   },
 
+  // Kelas Gabungan Operasional API
+  getKelasGabungan: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    tahun_akademik_id?: number | string;
+    program_studi_id?: number | string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+  }): Promise<ApiResponse<any[]>> => {
+    const response = await apiClient.get('/v1/siakad/perkuliahan/kelas-gabungan', { params });
+    return response.data;
+  },
+
+  getKelasGabunganDetail: async (id: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get(`/v1/siakad/perkuliahan/kelas-gabungan/${id}`);
+    return response.data;
+  },
+
+  createKelasGabungan: async (payload: {
+    tahun_akademik_id: number;
+    kode_grup: string;
+    nama_grup: string;
+    catatan?: string;
+    kelas_ids: number[];
+    primary_kelas_id?: number;
+  }): Promise<ApiResponse<any>> => {
+    const response = await apiClient.post('/v1/siakad/perkuliahan/kelas-gabungan', payload);
+    return response.data;
+  },
+
+  updateKelasGabungan: async (
+    id: number,
+    payload: {
+      tahun_akademik_id?: number;
+      kode_grup?: string;
+      nama_grup?: string;
+      catatan?: string | null;
+      kelas_ids?: number[];
+      primary_kelas_id?: number;
+    }
+  ): Promise<ApiResponse<any>> => {
+    const response = await apiClient.put(`/v1/siakad/perkuliahan/kelas-gabungan/${id}`, payload);
+    return response.data;
+  },
+
+  deleteKelasGabungan: async (id: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.delete(`/v1/siakad/perkuliahan/kelas-gabungan/${id}`);
+    return response.data;
+  },
+
   // KRS API
   getKrs: async (params?: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.get('/v1/siakad/perkuliahan/krs', { params });

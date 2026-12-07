@@ -94,7 +94,7 @@ export default function BankSoalEditPage() {
   const onSubmit = async (values: BankSoalFormValues) => {
     try {
       await siakadService.updateSoal(soalId, {
-        rps_id: Number(values.rps_id),
+        rps_id: values.rps_id ? Number(values.rps_id) : null,
         kategori_id: values.kategori_id ? Number(values.kategori_id) : null,
         tipe_soal: values.tipe_soal,
         tingkat_kesulitan: values.tingkat_kesulitan,

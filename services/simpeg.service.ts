@@ -42,6 +42,9 @@ import type {
   PresensiPengajaranRow,
   PresensiPengajaranCutoff,
   PresensiPengajaranException,
+  BebanMengajarDosen,
+  PengajaranPengecualianCetak,
+  HonorariumPengajaranRow,
 } from '@/types/simpeg.types';
 
 export const simpegService = {
@@ -563,6 +566,119 @@ export const simpegService = {
       { reason }
     );
     return data;
+  },
+
+  getBebanMengajarDosen: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    is_active?: boolean;
+  }): Promise<ApiResponse<BebanMengajarDosen[]>> => {
+    const { data } = await apiClient.get<ApiResponse<BebanMengajarDosen[]>>(
+      '/simpeg/presensi/pengajaran/beban-mengajar',
+      { params }
+    );
+    return data;
+  },
+
+  saveBebanMengajarDosen: async (
+    payload: {
+      dosen_id: number;
+      beban_sks_wajib: number;
+      tarif_sks_pagi: number;
+      tarif_sks_petang: number;
+      tarif_sks_pagi_gabungan?: number;
+      tarif_sks_petang_gabungan?: number;
+      tarif_sks_praktikum?: number;
+      tarif_transport_harian?: number;
+      tunjangan_tambahan?: number;
+      is_active?: boolean;
+      catatan?: string;
+    },
+    id?: number
+  ): Promise<ApiResponse<BebanMengajarDosen>> => {
+    const { data } = id
+      ? await apiClient.put<ApiResponse<BebanMengajarDosen>>(
+          `/simpeg/presensi/pengajaran/beban-mengajar/${id}`,
+          payload
+        )
+      : await apiClient.post<ApiResponse<BebanMengajarDosen>>(
+          '/simpeg/presensi/pengajaran/beban-mengajar',
+          payload
+        );
+    return data;
+  },
+
+  deleteBebanMengajarDosen: async (id: number): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.delete<ApiResponse<any>>(
+      `/simpeg/presensi/pengajaran/beban-mengajar/${id}`
+    );
+    return data;
+  },
+
+  getPengecualianCetak: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    tahun_akademik_id?: number | string;
+  }): Promise<ApiResponse<PengajaranPengecualianCetak[]>> => {
+    const { data } = await apiClient.get<ApiResponse<PengajaranPengecualianCetak[]>>(
+      '/simpeg/presensi/pengajaran/pengecualian-cetak',
+      { params }
+    );
+    return data;
+  },
+
+  storePengecualianCetak: async (payload: {
+    tahun_akademik_id: number;
+    program_studi_id?: number | null;
+    kelas_id?: number | null;
+    mata_kuliah_id?: number | null;
+    keterangan: string;
+  }): Promise<ApiResponse<PengajaranPengecualianCetak>> => {
+    const { data } = await apiClient.post<ApiResponse<PengajaranPengecualianCetak>>(
+      '/simpeg/presensi/pengajaran/pengecualian-cetak',
+      payload
+    );
+    return data;
+  },
+
+  deletePengecualianCetak: async (id: number): Promise<ApiResponse<any>> => {
+    const { data } = await apiClient.delete<ApiResponse<any>>(
+      `/simpeg/presensi/pengajaran/pengecualian-cetak/${id}`
+    );
+    return data;
+  },
+
+  getHonorariumRekap: async (params: {
+    tanggal_awal: string;
+    tanggal_akhir: string;
+    dosen_id?: number;
+    search?: string;
+  }): Promise<ApiResponse<HonorariumPengajaranRow[]>> => {
+    const { data } = await apiClient.get<ApiResponse<HonorariumPengajaranRow[]>>(
+      '/simpeg/presensi/pengajaran/honorarium-rekap',
+      { params }
+    );
+    return data;
+  },
+
+  exportHonorariumXlsx: async (params: {
+    tanggal_awal: string;
+    tanggal_akhir: string;
+    dosen_id?: number;
+    search?: string;
+  }): Promise<{ blob: Blob; filename: string }> => {
+    const response = await apiClient.get('/simpeg/presensi/pengajaran/honorarium-export', {
+      params,
+      responseType: 'blob',
+    });
+    const disposition = String(response.headers['content-disposition'] || '');
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    return {
+      blob: response.data,
+      filename: match ? match[1] : `Rekap_Honorarium_${params.tanggal_awal}_${params.tanggal_akhir}.xlsx`,
+    };
   },
 
   setKeteranganPresensi: async (payload: {

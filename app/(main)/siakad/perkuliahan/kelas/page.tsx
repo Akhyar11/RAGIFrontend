@@ -15,11 +15,14 @@ import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { siakadService } from '@/services/siakad.service';
 import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 export default function PerkuliahanKelasPage() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const { hasPermission } = useAuth();
+  const canManageKelas = hasPermission('siakad.kelas.manage');
   const [kelas, setKelas] = useState<any[]>([]);
   const [matakuliahs, setMatakuliahs] = useState<any[]>([]);
   const [dosens, setDosens] = useState<any[]>([]);
@@ -343,14 +346,24 @@ export default function PerkuliahanKelasPage() {
           ]}
           action={
             <div className="flex items-center gap-2">
+              {canManageKelas && (
+                <Button
+                  variant="outline"
+                  icon={<Users size={16} />}
+                  onClick={() => router.push('/siakad/perkuliahan/kelas-gabungan')}
+                >
+                  Kelas Gabungan
+                </Button>
+              )}
               <Button
                 variant="outline"
                 icon={<Filter size={16} />}
+                style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
                 onClick={() => setShowFilter(true)}
               >
                 Filter
               </Button>
-              {!isMahasiswa && !isDosen && (
+              {canManageKelas && (
                 <Button
                   variant="primary"
                   icon={<Plus size={16} />}

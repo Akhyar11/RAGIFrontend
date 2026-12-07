@@ -27,6 +27,7 @@ import {
   LmsPresensiKelasItem,
   LmsPresensiRekapItem,
   LmsKeaktifanDosenItem,
+  LmsJurnalMonitoringItem,
 } from '@/types/lms.types';
 import type { PaginationMeta } from '@/types/api.types';
 import {
@@ -35,6 +36,8 @@ import {
   Check,
   ClipboardList,
   Download,
+  ExternalLink,
+  FileCheck2,
   FileText,
   Filter,
   RotateCcw,
@@ -42,7 +45,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-type TabKey = 'keaktifan' | 'kelas' | 'rekap';
+type TabKey = 'keaktifan' | 'kelas' | 'rekap' | 'jurnal';
 
 const EMPTY_META: PaginationMeta = {
   current_page: 1,
@@ -55,10 +58,11 @@ const TABS: { key: TabKey; label: string; icon: typeof Building2 }[] = [
   { key: 'keaktifan', label: 'Keaktifan Dosen', icon: UserCheck },
   { key: 'kelas', label: 'Kelas', icon: Building2 },
   { key: 'rekap', label: 'Rekap Kehadiran', icon: ClipboardList },
+  { key: 'jurnal', label: 'Pemantauan Jurnal & Bukti', icon: FileCheck2 },
 ];
 
 const getTabFromQuery = (value: string | null): TabKey =>
-  value === 'kelas' || value === 'rekap' ? value : 'keaktifan';
+  value === 'kelas' || value === 'rekap' || value === 'jurnal' ? value : 'keaktifan';
 
 /**
  * Monitoring keaktifan mengajar dan rekap presensi lokal RAG/SIAKAD.
@@ -76,19 +80,25 @@ export default function LmsPresensiPage() {
   const [keaktifanRows, setKeaktifanRows] = useState<LmsKeaktifanDosenItem[]>([]);
   const [kelasRows, setKelasRows] = useState<LmsPresensiKelasItem[]>([]);
   const [rekapRows, setRekapRows] = useState<LmsPresensiRekapItem[]>([]);
+  const [jurnalRows, setJurnalRows] = useState<LmsJurnalMonitoringItem[]>([]);
 
   const [metaKeaktifan, setMetaKeaktifan] = useState<PaginationMeta>(EMPTY_META);
   const [metaKelas, setMetaKelas] = useState<PaginationMeta>(EMPTY_META);
   const [metaRekap, setMetaRekap] = useState<PaginationMeta>(EMPTY_META);
+  const [metaJurnal, setMetaJurnal] = useState<PaginationMeta>(EMPTY_META);
 
   const [isLoadingKeaktifan, setIsLoadingKeaktifan] = useState(true);
   const [isLoadingKelas, setIsLoadingKelas] = useState(false);
   const [isLoadingRekap, setIsLoadingRekap] = useState(false);
+  const [isLoadingJurnal, setIsLoadingJurnal] = useState(false);
 
   // Filter
   const [showFilter, setShowFilter] = useState(false);
   const [filterSearch, setFilterSearch] = useState('');
   const [filterTahunAkademik, setFilterTahunAkademik] = useState('');
+  const [filterTanggalAwal, setFilterTanggalAwal] = useState('');
+  const [filterTanggalAkhir, setFilterTanggalAkhir] = useState('');
+  const [filterHasBukti, setFilterHasBukti] = useState('');
   const [filterKelasId, setFilterKelasId] = useState('');
   const [filterPertemuanKe, setFilterPertemuanKe] = useState('');
   const [filterStatusAbsen, setFilterStatusAbsen] = useState('');
@@ -130,6 +140,8 @@ export default function LmsPresensiPage() {
           per_page: perPage,
           search: filterSearch || undefined,
           tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
         });
 
         if (res.status === 'success') {
@@ -145,7 +157,38 @@ export default function LmsPresensiPage() {
         setIsLoadingKeaktifan(false);
       }
     },
-    [filterSearch, filterTahunAkademik]
+    [filterSearch, filterTahunAkademik, filterTanggalAwal, filterTanggalAkhir]
+  );
+
+  const fetchJurnal = useCallback(
+    async (page: number, perPage: number) => {
+      setIsLoadingJurnal(true);
+      try {
+        const res = await lmsService.getJurnalMonitoring({
+          page,
+          per_page: perPage,
+          search: filterSearch || undefined,
+          tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          kelas_id: filterKelasId ? Number(filterKelasId) : undefined,
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
+          has_bukti: filterHasBukti !== '' ? filterHasBukti : undefined,
+        });
+
+        if (res.status === 'success') {
+          setJurnalRows(res.data || []);
+          if (res.meta) setMetaJurnal(res.meta);
+        } else {
+          setJurnalRows([]);
+        }
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, 'Gagal memuat pemantauan jurnal pembelajaran.'));
+        setJurnalRows([]);
+      } finally {
+        setIsLoadingJurnal(false);
+      }
+    },
+    [filterSearch, filterTahunAkademik, filterKelasId, filterTanggalAwal, filterTanggalAkhir, filterHasBukti]
   );
 
   const fetchKelasOptions = useCallback(async () => {
@@ -177,6 +220,8 @@ export default function LmsPresensiPage() {
           sort_by: filterOrderBy,
           sort_order: filterOrderDir,
           tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
         });
 
         if (res.status === 'success') {
@@ -192,7 +237,7 @@ export default function LmsPresensiPage() {
         setIsLoadingKelas(false);
       }
     },
-    [filterSearch, filterOrderBy, filterOrderDir, filterTahunAkademik]
+    [filterSearch, filterOrderBy, filterOrderDir, filterTahunAkademik, filterTanggalAwal, filterTanggalAkhir]
   );
 
   const fetchRekap = useCallback(
@@ -207,6 +252,8 @@ export default function LmsPresensiPage() {
           pertemuan_ke: filterPertemuanKe ? Number(filterPertemuanKe) : undefined,
           status: filterStatusAbsen || undefined,
           tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
         });
 
         if (res.status === 'success') {
@@ -243,19 +290,26 @@ export default function LmsPresensiPage() {
     if (tab === 'rekap') {
       fetchRekap(1, metaRekap.per_page);
     }
+    if (tab === 'jurnal') {
+      fetchJurnal(1, metaJurnal.per_page);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, fetchKeaktifan, fetchKelas, fetchRekap, periodeReady]);
+  }, [tab, fetchKeaktifan, fetchKelas, fetchRekap, fetchJurnal, periodeReady]);
 
   const handleApplyFilter = () => {
     setShowFilter(false);
     if (tab === 'keaktifan') fetchKeaktifan(1, metaKeaktifan.per_page);
     if (tab === 'kelas') fetchKelas(1, metaKelas.per_page);
     if (tab === 'rekap') fetchRekap(1, metaRekap.per_page);
+    if (tab === 'jurnal') fetchJurnal(1, metaJurnal.per_page);
   };
 
   const handleResetFilter = () => {
     setFilterSearch('');
     setFilterTahunAkademik(activePeriodeId);
+    setFilterTanggalAwal('');
+    setFilterTanggalAkhir('');
+    setFilterHasBukti('');
     setFilterKelasId('');
     setFilterPertemuanKe('');
     setFilterStatusAbsen('');
@@ -265,7 +319,8 @@ export default function LmsPresensiPage() {
   };
 
   const handleExport = async (): Promise<void> => {
-    if (!canManage || !['keaktifan', 'rekap'].includes(tab)) return;
+    const canExportTab = tab === 'keaktifan' || tab === 'rekap' || tab === 'jurnal';
+    if (!canManage || !canExportTab) return;
     setIsExporting(true);
     try {
       if (tab === 'keaktifan') {
@@ -273,9 +328,23 @@ export default function LmsPresensiPage() {
           format: exportFormat,
           search: filterSearch || undefined,
           tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
         });
         downloadBlobFile(file.blob, file.filename);
         toast.success('Laporan keaktifan mengajar dosen berhasil diunduh.');
+      } else if (tab === 'jurnal') {
+        const file = await lmsService.exportJurnalMonitoring({
+          format: exportFormat,
+          search: filterSearch || undefined,
+          tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          kelas_id: filterKelasId ? Number(filterKelasId) : undefined,
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
+          has_bukti: filterHasBukti !== '' ? filterHasBukti : undefined,
+        });
+        downloadBlobFile(file.blob, file.filename);
+        toast.success('Laporan pemantauan jurnal & bukti berhasil diunduh.');
       } else {
         const file = await lmsService.exportRekapPresensiAdmin({
           format: exportFormat,
@@ -284,6 +353,8 @@ export default function LmsPresensiPage() {
           pertemuan_ke: filterPertemuanKe ? Number(filterPertemuanKe) : undefined,
           status: filterStatusAbsen || undefined,
           tahun_akademik_id: toTahunAkademikId(filterTahunAkademik),
+          tanggal_awal: filterTanggalAwal || undefined,
+          tanggal_akhir: filterTanggalAkhir || undefined,
         });
         downloadBlobFile(file.blob, file.filename);
         toast.success('Rekap presensi berhasil diunduh.');
@@ -293,6 +364,27 @@ export default function LmsPresensiPage() {
       toast.error(getApiErrorMessage(err, 'Gagal mengunduh laporan / rekap presensi.'));
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleCetakLintasMk = async (): Promise<void> => {
+    const tahunAkademikId = toTahunAkademikId(filterTahunAkademik);
+    if (!tahunAkademikId) {
+      toast.error('Pilih tahun akademik terlebih dahulu.');
+      return;
+    }
+
+    setIsPrintingRekap(true);
+    try {
+      const file = await lmsService.cetakRekapLintasMk({
+        tahun_akademik_id: tahunAkademikId,
+      });
+      downloadBlobFile(file.blob, file.filename);
+      toast.success('PDF rekap kehadiran lintas MK berhasil dibuka.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal mencetak PDF rekap lintas mata kuliah.'));
+    } finally {
+      setIsPrintingRekap(false);
     }
   };
 
@@ -540,6 +632,67 @@ export default function LmsPresensiPage() {
     []
   );
 
+  const jurnalColumns: ColumnDef<LmsJurnalMonitoringItem>[] = useMemo(
+    () => [
+      {
+        key: 'tanggal',
+        label: 'SESI PERTEMUAN',
+        render: (row) => (
+          <div>
+            <span className="font-bold text-slate-800 text-xs block">
+              {row.kode_kelas || '-'} • P{row.pertemuan_ke}
+            </span>
+            <span className="text-2xs text-slate-500 block">
+              {row.tanggal || '-'} {row.jam_mulai ? `• ${row.jam_mulai}` : ''}
+            </span>
+            <span className="text-2xs text-slate-500 block">{row.mata_kuliah || '-'}</span>
+          </div>
+        ),
+      },
+      {
+        key: 'materi',
+        label: 'JURNAL & DOSEN',
+        render: (row) => (
+          <div>
+            <span className="text-xs font-medium text-slate-800 block">{row.materi || '-'}</span>
+            <span className="text-2xs text-slate-500 block">
+              {row.dosen_pengampu || '-'} {row.ruangan ? `• ${row.ruangan}` : ''}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: 'hadir',
+        label: 'KEHADIRAN',
+        align: 'center',
+        render: (row) => (
+          <span className="text-xs font-semibold text-slate-700 tabular-nums">
+            {row.hadir_count}/{row.total_absen_count} Hadir
+          </span>
+        ),
+      },
+      {
+        key: 'bukti',
+        label: 'BUKTI PEMBELAJARAN',
+        align: 'center',
+        render: (row) =>
+          row.has_bukti && row.bukti_pembelajaran_url ? (
+            <a
+              href={row.bukti_pembelajaran_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-2xs font-semibold hover:bg-emerald-100"
+            >
+              Lihat Bukti <ExternalLink size={12} />
+            </a>
+          ) : (
+            <Badge variant="amber">Belum Upload</Badge>
+          ),
+      },
+    ],
+    []
+  );
+
   /* ---------------------------------------------------------------------
    | Render
    | --------------------------------------------------------------------- */
@@ -563,7 +716,7 @@ export default function LmsPresensiPage() {
             >
               Filter
             </Button>
-            {canManage && ['keaktifan', 'rekap'].includes(tab) && (
+            {canManage && (tab === 'keaktifan' || tab === 'rekap' || tab === 'jurnal') && (
               <Button
                 variant="outline"
                 icon={<Download size={16} />}
@@ -582,7 +735,7 @@ export default function LmsPresensiPage() {
       </div>
 
       {canCetakRekap && tab === 'rekap' && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2 flex-wrap">
           <Button
             size="sm"
             variant="outline"
@@ -591,7 +744,17 @@ export default function LmsPresensiPage() {
             disabled={isPrintingRekap}
             onClick={handleCetakRekapProdi}
           >
-            Cetak PDF
+            Cetak PDF Prodi
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<FileText size={16} />}
+            loading={isPrintingRekap}
+            disabled={isPrintingRekap}
+            onClick={handleCetakLintasMk}
+          >
+            Cetak PDF Lintas MK
           </Button>
         </div>
       )}
@@ -656,6 +819,18 @@ export default function LmsPresensiPage() {
             />
           ) : null}
 
+          {tab === 'jurnal' ? (
+            <DataTable
+              columns={jurnalColumns}
+              data={jurnalRows}
+              isLoading={isLoadingJurnal}
+              meta={metaJurnal}
+              onPageChange={(p) => fetchJurnal(p, metaJurnal.per_page)}
+              onLimitChange={(lim) => fetchJurnal(1, lim)}
+              emptyMessage="Belum ada sesi jurnal atau bukti pembelajaran sesuai filter."
+            />
+          ) : null}
+
         </div>
       </div>
 
@@ -689,6 +864,35 @@ export default function LmsPresensiPage() {
             value={filterTahunAkademik}
             onChange={(val) => setFilterTahunAkademik(val)}
           />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              type="date"
+              label="Dari Tanggal"
+              value={filterTanggalAwal}
+              onChange={(e) => setFilterTanggalAwal(e.target.value)}
+            />
+            <Input
+              type="date"
+              label="Sampai Tanggal"
+              value={filterTanggalAkhir}
+              onChange={(e) => setFilterTanggalAkhir(e.target.value)}
+            />
+          </div>
+
+          {tab === 'jurnal' ? (
+            <Select
+              label="Status Bukti Pembelajaran"
+              placeholder="Semua..."
+              value={filterHasBukti}
+              onChange={(val) => setFilterHasBukti(val ? String(val) : '')}
+              options={[
+                { value: '1', label: 'Sudah Upload Bukti' },
+                { value: '0', label: 'Belum Upload Bukti' },
+              ]}
+              isClearable
+            />
+          ) : null}
 
           {tab !== 'kelas' && tab !== 'keaktifan' ? (
             <Select

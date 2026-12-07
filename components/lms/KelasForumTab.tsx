@@ -17,8 +17,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import ForumChat from '@/components/lms/ForumChat';
 import { lmsService } from '@/services/lms.service';
 import { useAuth } from '@/hooks/useAuth';
+import { useForumPosts } from '@/hooks/useForumPosts';
 import { getApiErrorMessage } from '@/lib/utils';
-import type { LmsForumTopik, LmsForumPost, LmsPertemuanItem } from '@/types/lms.types';
+import type { LmsForumTopik, LmsPertemuanItem } from '@/types/lms.types';
 import { Plus, X, Send, Trash2, Pin, MessageSquare, Pencil } from 'lucide-react';
 
 const topikSchema = z.object({
@@ -54,12 +55,9 @@ export default function KelasForumTab({ kelasId, isMahasiswa, canManage, pertemu
     (user as any)?.nama_lengkap || (user as any)?.name || (user as any)?.username || '';
   const [topikList, setTopikList] = useState<LmsForumTopik[]>([]);
   const [activeTopik, setActiveTopik] = useState<LmsForumTopik | null>(null);
-  const [posts, setPosts] = useState<LmsForumPost[]>([]);
   const [loadingTopik, setLoadingTopik] = useState(true);
-  const [loadingPost, setLoadingPost] = useState(false);
   const [showTopikModal, setShowTopikModal] = useState(false);
   const [renameTarget, setRenameTarget] = useState<LmsForumTopik | null>(null);
-  const [sending, setSending] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; kind: 'topik' | 'post'; id: number | null }>({
     isOpen: false,
     kind: 'post',
@@ -151,25 +149,25 @@ export default function KelasForumTab({ kelasId, isMahasiswa, canManage, pertemu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kelasId]);
 
-  const fetchPost = useCallback(async (topikId: number) => {
-    setLoadingPost(true);
-    try {
-      const res = await lmsService.listForumPost(topikId, { per_page: 50 });
-      if (res.status === 'success') setPosts(res.data || []);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal memuat pesan');
-    } finally {
-      setLoadingPost(false);
-    }
-  }, []);
-
   useEffect(() => {
     fetchTopik();
   }, [fetchTopik]);
 
-  useEffect(() => {
-    if (activeTopik) fetchPost(activeTopik.id);
-  }, [activeTopik, fetchPost]);
+  const {
+    posts,
+    loadingPost,
+    loadingOlder,
+    hasMoreOlder,
+    sending,
+    syncDelta,
+    loadOlder,
+    reloadLatest,
+    handleSend,
+    handleDeletePost,
+    handleEditPost,
+  } = useForumPosts(activeTopik?.id ?? null, {
+    onTopikChanged: fetchTopik,
+  });
 
   const onCreateTopik = async (values: TopikFormValues) => {
     try {
@@ -224,45 +222,11 @@ export default function KelasForumTab({ kelasId, isMahasiswa, canManage, pertemu
       } else {
         await lmsService.deleteForumPost(deleteConfirm.id);
         toast.success('Pesan dihapus');
-        if (activeTopik) fetchPost(activeTopik.id);
+        await reloadLatest();
       }
       setDeleteConfirm({ isOpen: false, kind: 'post', id: null });
     } catch (err: any) {
       toast.error(err.message || 'Gagal menghapus');
-    }
-  };
-
-  const handleSend = async (isi: string, parentId: number | null) => {
-    if (!activeTopik || !isi.trim()) return;
-    setSending(true);
-    try {
-      await lmsService.createForumPost(activeTopik.id, { isi: isi.trim(), parent_id: parentId });
-      await fetchPost(activeTopik.id);
-      fetchTopik();
-    } catch (err: any) {
-      toast.error(err.response?.data?.errors?.parent_id?.[0] || err.message || 'Gagal mengirim pesan');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleDeletePost = async (postId: number) => {
-    try {
-      await lmsService.deleteForumPost(postId);
-      toast.success('Pesan dihapus');
-      if (activeTopik) fetchPost(activeTopik.id);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menghapus');
-    }
-  };
-
-  const handleEditPost = async (postId: number, isi: string) => {
-    try {
-      await lmsService.updateForumPost(postId, { isi });
-      toast.success('Pesan diperbarui');
-      if (activeTopik) fetchPost(activeTopik.id);
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, 'Gagal mengubah pesan'));
     }
   };
 
@@ -339,8 +303,11 @@ export default function KelasForumTab({ kelasId, isMahasiswa, canManage, pertemu
             currentName={currentName}
             currentUserId={user?.id ?? null}
             canManage={canManage}
-            pollIntervalMs={15000}
-            onRefresh={() => activeTopik && fetchPost(activeTopik.id)}
+            pollIntervalMs={20000}
+            onRefresh={syncDelta}
+            hasMoreOlder={hasMoreOlder}
+            loadingOlder={loadingOlder}
+            onLoadOlder={loadOlder}
           />
         )}
       </Card>

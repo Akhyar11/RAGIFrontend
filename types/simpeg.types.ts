@@ -1076,3 +1076,67 @@ export interface AnalitikFilterParams {
   page?: number;
   per_page?: number;
 }
+
+export interface BebanMengajarDosen {
+  id: number;
+  dosen_id: number;
+  beban_sks_wajib: number;
+  tarif_sks_pagi: number;
+  tarif_sks_petang: number;
+  tarif_sks_pagi_gabungan: number;
+  tarif_sks_petang_gabungan: number;
+  tarif_sks_praktikum: number;
+  tarif_transport_harian: number;
+  tunjangan_tambahan: number;
+  is_active: boolean;
+  catatan?: string | null;
+  dosen?: {
+    id: number;
+    nidn?: string | null;
+    nip?: string | null;
+    nama_lengkap: string;
+    program_studi?: { id: number; kode_prodi: string; nama: string } | null;
+  } | null;
+}
+
+export interface PengajaranPengecualianCetak {
+  id: number;
+  tahun_akademik_id: number;
+  program_studi_id?: number | null;
+  kelas_id?: number | null;
+  mata_kuliah_id?: number | null;
+  keterangan: string;
+  tahun_akademik?: { id: number; nama: string; kode?: string } | null;
+  program_studi?: { id: number; kode_prodi: string; nama: string } | null;
+  kelas?: {
+    id: number;
+    kode_kelas: string;
+    nama_kelas: string;
+    mata_kuliah?: { id: number; kode_mk: string; nama: string } | null;
+  } | null;
+  mata_kuliah?: { id: number; kode_mk: string; nama: string } | null;
+}
+
+export interface HonorariumPengajaranRow {
+  dosen_id: number;
+  pegawai_id: number | null;
+  nidn: string | null;
+  nama_lengkap: string;
+  program_studi: string | null;
+  beban_sks_wajib: number;
+  total_sks_diampu: number;
+  sks_dibayar: number;
+  total_pertemuan: number;
+  pertemuan_pagi: number;
+  pertemuan_petang: number;
+  pertemuan_gabungan: number;
+  pertemuan_praktikum: number;
+  jumlah_hari_mengajar: number;
+  total_honor_sks_bruto: number;
+  total_honor_sks: number;
+  tarif_transport_harian: number;
+  total_transport: number;
+  tunjangan_tambahan: number;
+  total_honor_bersih: number;
+  excluded_kelas_count: number;
+}

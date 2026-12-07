@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -49,6 +49,8 @@ const SORT_DIR_OPTIONS: SelectOption[] = [
 
 export default function SiakadDosenRpsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramMkId = searchParams.get('mata_kuliah_id');
   const { user } = useAuth();
   const {
     settings: obeSettings,
@@ -112,6 +114,9 @@ export default function SiakadDosenRpsPage() {
       if (appliedFilters.semester) {
         params.semester = appliedFilters.semester;
       }
+      if (paramMkId && Number(paramMkId) > 0) {
+        params.mata_kuliah_id = Number(paramMkId);
+      }
 
       const res = await siakadService.getRps(params);
       const raw = res?.data;
@@ -125,7 +130,7 @@ export default function SiakadDosenRpsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, appliedFilters, obeSettings?.tahun_akademik_id]);
+  }, [page, limit, appliedFilters, obeSettings?.tahun_akademik_id, paramMkId]);
 
   useEffect(() => {
     fetchData();

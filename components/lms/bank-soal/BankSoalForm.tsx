@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Controller, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
@@ -20,7 +20,7 @@ import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const bankSoalSchema = z.object({
-  rps_id: z.string().min(1, 'RPS wajib dipilih.'),
+  rps_id: z.string().optional().default(''),
   kategori_id: z.string().optional().default(''),
   tipe_soal: z.enum(TIPE_SOAL_VALUES, { message: 'Tipe soal wajib dipilih.' }),
   tingkat_kesulitan: z.enum(TINGKAT_KESULITAN_VALUES, { message: 'Tingkat kesulitan wajib dipilih.' }),
@@ -50,7 +50,9 @@ export function rpsOptionLabel(r: any): string {
 export async function loadRpsOptions(input: string) {
   const res: any = await siakadService.getRps({ search: input || undefined, per_page: 20 });
   const items = Array.isArray(res.data) ? res.data : res.data?.data || [];
-  return items.map((r: any) => ({ value: String(r.id), label: rpsOptionLabel(r) }));
+  return items
+    .filter((r: any) => r?.id !== null && r?.id !== undefined)
+    .map((r: any) => ({ value: String(r.id), label: rpsOptionLabel(r) }));
 }
 
 export async function loadKategoriOptions(input: string) {
@@ -68,6 +70,9 @@ export default function BankSoalForm({ form, disabled }: Props) {
   const [kategoriOpen, setKategoriOpen] = useState(false);
   const [kategoriNama, setKategoriNama] = useState('');
   const [savingKategori, setSavingKategori] = useState(false);
+  const [kategoriError, setKategoriError] = useState('');
+  const [createdKategoris, setCreatedKategoris] = useState<Array<{ value: string; label: string }>>([]);
+  const [kategoriRefreshKey, setKategoriRefreshKey] = useState(0);
   const {
     register,
     control,
@@ -77,21 +82,54 @@ export default function BankSoalForm({ form, disabled }: Props) {
   } = form;
   const tipeSoal = watch('tipe_soal');
 
-  const handleSaveKategori = async () => {
-    if (!kategoriNama.trim()) {
+  const loadKategoriOptionsWithCreated = useCallback(
+    async (input: string) => {
+      const list = await loadKategoriOptions(input);
+      const q = input.trim().toLowerCase();
+      const extra = createdKategoris.filter(
+        (c) =>
+          (!q || c.label.toLowerCase().includes(q)) &&
+          !list.some((item: any) => String(item.value) === c.value)
+      );
+      return [...extra, ...list];
+    },
+    [createdKategoris]
+  );
+
+  const handleSaveKategori = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    const nama = kategoriNama.trim();
+    if (!nama) {
+      setKategoriError('Nama kategori wajib diisi.');
       toast.error('Nama kategori wajib diisi.');
       return;
     }
+    setKategoriError('');
     setSavingKategori(true);
     try {
-      const res: any = await siakadService.saveKategori({ nama: kategoriNama.trim() });
+      const res: any = await siakadService.saveKategori({ nama });
       const created = res.data;
-      if (created?.id) setValue('kategori_id', String(created.id), { shouldValidate: true });
+      if (created?.id) {
+        const option = { value: String(created.id), label: String(created.nama || nama) };
+        setCreatedKategoris((prev) => [
+          option,
+          ...prev.filter((o) => o.value !== option.value),
+        ]);
+        setValue('kategori_id', option.value, { shouldValidate: true });
+        setKategoriRefreshKey((k) => k + 1);
+      }
       toast.success('Kategori berhasil dibuat.');
       setKategoriOpen(false);
       setKategoriNama('');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Gagal membuat kategori.');
+      const msg =
+        err?.response?.data?.errors?.nama?.[0] ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal membuat kategori.';
+      setKategoriError(msg);
+      toast.error(msg);
     } finally {
       setSavingKategori(false);
     }
@@ -106,9 +144,9 @@ export default function BankSoalForm({ form, disabled }: Props) {
             control={control}
             render={({ field }) => (
               <AsyncSelect
-                label="RPS"
-                required
-                placeholder="Cari RPS (mata kuliah)..."
+                label="RPS (Opsional)"
+                placeholder="Cari RPS yang sudah dibuat (opsional)..."
+                hint="Opsional — pilih RPS jika soal ingin dipetakan ke Capaian Pembelajaran (OBE)."
                 value={field.value || ''}
                 onChange={(val) => field.onChange(extractVal(val))}
                 loadOptions={loadRpsOptions}
@@ -128,11 +166,12 @@ export default function BankSoalForm({ form, disabled }: Props) {
                 control={control}
                 render={({ field }) => (
                   <AsyncSelect
+                    key={kategoriRefreshKey}
                     label="Kategori"
                     placeholder="Pilih kategori..."
                     value={field.value || ''}
                     onChange={(val) => field.onChange(extractVal(val))}
-                    loadOptions={loadKategoriOptions}
+                    loadOptions={loadKategoriOptionsWithCreated}
                     isClearable
                     isDisabled={disabled}
                     error={errors.kategori_id?.message}
@@ -145,7 +184,10 @@ export default function BankSoalForm({ form, disabled }: Props) {
               variant="outline"
               size="sm"
               icon={<Plus size={16} />}
-              onClick={() => setKategoriOpen(true)}
+              onClick={() => {
+                setKategoriError('');
+                setKategoriOpen(true);
+              }}
               disabled={disabled}
               title="Buat kategori baru"
               aria-label="Buat kategori baru"
@@ -257,22 +299,34 @@ export default function BankSoalForm({ form, disabled }: Props) {
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setKategoriOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setKategoriOpen(false)}>
               Batal
             </Button>
-            <Button variant="primary" onClick={handleSaveKategori} loading={savingKategori} disabled={savingKategori}>
+            <Button
+              type="submit"
+              form="form-tambah-kategori-soal"
+              variant="primary"
+              loading={savingKategori}
+              disabled={savingKategori}
+            >
               Simpan
             </Button>
           </div>
         }
       >
-        <Input
-          label="Nama Kategori"
-          required
-          placeholder="cth: UTS, UAS, Kuis..."
-          value={kategoriNama}
-          onChange={(e) => setKategoriNama(e.target.value)}
-        />
+        <form id="form-tambah-kategori-soal" onSubmit={handleSaveKategori}>
+          <Input
+            label="Nama Kategori"
+            required
+            placeholder="cth: UTS, UAS, Kuis..."
+            value={kategoriNama}
+            error={kategoriError}
+            onChange={(e) => {
+              setKategoriNama(e.target.value);
+              if (kategoriError) setKategoriError('');
+            }}
+          />
+        </form>
       </Modal>
     </>
   );

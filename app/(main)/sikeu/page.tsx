@@ -1,6 +1,6 @@
 'use client';
 
-import { formatRupiah, formatDate } from '@/lib/utils';
+import { formatRupiah, formatDate, getApiErrorMessage } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import MahasiswaDashboard from '@/components/sikeu/mahasiswa/MahasiswaDashboard';
@@ -128,8 +128,8 @@ export default function SikeuDashboardPage() {
           setUnitKasList(res.data.unit_kas);
         }
       }
-    } catch {
-      toast.error('Gagal memuat ringkasan dashboard keuangan');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Gagal memuat ringkasan dashboard keuangan'));
     } finally {
       setLoading(false);
     }

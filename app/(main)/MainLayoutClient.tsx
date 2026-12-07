@@ -17,6 +17,7 @@ import { getCookie, getAuthTokenKey } from '@/lib/domain';
 import { Loader2 } from 'lucide-react';
 import NotFoundPage from '@/app/not-found';
 import { generateModuleThemeStyles } from '@/lib/theme';
+import { LanguageProvider } from '@/contexts/LanguageContext';
 
 export function MainLayoutClient({
   children,
@@ -139,27 +140,29 @@ export function MainLayoutClient({
   }
 
   return (
-    <div
-      className={`main-layout ${sidebar_open ? '' : 'sidebar-collapsed'}`}
-      style={{
-        ...themeStyles,
-        ...(sidebar_open ? { '--sidebar-width': `${sidebar_width}px` } : {}),
-      } as React.CSSProperties}
-    >
-      <Suspense fallback={<div style={{ width: sidebar_width }} />}>
-        <Sidebar tenantModule={tenantModule} />
-      </Suspense>
-      {sidebar_open && (
-        <div className="sidebar-overlay hide-desktop" onClick={toggleSidebar} />
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%', minHeight: '100vh' }}>
-        <div className="sticky top-0 z-50 flex flex-col w-full bg-white shadow-xs">
-          <DemoBanner />
-          <ImpersonateBanner />
-          <Navbar />
+    <LanguageProvider>
+      <div
+        className={`main-layout ${sidebar_open ? '' : 'sidebar-collapsed'}`}
+        style={{
+          ...themeStyles,
+          ...(sidebar_open ? { '--sidebar-width': `${sidebar_width}px` } : {}),
+        } as React.CSSProperties}
+      >
+        <Suspense fallback={<div style={{ width: sidebar_width }} />}>
+          <Sidebar tenantModule={tenantModule} />
+        </Suspense>
+        {sidebar_open && (
+          <div className="sidebar-overlay hide-desktop" onClick={toggleSidebar} />
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%', minHeight: '100vh' }}>
+          <div className="sticky top-0 z-50 flex flex-col w-full bg-white shadow-xs">
+            <DemoBanner />
+            <ImpersonateBanner />
+            <Navbar />
+          </div>
+          <main className="flex-1 w-full min-w-0 p-4 md:p-6">{children}</main>
         </div>
-        <main className="flex-1 w-full min-w-0 p-4 md:p-6">{children}</main>
       </div>
-    </div>
+    </LanguageProvider>
   );
 }

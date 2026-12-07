@@ -11,9 +11,10 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import TranslatableText from '@/components/lms/TranslatableText';
 import type { LmsForumPost, LmsForumTopik } from '@/types/lms.types';
 import { formatRelativeTime } from '@/lib/utils';
-import { MessageSquare, Pencil, Send, Trash2 } from 'lucide-react';
+import { MessageSquare, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 const editSchema = z.object({
@@ -40,9 +41,14 @@ interface ForumChatProps {
   /** Pengelola kelas boleh mengedit pesan siapa pun (moderasi). */
   canManage?: boolean;
   allowReply?: boolean;
-  /** Interval polling opsional (ms). Bila diisi + onRefresh ada, auto-refresh tiap interval. */
+  /** Interval polling dasar opsional (ms). Menggunakan backoff adaptif saat idle & berhenti saat tab tidak aktif. */
   pollIntervalMs?: number;
-  onRefresh?: () => void;
+  /** Kembalikan true bila ada perubahan agar interval kembali cepat; false untuk backoff bertahap. */
+  onRefresh?: () => Promise<boolean | void> | boolean | void;
+  /** Opsional: muat pesan lebih lama (cursor pagination). */
+  hasMoreOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => Promise<void> | void;
   /** Aksi tambahan di header (mis. hapus topik oleh dosen). */
   headerExtra?: ReactNode;
   emptyTitle?: string;
@@ -63,6 +69,9 @@ export default function ForumChat({
   allowReply = true,
   pollIntervalMs,
   onRefresh,
+  hasMoreOlder = false,
+  loadingOlder = false,
+  onLoadOlder,
   headerExtra,
   emptyTitle = 'Pilih topik',
   emptyDescription = 'Pilih topik untuk membaca dan membalas diskusi.',
@@ -72,25 +81,89 @@ export default function ForumChat({
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [editTarget, setEditTarget] = useState<LmsForumPost | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [manualSyncing, setManualSyncing] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastNewestKeyRef = useRef<string>('');
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
 
   const editForm = useForm<EditFormValues>({
     resolver: zodResolver(editSchema) as any,
     defaultValues: { isi: '' },
   });
 
+  // Adaptive delta polling: jeda otomatis saat browser tab tidak aktif + backoff bertahap saat sunyi (maks 60 detik).
   useEffect(() => {
-    if (!topik || !pollIntervalMs || !onRefresh) return;
-    const t = setInterval(() => {
-      onRefresh();
-    }, pollIntervalMs);
-    return () => clearInterval(t);
-  }, [topik, pollIntervalMs, onRefresh]);
+    if (!topik?.id || !pollIntervalMs || !onRefreshRef.current) return;
 
+    const baseDelay = Math.max(10_000, pollIntervalMs);
+    const maxDelay = 60_000;
+    let idleCount = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const clearTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const scheduleNext = () => {
+      clearTimer();
+      if (cancelled || (typeof document !== 'undefined' && document.hidden)) return;
+      const factor = Math.min(3, idleCount);
+      const delay = Math.min(maxDelay, Math.round(baseDelay * Math.pow(1.45, factor)));
+      timer = setTimeout(async () => {
+        if (cancelled || (typeof document !== 'undefined' && document.hidden)) return;
+        const changed = await onRefreshRef.current?.();
+        idleCount = changed ? 0 : idleCount + 1;
+        scheduleNext();
+      }, delay);
+    };
+
+    const handleVisibility = async () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        clearTimer();
+        return;
+      }
+      idleCount = 0;
+      await onRefreshRef.current?.();
+      scheduleNext();
+    };
+
+    scheduleNext();
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [topik?.id, pollIntervalMs]);
+
+  // Hanya auto-scroll ke bawah ketika pesan terbaru bertambah/berubah (bukan saat muat riwayat lama).
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [posts, sending]);
+    const last = posts[posts.length - 1];
+    const lastReply = last?.balasan?.[last.balasan.length - 1];
+    const newestKey = `${topik?.id ?? 0}:${last?.id ?? 0}:${lastReply?.id ?? 0}`;
+    if (newestKey !== lastNewestKeyRef.current || sending) {
+      lastNewestKeyRef.current = newestKey;
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    }
+  }, [posts, sending, topik?.id]);
+
+  const handleManualRefresh = async () => {
+    if (!onRefresh || manualSyncing) return;
+    setManualSyncing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setManualSyncing(false);
+    }
+  };
 
   useEffect(() => {
     setPesan('');
@@ -159,7 +232,12 @@ export default function ForumChat({
             />
           </div>
         </div>
-        <p className={`text-xs whitespace-pre-wrap mt-1 ${mine ? 'text-white' : 'text-slate-800'}`}>{p.isi}</p>
+        <TranslatableText
+          text={p.isi}
+          context="forum"
+          darkSurface={mine}
+          className={`text-xs whitespace-pre-wrap mt-1 ${mine ? 'text-white' : 'text-slate-800'}`}
+        />
         {p.is_edited && (
           <span className={`text-2xs mt-1 block ${mine ? 'text-white/60' : 'text-slate-400'}`}>
             diedit{p.updated_at ? ` · ${formatRelativeTime(p.updated_at)}` : ''}
@@ -182,10 +260,28 @@ export default function ForumChat({
         </h5>
         <div className="flex items-center gap-2">
           <Badge variant="gray">{topik.total_post ?? topik.posts_count ?? posts.length} pesan</Badge>
+          {onRefresh && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<RefreshCw size={14} className={manualSyncing ? 'animate-spin' : ''} />}
+              onClick={handleManualRefresh}
+              disabled={manualSyncing}
+              title="Sinkronkan pesan terbaru"
+              aria-label="Sinkronkan pesan terbaru"
+            />
+          )}
           {headerExtra}
         </div>
       </div>
       <div ref={scrollRef} className="space-y-3 max-h-96 overflow-y-auto p-2 bg-slate-50/60 rounded-xl">
+        {hasMoreOlder && onLoadOlder && (
+          <div className="flex justify-center pb-1">
+            <Button size="sm" variant="outline" loading={loadingOlder} disabled={loadingOlder} onClick={onLoadOlder}>
+              Muat pesan sebelumnya
+            </Button>
+          </div>
+        )}
         {loadingPost && <p className="text-2xs text-slate-400">Memuat pesan...</p>}
         {posts.map((p) => (
           <div key={p.id} className="space-y-2">

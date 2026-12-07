@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/hooks/useAuth';
 import { getApiErrorMessage } from '@/lib/utils';
 import { simpegService } from '@/services/simpeg.service';
+import HonorariumPengajaranTabs from '@/components/simpeg/HonorariumPengajaranTabs';
 import type {
   PresensiPengajaranCutoff,
   PresensiPengajaranException,
@@ -68,6 +69,7 @@ export default function PresensiPengajaranPage() {
   const canManage = hasPermission('simpeg.presensi.pengajaran.manage');
 
   const [period, setPeriod] = useState(currentPeriod);
+  const [activeTab, setActiveTab] = useState<'monitoring' | 'beban' | 'pengecualian' | 'honorarium'>('monitoring');
   const [periodDraft, setPeriodDraft] = useState(currentPeriod);
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -324,14 +326,43 @@ export default function PresensiPengajaranPage() {
           { label: 'Monitoring Pengajaran' },
         ]}
         action={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" icon={<Filter size={16} />} onClick={() => setShowFilter(true)}>Filter</Button>
-            {canManage && (
-              <Button icon={<Plus size={16} />} onClick={() => setShowGrantModal(true)}>Izin Khusus</Button>
-            )}
-          </div>
+          activeTab === 'monitoring' ? (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" icon={<Filter size={16} />} onClick={() => setShowFilter(true)}>Filter</Button>
+              {canManage && (
+                <Button icon={<Plus size={16} />} onClick={() => setShowGrantModal(true)}>Izin Khusus</Button>
+              )}
+            </div>
+          ) : undefined
         }
       />
+
+      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
+        {([
+          ['monitoring', 'Monitoring & Cut-off'],
+          ['beban', 'Beban Mengajar & Tarif SKS'],
+          ['pengecualian', 'Kelas Dikecualikan'],
+          ['honorarium', 'Rekap & Export Honorarium'],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveTab(key)}
+            className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === key
+                ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-slate-50 rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab !== 'monitoring' ? (
+        <HonorariumPengajaranTabs activeTab={activeTab} canManage={canManage} />
+      ) : (
+        <>
 
       <section className="card">
         <div className="card-header flex items-center justify-between gap-3">
@@ -393,10 +424,12 @@ export default function PresensiPengajaranPage() {
         />
       </section>
 
-      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        <ShieldAlert size={18} className="mt-0.5 shrink-0" />
-        <p>Data ini membantu Admin SIMPEG meninjau tanggung jawab pengajaran. Data LMS/SIAKAD tidak digunakan untuk menghitung nominal gaji atau menjalankan payroll.</p>
+      <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+        <ShieldCheck size={18} className="mt-0.5 shrink-0" />
+        <p>Honorarium SKS dan transport mengajar dihitung otomatis pada saat proses Payroll apabila dosen memiliki konfigurasi aktif pada tab <strong>Beban Mengajar &amp; Tarif SKS</strong>.</p>
       </div>
+        </>
+      )}
 
       <Drawer
         open={showFilter}

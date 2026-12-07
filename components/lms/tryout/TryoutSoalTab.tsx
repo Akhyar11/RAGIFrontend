@@ -14,11 +14,13 @@ import { lmsService } from '@/services/lms.service';
 import { siakadService } from '@/services/siakad.service';
 import { getApiErrorMessage } from '@/lib/utils';
 import type { LmsQuizKolaborator } from '@/types/lms.types';
-import { Plus, Trash2, Lock, Users } from 'lucide-react';
+import { Plus, Trash2, Lock, Users, Upload } from 'lucide-react';
 import { extractOptionValue } from './tryoutHelpers';
+import ImportSoalModal from '@/components/lms/bank-soal/ImportSoalModal';
 
 interface TryoutSoalTabProps {
   quizId: number;
+  kelasId?: number | null;
   soal: any[];
   totalSoal: number;
   totalPoin: number;
@@ -29,6 +31,7 @@ interface TryoutSoalTabProps {
 
 export default function TryoutSoalTab({
   quizId,
+  kelasId,
   soal,
   totalSoal,
   totalPoin,
@@ -49,6 +52,7 @@ export default function TryoutSoalTab({
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [showBulkDelete, setShowBulkDelete] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const locked = totalAttempt > 0;
 
@@ -187,21 +191,33 @@ export default function TryoutSoalTab({
               Ambil pertanyaan dari bank soal yang telah diinput oleh dosen pengampu maupun tim dosen kolaborator.
             </p>
           </div>
-          {kolaborators.length > 0 ? (
+          <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
               type="button"
-              variant={onlyTimDosen ? 'primary' : 'outline'}
-              icon={<Users size={14} />}
-              onClick={() => {
-                setOnlyTimDosen((prev) => !prev);
-                setFilterDosenId('');
-                setSelectedBankSoal('');
-              }}
+              variant="outline"
+              icon={<Upload size={14} />}
+              disabled={locked}
+              onClick={() => setShowImportModal(true)}
             >
-              {onlyTimDosen ? 'Filter: Tim Dosen Tryout Aktif' : `Hanya Bank Soal Tim Dosen (${kolaborators.length})`}
+              Import Soal
             </Button>
-          ) : null}
+            {kolaborators.length > 0 ? (
+              <Button
+                size="sm"
+                type="button"
+                variant={onlyTimDosen ? 'primary' : 'outline'}
+                icon={<Users size={14} />}
+                onClick={() => {
+                  setOnlyTimDosen((prev) => !prev);
+                  setFilterDosenId('');
+                  setSelectedBankSoal('');
+                }}
+              >
+                {onlyTimDosen ? 'Filter: Tim Dosen Tryout Aktif' : `Hanya Bank Soal Tim Dosen (${kolaborators.length})`}
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
@@ -330,6 +346,15 @@ export default function TryoutSoalTab({
         confirmText="Lepas"
         cancelText="Batal"
         variant="danger"
+      />
+
+      <ImportSoalModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        quizId={quizId}
+        requireRps={!kelasId}
+        title="Import Soal ke Tryout"
+        onImported={() => onChanged()}
       />
     </div>
   );

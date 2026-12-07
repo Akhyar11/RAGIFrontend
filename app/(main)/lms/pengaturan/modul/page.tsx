@@ -7,13 +7,15 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { lmsService } from '@/services/lms.service';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { getApiErrorMessage } from '@/lib/utils';
 import type { LmsPengaturanDefinition } from '@/types/lms.types';
-import { Info, Save, Settings } from 'lucide-react';
+import { Info, Languages, Save, Settings, Sparkles } from 'lucide-react';
 
 /**
  * Key pengaturan modul yang dikelola halaman ini.
@@ -24,12 +26,25 @@ import { Info, Save, Settings } from 'lucide-react';
  */
 type PengaturanKey =
   | 'lms_fitur_presensi'
+  | 'lms_gate_kartu_ujian_presensi'
   | 'lms_max_soal_import'
   | 'lms_upload_max_size_mb'
-  | 'lms_video_max_size_mb';
+  | 'lms_video_max_size_mb'
+  | 'lms_translation_enabled'
+  | 'lms_translation_provider'
+  | 'lms_translation_default_lang'
+  | 'lms_translation_mode_default'
+  | 'lms_translation_cache_enabled'
+  | 'lms_translation_gemini_key'
+  | 'lms_translation_gemini_model'
+  | 'lms_translation_deepl_key'
+  | 'lms_translation_google_key'
+  | 'lms_translation_libretranslate_url'
+  | 'lms_translation_libretranslate_key';
 
 const pengaturanSchema = z.object({
   lms_fitur_presensi: z.boolean(),
+  lms_gate_kartu_ujian_presensi: z.boolean(),
   lms_max_soal_import: z
     .string()
     .min(1, 'Wajib diisi.')
@@ -42,23 +57,51 @@ const pengaturanSchema = z.object({
     .string()
     .min(1, 'Wajib diisi.')
     .refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 2048, 'Nilai harus 1–2048.'),
+  lms_translation_enabled: z.boolean(),
+  lms_translation_provider: z.enum(['gemini', 'deepl', 'google', 'libretranslate']),
+  lms_translation_default_lang: z.enum(['id', 'en']),
+  lms_translation_mode_default: z.enum(['formal', 'standard']),
+  lms_translation_cache_enabled: z.boolean(),
+  lms_translation_gemini_key: z.string().optional().default(''),
+  lms_translation_gemini_model: z.string().optional().default('gemini-2.5-flash'),
+  lms_translation_deepl_key: z.string().optional().default(''),
+  lms_translation_google_key: z.string().optional().default(''),
+  lms_translation_libretranslate_url: z.string().optional().default('http://localhost:5000'),
+  lms_translation_libretranslate_key: z.string().optional().default(''),
 });
 
 type PengaturanFormValues = z.infer<typeof pengaturanSchema>;
 
 export default function LmsPengaturanModulPage() {
+  const { refreshConfig } = useLanguage();
   const [definitions, setDefinitions] = useState<LmsPengaturanDefinition[]>([]);
+  const [configuredSecrets, setConfiguredSecrets] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isTesting, setIsTesting] = useState<boolean>(false);
 
   const form = useForm<PengaturanFormValues>({
-    resolver: zodResolver(pengaturanSchema),
+    resolver: zodResolver(pengaturanSchema) as any,
     defaultValues: {
       lms_fitur_presensi: true,
+      lms_gate_kartu_ujian_presensi: false,
       lms_max_soal_import: '500',
       lms_upload_max_size_mb: '100',
       lms_video_max_size_mb: '500',
+      lms_translation_enabled: true,
+      lms_translation_provider: 'google',
+      lms_translation_default_lang: 'id',
+      lms_translation_mode_default: 'formal',
+      lms_translation_cache_enabled: true,
+      lms_translation_gemini_key: '',
+      lms_translation_gemini_model: 'gemini-2.5-flash',
+      lms_translation_deepl_key: '',
+      lms_translation_google_key: '',
+      lms_translation_libretranslate_url: 'http://localhost:5000',
+      lms_translation_libretranslate_key: '',
     },
   });
+
+  const activeProvider = form.watch('lms_translation_provider');
 
   const definitionMap = useMemo(() => {
     const map = new Map<string, LmsPengaturanDefinition>();
@@ -70,9 +113,31 @@ export default function LmsPengaturanModulPage() {
     (values: Record<string, boolean | number | string>) => {
       form.reset({
         lms_fitur_presensi: Boolean(values.lms_fitur_presensi ?? true),
+        lms_gate_kartu_ujian_presensi: Boolean(values.lms_gate_kartu_ujian_presensi ?? false),
         lms_max_soal_import: String(values.lms_max_soal_import ?? ''),
         lms_upload_max_size_mb: String(values.lms_upload_max_size_mb ?? ''),
         lms_video_max_size_mb: String(values.lms_video_max_size_mb ?? ''),
+        lms_translation_enabled: Boolean(values.lms_translation_enabled ?? true),
+        lms_translation_provider: ((): PengaturanFormValues['lms_translation_provider'] => {
+          const p = String(values.lms_translation_provider ?? 'google');
+          if (p === 'gemini' || p === 'deepl' || p === 'google' || p === 'libretranslate') {
+            return p;
+          }
+          return 'google';
+        })(),
+        lms_translation_default_lang:
+          values.lms_translation_default_lang === 'en' ? 'en' : 'id',
+        lms_translation_mode_default:
+          values.lms_translation_mode_default === 'standard' ? 'standard' : 'formal',
+        lms_translation_cache_enabled: Boolean(values.lms_translation_cache_enabled ?? true),
+        lms_translation_gemini_key: String(values.lms_translation_gemini_key ?? ''),
+        lms_translation_gemini_model: String(values.lms_translation_gemini_model ?? 'gemini-2.5-flash'),
+        lms_translation_deepl_key: String(values.lms_translation_deepl_key ?? ''),
+        lms_translation_google_key: String(values.lms_translation_google_key ?? ''),
+        lms_translation_libretranslate_url: String(
+          values.lms_translation_libretranslate_url ?? 'http://localhost:5000'
+        ),
+        lms_translation_libretranslate_key: String(values.lms_translation_libretranslate_key ?? ''),
       });
     },
     [form]
@@ -87,6 +152,7 @@ export default function LmsPengaturanModulPage() {
         if (!active || !res.data) return;
 
         setDefinitions(res.data.definitions ?? []);
+        setConfiguredSecrets(res.data.configured_secrets ?? {});
         applyValues(res.data.values ?? {});
       } catch (err: unknown) {
         toast.error(getApiErrorMessage(err, 'Gagal memuat pengaturan modul LMS'));
@@ -104,17 +170,72 @@ export default function LmsPengaturanModulPage() {
 
   const onSubmit = async (values: PengaturanFormValues) => {
     try {
-      const res = await lmsService.updatePengaturanModul({
+      const payload: Record<string, boolean | number | string> = {
         lms_fitur_presensi: values.lms_fitur_presensi,
+        lms_gate_kartu_ujian_presensi: values.lms_gate_kartu_ujian_presensi,
         lms_max_soal_import: Number(values.lms_max_soal_import),
         lms_upload_max_size_mb: Number(values.lms_upload_max_size_mb),
         lms_video_max_size_mb: Number(values.lms_video_max_size_mb),
-      });
+        lms_translation_enabled: values.lms_translation_enabled,
+        lms_translation_provider: values.lms_translation_provider,
+        lms_translation_default_lang: values.lms_translation_default_lang,
+        lms_translation_mode_default: values.lms_translation_mode_default,
+        lms_translation_cache_enabled: values.lms_translation_cache_enabled,
+        lms_translation_gemini_model: values.lms_translation_gemini_model || 'gemini-2.5-flash',
+        lms_translation_libretranslate_url:
+          values.lms_translation_libretranslate_url || 'http://localhost:5000',
+      };
 
-      if (res.data) applyValues(res.data);
+      // Pertahankan API key tersimpan bila admin mengosongkan input saat memperbarui setting lain.
+      const secretKeys = [
+        'lms_translation_gemini_key',
+        'lms_translation_deepl_key',
+        'lms_translation_google_key',
+        'lms_translation_libretranslate_key',
+      ] as const;
+      for (const secretKey of secretKeys) {
+        const val = values[secretKey]?.trim();
+        if (val) {
+          payload[secretKey] = val;
+        }
+      }
+
+      const res = await lmsService.updatePengaturanModul(payload);
+
+      if (res.data) {
+        const nextSecrets: Record<string, boolean> = { ...configuredSecrets };
+        secretKeys.forEach((secretKey) => {
+          const cfgFlag = `${secretKey}_configured`;
+          if (typeof res.data?.[cfgFlag] === 'boolean') {
+            nextSecrets[cfgFlag] = Boolean(res.data[cfgFlag]);
+          }
+        });
+        setConfiguredSecrets(nextSecrets);
+        applyValues(res.data);
+      }
+      await refreshConfig();
       toast.success('Pengaturan modul LMS tersimpan');
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Gagal menyimpan pengaturan modul LMS'));
+    }
+  };
+
+  const handleTestTranslation = async () => {
+    setIsTesting(true);
+    try {
+      const res = await lmsService.testTranslationProvider();
+      if (res.data) {
+        toast.success(
+          `Provider ${res.data.provider} aktif: "${res.data.translated_text}"`,
+          { duration: 5000 }
+        );
+      } else {
+        toast.success('Koneksi provider translasi berhasil.');
+      }
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal menguji koneksi provider translasi.'));
+    } finally {
+      setIsTesting(false);
     }
   };
 
@@ -156,6 +277,21 @@ export default function LmsPengaturanModulPage() {
                   description={renderDefinitionHint(
                     'lms_fitur_presensi',
                     'Mengaktifkan fitur presensi lokal LMS untuk dosen/mahasiswa.'
+                  )}
+                />
+              )}
+            />
+            <Controller
+              name="lms_gate_kartu_ujian_presensi"
+              control={form.control}
+              render={({ field }) => (
+                <ToggleSwitch
+                  checked={field.value}
+                  onChange={field.onChange}
+                  label={renderDefinitionLabel('lms_gate_kartu_ujian_presensi', 'Gate Kehadiran Cetak Kartu Ujian')}
+                  description={renderDefinitionHint(
+                    'lms_gate_kartu_ujian_presensi',
+                    'Wajibkan persentase kehadiran minimal kelas sebelum mahasiswa dapat mencetak kartu ujian.'
                   )}
                 />
               )}
@@ -221,6 +357,214 @@ export default function LmsPengaturanModulPage() {
                 )}
               />
             </div>
+          </div>
+
+          <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Languages size={16} style={{ color: 'var(--module-primary)' }} />
+                <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Translasi Multi-Bahasa (ID / EN)
+                </h5>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                icon={<Sparkles size={15} />}
+                loading={isTesting}
+                disabled={isTesting}
+                onClick={handleTestTranslation}
+              >
+                Uji Koneksi Provider
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Controller
+                name="lms_translation_enabled"
+                control={form.control}
+                render={({ field }) => (
+                  <ToggleSwitch
+                    checked={field.value}
+                    onChange={field.onChange}
+                    label={renderDefinitionLabel('lms_translation_enabled', 'Aktifkan Translasi Multi-Bahasa')}
+                    description={renderDefinitionHint(
+                      'lms_translation_enabled',
+                      'Menampilkan pengalih bahasa ID/EN dan tombol terjemahan pada materi, tugas, serta forum.'
+                    )}
+                  />
+                )}
+              />
+              <Controller
+                name="lms_translation_cache_enabled"
+                control={form.control}
+                render={({ field }) => (
+                  <ToggleSwitch
+                    checked={field.value}
+                    onChange={field.onChange}
+                    label={renderDefinitionLabel('lms_translation_cache_enabled', 'Cache Database (lms_translations)')}
+                    description={renderDefinitionHint(
+                      'lms_translation_cache_enabled',
+                      'Simpan terjemahan pada database agar reuse antar pengguna dan menghemat kuota provider.'
+                    )}
+                  />
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Controller
+                name="lms_translation_provider"
+                control={form.control}
+                render={({ field }) => (
+                  <Select
+                    label={renderDefinitionLabel('lms_translation_provider', 'Provider Translasi')}
+                    value={field.value}
+                    onChange={(val) => field.onChange(val)}
+                    options={[
+                      { value: 'google', label: 'Google Translate (Gratis / Cloud v2)' },
+                      { value: 'gemini', label: 'Google Gemini (Kontekstual Akademik)' },
+                      { value: 'deepl', label: 'DeepL API (Formal Akademik)' },
+                      { value: 'libretranslate', label: 'LibreTranslate (Self-Hosted)' },
+                    ]}
+                  />
+                )}
+              />
+              <Controller
+                name="lms_translation_default_lang"
+                control={form.control}
+                render={({ field }) => (
+                  <Select
+                    label={renderDefinitionLabel('lms_translation_default_lang', 'Bahasa Default')}
+                    value={field.value}
+                    onChange={(val) => field.onChange(val)}
+                    options={[
+                      { value: 'id', label: 'Bahasa Indonesia (ID)' },
+                      { value: 'en', label: 'English (EN)' },
+                    ]}
+                  />
+                )}
+              />
+              <Controller
+                name="lms_translation_mode_default"
+                control={form.control}
+                render={({ field }) => (
+                  <Select
+                    label={renderDefinitionLabel('lms_translation_mode_default', 'Gaya Bahasa Default')}
+                    value={field.value}
+                    onChange={(val) => field.onChange(val)}
+                    options={[
+                      { value: 'formal', label: 'Akademik Formal' },
+                      { value: 'standard', label: 'Standar' },
+                    ]}
+                  />
+                )}
+              />
+            </div>
+
+            {activeProvider === 'gemini' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <Controller
+                  name="lms_translation_gemini_key"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      type="password"
+                      label={renderDefinitionLabel('lms_translation_gemini_key', 'Gemini API Key')}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={
+                        configuredSecrets.lms_translation_gemini_key_configured
+                          ? 'Sudah dikonfigurasi (kosongkan jika tidak diubah)'
+                          : 'AIza...'
+                      }
+                    />
+                  )}
+                />
+                <Controller
+                  name="lms_translation_gemini_model"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      label={renderDefinitionLabel('lms_translation_gemini_model', 'Gemini Model')}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="gemini-2.5-flash"
+                    />
+                  )}
+                />
+              </div>
+            )}
+
+            {activeProvider === 'deepl' && (
+              <div className="pt-2 border-t border-slate-100">
+                <Controller
+                  name="lms_translation_deepl_key"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      type="password"
+                      label={renderDefinitionLabel('lms_translation_deepl_key', 'DeepL API Key')}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={
+                        configuredSecrets.lms_translation_deepl_key_configured
+                          ? 'Sudah dikonfigurasi (kosongkan jika tidak diubah)'
+                          : 'xxxx-xxxx:fx'
+                      }
+                    />
+                  )}
+                />
+              </div>
+            )}
+
+            {activeProvider === 'google' && (
+              <div className="pt-2 border-t border-slate-100">
+                <Controller
+                  name="lms_translation_google_key"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      type="password"
+                      label={renderDefinitionLabel('lms_translation_google_key', 'Google Cloud API Key (Opsional)')}
+                      value={field.value}
+                      onChange={field.onChange}
+                      hint="Kosongkan untuk memakai endpoint Google Translate standar tanpa API key."
+                    />
+                  )}
+                />
+              </div>
+            )}
+
+            {activeProvider === 'libretranslate' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <Controller
+                  name="lms_translation_libretranslate_url"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      label={renderDefinitionLabel('lms_translation_libretranslate_url', 'URL Server LibreTranslate')}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="http://localhost:5000"
+                    />
+                  )}
+                />
+                <Controller
+                  name="lms_translation_libretranslate_key"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Input
+                      type="password"
+                      label={renderDefinitionLabel('lms_translation_libretranslate_key', 'LibreTranslate API Key (Opsional)')}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-2xs text-slate-600">

@@ -3,6 +3,7 @@ import { Layers } from 'lucide-react';
 import { DemoBanner } from '@/components/layout/DemoBanner';
 import { AuthVisualPanel } from '@/components/auth/AuthVisualPanel';
 import { SystemLogo } from '@/components/layout/SystemLogo';
+import { SystemBrandName } from '@/components/layout/SystemBranding';
 
 export const metadata: Metadata = {
   title: 'Autentikasi - SSO Campus',
@@ -22,7 +23,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             imageClassName="h-full w-full object-contain"
             fallback={<Layers size={30} strokeWidth={2.25} className="text-[var(--primary-600)]" />}
           />
-          <span className="font-bold text-2xl tracking-tight text-slate-900">SSO Campus</span>
+          <SystemBrandName className="font-bold text-2xl tracking-tight text-slate-900" />
         </div>
 
         {/* Form Content */}
@@ -32,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         
         {/* Footer spacer */}
         <div className="mt-auto text-xs font-medium text-slate-400 text-center lg:text-left">
-          &copy; {new Date().getFullYear()} SSO Campus. All rights reserved.
+          &copy; {new Date().getFullYear()} <SystemBrandName />. All rights reserved.
         </div>
       </div>
 

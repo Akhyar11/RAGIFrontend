@@ -6,9 +6,9 @@ export interface IamApiIntegration {
   http_method: string;
   description: string | null;
   expected_schema: Record<string, any> | null;
-  source_type: 'pddikti' | 'custom_api';
-  supported_sources: Array<'pddikti' | 'custom_api'>;
-  source_schemas: Partial<Record<'pddikti' | 'custom_api', Record<string, unknown>>>;
+  source_type: 'pddikti' | 'custom_api' | 'sister';
+  supported_sources: Array<'pddikti' | 'custom_api' | 'sister'>;
+  source_schemas: Partial<Record<'pddikti' | 'custom_api' | 'sister', Record<string, unknown>>>;
   url_api: string | null;
   token_configured: boolean;
   auth_type: 'bearer' | 'header_key';
@@ -20,17 +20,23 @@ export interface IamApiIntegration {
 }
 
 export interface UpdateApiIntegrationPayload {
-  source_type: 'pddikti' | 'custom_api';
+  source_type: 'pddikti' | 'custom_api' | 'sister';
   url_api: string | null;
   token?: string | null;
+  sister_id_pengguna?: string | null;
+  sister_username?: string | null;
+  sister_password?: string | null;
   auth_type: 'bearer' | 'header_key';
   is_active: boolean;
 }
 
 export interface TestApiIntegrationPayload {
-  source_type?: 'pddikti' | 'custom_api';
+  source_type?: 'pddikti' | 'custom_api' | 'sister';
   url_api?: string | null;
   token?: string | null;
+  sister_id_pengguna?: string | null;
+  sister_username?: string | null;
+  sister_password?: string | null;
   auth_type?: 'bearer' | 'header_key';
 }
 
@@ -50,6 +56,9 @@ export interface ApiIntegrationSyncResult {
   source_total?: number;
   created?: number;
   updated?: number;
+  unchanged?: number;
+  unmatched_or_conflicted?: number;
+  simpeg_unlinked_count?: number;
   sso_created?: number;
   sso_updated?: number;
   sso_linked?: number;

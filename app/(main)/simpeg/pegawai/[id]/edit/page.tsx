@@ -26,6 +26,7 @@ const pegawaiSchema = z.object({
   gelar_belakang: z.string().optional().nullable(),
   nidn: z.string().optional().nullable(),
   nuptk: z.string().optional().nullable(),
+  sister_id_sdm: z.string().optional().nullable(),
   nip: z.string().optional().nullable(),
   nik: z
     .string()
@@ -113,6 +114,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
       gelar_belakang: '',
       nidn: '',
       nuptk: '',
+      sister_id_sdm: '',
       nip: '',
       nik: '',
       tanggal_masuk: '',
@@ -224,6 +226,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
             unit_kerja_id: peg.unit_kerja_id ? String(peg.unit_kerja_id) : '',
             nidn: peg.nidn || '',
             nuptk: peg.nuptk || '',
+            sister_id_sdm: peg.sister_id_sdm || '',
             nip: peg.nip || '',
             nik: peg.nik || '',
             nama_lengkap: peg.nama_lengkap || '',
@@ -299,6 +302,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
           unit_kerja_id: values.unit_kerja_id ? Number(values.unit_kerja_id) : null,
           nidn: values.nidn || null,
           nuptk: values.nuptk || null,
+          sister_id_sdm: values.sister_id_sdm || null,
           nip: values.nip || null,
           nik: values.nik || null,
           nama_lengkap: values.nama_lengkap,
@@ -440,6 +444,14 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
                 disabled={!canManage}
                 error={errors.nuptk?.message}
                 {...register('nuptk')}
+              />
+
+              <Input
+                label="ID SISTER (id_sdm)"
+                placeholder="UUID SDM SISTER (otomatis via Sync SISTER)..."
+                disabled={!canManage}
+                error={errors.sister_id_sdm?.message}
+                {...register('sister_id_sdm')}
               />
 
               <Input

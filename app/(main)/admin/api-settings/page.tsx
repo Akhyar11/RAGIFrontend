@@ -45,7 +45,7 @@ import {
 import type { ApiIntegrationProgress } from '@/types/api-integration.types';
 
 const updateSchema = z.object({
-  source_type: z.enum(['pddikti', 'custom_api']),
+  source_type: z.enum(['pddikti', 'custom_api', 'sister']),
   url_api: z
     .string()
     .nullable()
@@ -54,17 +54,51 @@ const updateSchema = z.object({
       message: 'Format URL harus diawali dengan http:// atau https://',
     }),
   token: z.string().nullable().optional(),
+  sister_id_pengguna: z.string().nullable().optional(),
+  sister_username: z.string().nullable().optional(),
+  sister_password: z.string().nullable().optional(),
   auth_type: z.enum(['bearer', 'header_key'], {
     message: 'Pilih jenis autentikasi yang valid',
   }),
   is_active: z.boolean(),
 }).superRefine((values, context) => {
-  if (values.source_type === 'custom_api' && !values.url_api) {
+  if ((values.source_type === 'custom_api' || values.source_type === 'sister') && !values.url_api) {
     context.addIssue({
       code: 'custom',
       path: ['url_api'],
-      message: 'URL endpoint wajib diisi untuk sumber Custom API.',
+      message: values.source_type === 'sister'
+        ? 'URL Web Service SISTER wajib diisi (contoh: https://sister-api.kemdiktisaintek.go.id/ws.php/1.0).'
+        : 'URL endpoint wajib diisi untuk sumber Custom API.',
     });
+  }
+  if (values.source_type === 'sister') {
+    const idPengguna = values.sister_id_pengguna?.trim() || '';
+    const username = values.sister_username?.trim() || '';
+    const password = values.sister_password?.trim() || '';
+    const filled = [idPengguna, username, password].filter(Boolean).length;
+    if (filled > 0 && filled < 3) {
+      if (!idPengguna) {
+        context.addIssue({
+          code: 'custom',
+          path: ['sister_id_pengguna'],
+          message: 'ID Pengguna SISTER wajib diisi jika mengganti kredensial.',
+        });
+      }
+      if (!username) {
+        context.addIssue({
+          code: 'custom',
+          path: ['sister_username'],
+          message: 'Username WS SISTER wajib diisi jika mengganti kredensial.',
+        });
+      }
+      if (!password) {
+        context.addIssue({
+          code: 'custom',
+          path: ['sister_password'],
+          message: 'Password WS SISTER wajib diisi jika mengganti kredensial.',
+        });
+      }
+    }
   }
 });
 
@@ -86,8 +120,9 @@ const ACTIVE_STATUS_FORM_OPTIONS = [
   { value: 'false', label: 'Nonaktif' },
 ];
 
-const SOURCE_TYPE_OPTIONS: Array<{ value: 'pddikti' | 'custom_api'; label: string }> = [
+const SOURCE_TYPE_OPTIONS: Array<{ value: 'pddikti' | 'custom_api' | 'sister'; label: string }> = [
   { value: 'pddikti', label: 'PDDIKTI Neo Feeder' },
+  { value: 'sister', label: 'SISTER Web Service 1.0' },
   { value: 'custom_api', label: 'Custom API' },
 ];
 
@@ -166,6 +201,9 @@ export default function ApiSettingsPage() {
       source_type: 'custom_api',
       url_api: '',
       token: '',
+      sister_id_pengguna: '',
+      sister_username: '',
+      sister_password: '',
       auth_type: 'bearer',
       is_active: true,
     },
@@ -226,32 +264,50 @@ export default function ApiSettingsPage() {
 
   const handleOpenEdit = (item: IamApiIntegration) => {
     setEditItem(item);
+    const defaultSisterUrl = item.source_type === 'sister'
+      ? String(item.source_schemas?.sister?.default_url || 'https://sister-api.kemdiktisaintek.go.id/ws.php/1.0')
+      : '';
     reset({
       source_type: item.source_type || 'custom_api',
-      url_api: item.url_api || '',
+      url_api: item.url_api || defaultSisterUrl,
       token: '',
+      sister_id_pengguna: '',
+      sister_username: '',
+      sister_password: '',
       auth_type: item.auth_type || 'bearer',
       is_active: item.is_active,
     });
   };
 
-  const integrationSupportsSource = (item: IamApiIntegration, source: 'pddikti' | 'custom_api') =>
+  const integrationSupportsSource = (item: IamApiIntegration, source: 'pddikti' | 'custom_api' | 'sister') =>
     item.supported_sources?.includes(source) ?? source === 'custom_api';
-  const sourceUsesManagedConnection = (item: IamApiIntegration, source: 'pddikti' | 'custom_api') =>
+  const sourceUsesManagedConnection = (item: IamApiIntegration, source: 'pddikti' | 'custom_api' | 'sister') =>
     item.source_schemas?.[source]?.connection_managed === true;
 
   const onSubmitEdit = async (data: UpdateFormValues) => {
     if (!editItem) return;
     try {
       setIsSubmitting(true);
+      const isManagedSource = sourceUsesManagedConnection(editItem, data.source_type);
       const payload: UpdateApiIntegrationPayload = {
         source_type: data.source_type,
-        url_api: data.source_type === 'pddikti' ? null : (data.url_api ? data.url_api.trim() : null),
-        auth_type: data.auth_type,
+        url_api: isManagedSource ? null : (data.url_api ? data.url_api.trim() : null),
+        auth_type: data.source_type === 'sister' ? 'bearer' : data.auth_type,
         is_active: data.is_active,
       };
-      const newToken = data.token?.trim();
-      if (data.source_type === 'custom_api' && newToken) payload.token = newToken;
+      if (data.source_type === 'sister') {
+        const idPengguna = data.sister_id_pengguna?.trim();
+        const username = data.sister_username?.trim();
+        const password = data.sister_password?.trim();
+        if (idPengguna && username && password) {
+          payload.sister_id_pengguna = idPengguna;
+          payload.sister_username = username;
+          payload.sister_password = password;
+        }
+      } else if (data.source_type === 'custom_api') {
+        const newToken = data.token?.trim();
+        if (newToken) payload.token = newToken;
+      }
 
       const res = await adminService.updateApiIntegration(editItem.id, payload);
       if (res.status === 'success') {
@@ -529,7 +585,9 @@ Ketentuan:
             <Lock size={11} className="text-gray-500" />
             {sourceUsesManagedConnection(row, row.source_type || 'custom_api')
               ? 'Kredensial dari Pengaturan Sistem'
-              : `Auth: ${row.auth_type === 'bearer' ? 'Bearer Token' : 'X-API-KEY'}`}
+              : row.source_type === 'sister'
+                ? (row.token_configured ? 'SISTER WS (/authorize) · Kredensial tersimpan' : 'SISTER WS (/authorize) · Belum ada kredensial')
+                : `Auth: ${row.auth_type === 'bearer' ? 'Bearer Token' : 'X-API-KEY'}`}
           </span>
         </div>
       ),
@@ -606,10 +664,12 @@ Ketentuan:
         });
 
         if (canManage) {
+          const isMissingCustomUrl = (row.source_type ?? 'custom_api') === 'custom_api' && !row.url_api;
+          const isMissingSisterConfig = row.source_type === 'sister' && (!row.url_api || !row.token_configured);
           actionItems.push({
             label: 'Jalankan Sync',
             icon: <RefreshCw size={14} />,
-            disabled: !row.is_active || ((row.source_type ?? 'custom_api') === 'custom_api' && !row.url_api),
+            disabled: !row.is_active || isMissingCustomUrl || isMissingSisterConfig,
             onClick: () => {
               setSyncItem(row);
               setSyncResult(null);
@@ -834,6 +894,91 @@ Ketentuan:
                   URL Web Service, username, dan password diambil dari Pengaturan Sistem → Koneksi Neo Feeder PDDikti. Token dibuat otomatis oleh server dan tidak perlu dimasukkan di sini.
                 </p>
               </div>
+            ) : selectedSourceType === 'sister' ? (
+              <>
+                <div className="col-span-full">
+                  <Controller
+                    control={control}
+                    name="url_api"
+                    render={({ field }) => (
+                      <Input
+                        label="URL Web Service SISTER *"
+                        placeholder="https://sister-api.kemdiktisaintek.go.id/ws.php/1.0"
+                        value={field.value || ''}
+                        onChange={field.onChange}
+                        hint="Gunakan endpoint ws.php/1.0 (Production) atau ws-sandbox.php/1.0 (Sandbox) tanpa akhiran /authorize."
+                        error={errors.url_api?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                <div className="col-span-full rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">Autentikasi Web Service SISTER (/authorize → Bearer JWT)</span>
+                    <Badge variant={editItem.token_configured ? 'success' : 'warning'}>
+                      {editItem.token_configured ? 'Kredensial sudah tersimpan' : 'Belum ada kredensial tersimpan'}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 leading-relaxed text-sky-900">
+                    Token JWT otomatis dibuat dan diperbarui setiap 60 menit oleh server. Kosongkan seluruh kolom kredensial di bawah jika ingin mempertahankan kredensial yang sudah tersimpan; isi ketiganya bila ingin mengganti.
+                  </p>
+                </div>
+
+                <div className="col-span-full">
+                  <Controller
+                    control={control}
+                    name="sister_id_pengguna"
+                    render={({ field }) => (
+                      <Input
+                        label="ID Pengguna SISTER (id_pengguna)"
+                        type="password"
+                        autoComplete="off"
+                        placeholder={editItem.token_configured ? 'Kredensial tersimpan. Isi hanya untuk menggantinya.' : 'Masukkan UUID id_pengguna SISTER...'}
+                        value={field.value || ''}
+                        onChange={field.onChange}
+                        error={errors.sister_id_pengguna?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                <div>
+                  <Controller
+                    control={control}
+                    name="sister_username"
+                    render={({ field }) => (
+                      <Input
+                        label="Username WS SISTER"
+                        type="password"
+                        autoComplete="off"
+                        placeholder={editItem.token_configured ? 'Tersimpan. Kosongkan untuk mempertahankan.' : 'Masukkan username WS SISTER...'}
+                        value={field.value || ''}
+                        onChange={field.onChange}
+                        error={errors.sister_username?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                <div>
+                  <Controller
+                    control={control}
+                    name="sister_password"
+                    render={({ field }) => (
+                      <Input
+                        label="Password WS SISTER"
+                        type="password"
+                        autoComplete="off"
+                        placeholder={editItem.token_configured ? 'Tersimpan. Kosongkan untuk mempertahankan.' : 'Masukkan password WS SISTER...'}
+                        value={field.value || ''}
+                        onChange={field.onChange}
+                        error={errors.sister_password?.message}
+                      />
+                    )}
+                  />
+                </div>
+              </>
             ) : (
               <>
             <div className="col-span-full">
@@ -1139,6 +1284,16 @@ Ketentuan:
                   ))}
                 </div>
 
+                {syncItem.key === 'simpeg_sister_sdm' && (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+                    <div>
+                      Sudah sinkron sebelumnya (unchanged): <span className="font-semibold">{syncResult.unchanged ?? 0}</span> · Tidak cocok / konflik:{' '}
+                      <span className="font-semibold">{syncResult.unmatched_or_conflicted ?? 0}</span> · Pegawai SIMPEG belum tertaut SISTER:{' '}
+                      <span className="font-semibold">{syncResult.simpeg_unlinked_count ?? 0}</span>.
+                    </div>
+                  </div>
+                )}
+
                 {syncItem.key === 'siakad_dosen' && !syncResult.read_only && !syncResult.preview && (
                   <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
                     Akun baru dibuat hanya untuk dosen aktif. Akun SSO lama yang tertaut atau cocok dengan identifier diperbarui meski dosen nonaktif.
@@ -1190,17 +1345,17 @@ Ketentuan:
               <Button variant="outline" onClick={() => setSyncItem(null)} disabled={isSyncing || isPreviewing}>
                 {syncResult ? 'Tutup' : 'Batal'}
               </Button>
-              {syncItem.key === 'siakad_mahasiswa' && syncItem.source_type === 'pddikti' && !syncResult && (
+              {(syncItem.key === 'siakad_mahasiswa' || syncItem.key === 'simpeg_sister_sdm') && (syncItem.source_type === 'pddikti' || syncItem.source_type === 'sister') && !syncResult && (
                 <Button
                   variant="outline"
                   onClick={() => handleRunSync(true)}
                   isLoading={isPreviewing}
-                  disabled={!syncItem.is_active || isSyncing}
+                  disabled={!syncItem.is_active || isSyncing || (syncItem.source_type === 'sister' && (!syncItem.url_api || !syncItem.token_configured))}
                 >
                   Pratinjau Read-only
                 </Button>
               )}
-              {syncItem.key === 'siakad_mahasiswa' && syncItem.source_type === 'pddikti' && syncResult?.preview && (
+              {(syncItem.key === 'siakad_mahasiswa' || syncItem.key === 'simpeg_sister_sdm') && (syncItem.source_type === 'pddikti' || syncItem.source_type === 'sister') && syncResult?.preview && (
                 <Button
                   icon={isSyncing ? undefined : <Check size={16} />}
                   onClick={() => handleRunSync(false)}
@@ -1210,12 +1365,12 @@ Ketentuan:
                   Terapkan Sinkronisasi
                 </Button>
               )}
-              {(!syncResult || (syncResult.preview && !(syncItem.key === 'siakad_mahasiswa' && syncItem.source_type === 'pddikti'))) && (
+              {(!syncResult || (syncResult.preview && !((syncItem.key === 'siakad_mahasiswa' || syncItem.key === 'simpeg_sister_sdm') && (syncItem.source_type === 'pddikti' || syncItem.source_type === 'sister')))) && (
                 <Button
                   icon={isSyncing ? undefined : <Check size={16} />}
                   onClick={() => handleRunSync(false)}
                   isLoading={isSyncing}
-                  disabled={isPreviewing || !syncItem.is_active || (!sourceUsesManagedConnection(syncItem, syncItem.source_type || 'custom_api') && !syncItem.url_api)}
+                  disabled={isPreviewing || !syncItem.is_active || (!sourceUsesManagedConnection(syncItem, syncItem.source_type || 'custom_api') && !syncItem.url_api) || (syncItem.source_type === 'sister' && !syncItem.token_configured)}
                 >
                   Mulai Sinkronisasi
                 </Button>

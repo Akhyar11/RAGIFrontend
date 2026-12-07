@@ -44,6 +44,7 @@ export const EXPORTABLE_PEGAWAI_COLUMNS: ExportableColumnOption[] = [
   { key: 'nip', label: 'NIP', category: 'identitas' },
   { key: 'nidn', label: 'NIDN', category: 'identitas' },
   { key: 'nuptk', label: 'NUPTK', category: 'identitas' },
+  { key: 'sister_id_sdm', label: 'ID SISTER (id_sdm)', category: 'identitas' },
   { key: 'nik', label: 'NIK (No. KTP)', category: 'identitas' },
   { key: 'nama_lengkap', label: 'Nama Lengkap', category: 'identitas' },
   { key: 'gelar_depan', label: 'Gelar Depan', category: 'identitas' },
@@ -178,6 +179,7 @@ export interface Pegawai {
   scopus_id?: string | null;
   google_scholar_id?: string | null;
   orcid_id?: string | null;
+  sister_id_sdm?: string | null;
   tanggal_masuk?: string | null;
   tanggal_keluar?: string | null;
   status: StatusPegawai;

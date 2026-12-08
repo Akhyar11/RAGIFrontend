@@ -2,19 +2,22 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Filter, RotateCcw, Eye, FileText, ClipboardCheck } from 'lucide-react';
+import { Filter, RotateCcw, Eye, FileText, ClipboardCheck, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { KontrakKegiatan, PeriodeHibah } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
+import { useAuth } from '@/hooks/useAuth';
 
 const JENIS_KEGIATAN_OPTIONS = [
   { value: '', label: 'Semua Jenis Kegiatan' },
@@ -32,6 +35,8 @@ const STATUS_LAPORAN_OPTIONS = [
 
 interface FilterState {
   periode_id: string;
+  program_studi_id: string;
+  program_studi_label: string;
   jenis_kegiatan: string;
   status_verifikasi: string;
   search: string;
@@ -41,6 +46,8 @@ interface FilterState {
 
 const DEFAULT_FILTER: FilterState = {
   periode_id: '',
+  program_studi_id: '',
+  program_studi_label: '',
   jenis_kegiatan: '',
   status_verifikasi: '',
   search: '',
@@ -96,6 +103,11 @@ function renderStatusLaporanBadge(kontrak: KontrakKegiatan) {
 
 export default function LaporanAkhirPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canRead =
+    hasPermission('sippm.kontrak.read') ||
+    hasPermission('sippm.proposal.read');
+
   const [rows, setRows] = useState<KontrakKegiatan[]>([]);
   const [periodeList, setPeriodeList] = useState<PeriodeHibah[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,6 +126,20 @@ export default function LaporanAkhirPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
   const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
+  const [exporting, setExporting] = useState(false);
+
+  const loadProdiOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.getProgramStudiReference(search || undefined);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return list.map((pr: any) => ({
+        value: pr.id,
+        label: `${pr.kode_prodi ? `${pr.kode_prodi} - ` : ''}${pr.nama}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   useEffect(() => {
     sippmService
@@ -126,12 +152,14 @@ export default function LaporanAkhirPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const res = await sippmService.indexLaporanAkhir({
         page,
         per_page: limit,
         periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
         jenis_kegiatan: applied.jenis_kegiatan || undefined,
         status_verifikasi: applied.status_verifikasi || undefined,
         search: applied.search || undefined,
@@ -149,7 +177,51 @@ export default function LaporanAkhirPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, applied]);
+  }, [canRead, page, limit, applied]);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const data = await fetchAllPaginated<KontrakKegiatan>(sippmService.indexLaporanAkhir, {
+        periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
+        jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_verifikasi: applied.status_verifikasi || undefined,
+        search: applied.search || undefined,
+        sort_by: applied.sort_by,
+        sort_dir: applied.sort_dir,
+      });
+      if (data.length === 0) {
+        toast.error('Tidak ada data Laporan Akhir untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'laporan_akhir_hibah_sippm',
+        'Laporan Akhir',
+        data.map((k: any, idx: number) => {
+          const akhir = k.laporan?.find((l: any) => l.jenis_laporan === 'akhir');
+          return {
+            No: idx + 1,
+            'Nomor Kontrak': k.nomor_kontrak || '-',
+            'Kode Proposal': k.proposal?.kode_proposal || '-',
+            'Judul Proposal': k.proposal?.judul || '-',
+            'Ketua Peneliti': k.proposal?.ketua_pegawai?.nama_lengkap || '-',
+            'Program Studi': k.proposal?.program_studi?.nama || '-',
+            'Dana Disetujui (Rp)': Number(k.dana_disetujui ?? 0),
+            'Capaian (%)': Number(akhir?.persentase_capaian ?? 0),
+            'Status Verifikasi': akhir?.status_verifikasi || 'belum_unggah',
+            'Jml Publikasi': Array.isArray(k.proposal?.publikasi) ? k.proposal.publikasi.length : 0,
+            'Jml HKI/Buku': Array.isArray(k.proposal?.hki_dan_buku) ? k.proposal.hki_dan_buku.length : 0,
+          };
+        })
+      );
+      toast.success(`Berhasil mengekspor ${data.length} baris rekap Laporan Akhir`);
+    } catch {
+      toast.error('Gagal mengekspor data Laporan Akhir');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -299,6 +371,24 @@ export default function LaporanAkhirPage() {
     },
   ];
 
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Laporan Akhir Kegiatan Hibah"
+          description="Daftar laporan akhir penelitian dan pengabdian masyarakat."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk mengakses halaman Laporan Akhir SIPPM.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-4 md:space-y-6 animate-fade-in">
       <PageHeader
@@ -310,15 +400,24 @@ export default function LaporanAkhirPage() {
           { label: 'Laporan Akhir' },
         ]}
         action={
-          <Button
-            variant="outline"
-            icon={<Filter size={16} />}
-            onClick={() => setShowFilter(true)}
-            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-            className="font-semibold"
-          >
-            Filter
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => setShowFilter(true)}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -373,6 +472,27 @@ export default function LaporanAkhirPage() {
             value={draft.periode_id}
             onChange={(val) => setDraft((prev) => ({ ...prev, periode_id: val }))}
             options={periodeSelectOptions}
+          />
+          <AsyncSelect
+            label="Program Studi"
+            placeholder="Semua Program Studi..."
+            isClearable
+            value={
+              draft.program_studi_id
+                ? {
+                    value: Number(draft.program_studi_id),
+                    label: draft.program_studi_label || `Prodi #${draft.program_studi_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadProdiOptions}
+            onChange={(opt: any) =>
+              setDraft((prev) => ({
+                ...prev,
+                program_studi_id: opt ? String(opt.value) : '',
+                program_studi_label: opt ? opt.label : '',
+              }))
+            }
           />
           <Select
             label="Jenis Kegiatan"

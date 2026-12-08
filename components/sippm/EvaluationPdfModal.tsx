@@ -9,6 +9,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { ProposalKegiatan } from '@/types/sippm.types';
+import { Button } from '@/components/ui/Button';
 
 export interface EvaluationPdfModalProps {
   isOpen: boolean;
@@ -240,18 +241,22 @@ export function EvaluationPdfModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              type="button"
+              variant="primary"
+              icon={<Printer size={16} />}
               onClick={handlePrint}
-              className="btn btn-sm bg-indigo-600 hover:bg-indigo-700 text-white border-none font-bold flex items-center gap-1.5 px-3"
             >
-              <Printer size={15} /> Cetak / Unduh PDF
-            </button>
-            <button
+              Cetak / Unduh PDF
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
               onClick={onClose}
-              className="btn btn-ghost btn-sm text-slate-400 hover:text-white"
+              className="text-slate-400 hover:text-white"
             >
               <X size={18} />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -365,15 +370,17 @@ export function EvaluationPdfModal({
 
         {/* MODAL FOOTER */}
         <div className="px-6 py-3 bg-white border-t border-slate-200 flex justify-end gap-2 shrink-0">
-          <button onClick={onClose} className="btn btn-secondary btn-sm font-semibold">
+          <Button type="button" variant="outline" onClick={onClose}>
             Tutup Preview
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            icon={<Download size={16} />}
             onClick={handlePrint}
-            className="btn btn-primary btn-sm bg-indigo-600 hover:bg-indigo-700 border-none font-bold flex items-center gap-1.5"
           >
-            <Download size={15} /> Unduh Dokumen PDF
-          </button>
+            Unduh Dokumen PDF
+          </Button>
         </div>
       </div>
     </div>

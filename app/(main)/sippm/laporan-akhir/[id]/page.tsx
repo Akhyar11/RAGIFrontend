@@ -30,6 +30,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
 import { sippmService } from '@/services/sippm.service';
 import type { KontrakKegiatan } from '@/types/sippm.types';
+import { useAuth } from '@/hooks/useAuth';
 
 const uploadSchema = z.object({
   persentase_capaian: z.number().min(0, 'Minimal 0%').max(100, 'Maksimal 100%'),
@@ -50,6 +51,13 @@ function formatRupiah(val: number | string | null | undefined): string {
 export default function DetailLaporanAkhirPage() {
   const params = useParams();
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canUpload =
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.proposal.update');
+  const canVerify =
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.pencairan.verify');
   const kontrakId = Number(params?.id);
 
   const [detail, setDetail] = useState<KontrakKegiatan | null>(null);
@@ -180,7 +188,7 @@ export default function DetailLaporanAkhirPage() {
             variant="outline"
             icon={<ArrowLeft size={16} />}
             onClick={() => router.push('/sippm/laporan-akhir')}
-            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+            style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
           >
             Kembali
           </Button>
@@ -699,6 +707,7 @@ export default function DetailLaporanAkhirPage() {
               )}
             </div>
 
+            {canUpload && (
             <form onSubmit={handleSubmit(onSubmitUpload)} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Input
@@ -754,8 +763,15 @@ export default function DetailLaporanAkhirPage() {
                 </Button>
               </div>
             </form>
+            )}
 
-            {laporanAkhir && (
+            {!canUpload && !laporanAkhir && (
+              <div className="text-xs text-slate-500">
+                Ketua pengusul belum mengunggah berkas Laporan Akhir.
+              </div>
+            )}
+
+            {laporanAkhir && canVerify && (
               <div className="pt-4 border-t border-slate-100 space-y-3">
                 <div className="text-xs font-bold text-slate-800">Verifikasi Admin UPPM / LPPM</div>
                 <Textarea

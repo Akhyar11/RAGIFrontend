@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Send, Trash2, Layers, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Send, Trash2, Layers, AlertCircle, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
 import { sippmService } from '@/services/sippm.service';
 import type { KontrakKegiatan } from '@/types/sippm.types';
+import { useAuth } from '@/hooks/useAuth';
 
 interface EditableProposalRow {
   kontrak: KontrakKegiatan;
@@ -42,6 +43,11 @@ function formatRupiah(val: number): string {
 function PengajuanPencairanContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { hasPermission } = useAuth();
+  const canCreateBundle =
+    hasPermission('sippm.pencairan.verify') ||
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.proposal.finalize');
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +66,7 @@ function PengajuanPencairanContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (!canCreateBundle) return;
     let active = true;
     const loadFiltered = async () => {
       try {
@@ -130,7 +137,34 @@ function PengajuanPencairanContent() {
     return () => {
       active = false;
     };
-  }, [filterParams]);
+  }, [canCreateBundle, filterParams]);
+
+  if (!canCreateBundle) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Pengajuan Bundle Pencairan Dana ke SIKEU"
+          action={
+            <Button
+              variant="outline"
+              icon={<ArrowLeft size={16} />}
+              onClick={() => router.push('/sippm/pencairan')}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+            >
+              Kembali
+            </Button>
+          }
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Hanya Admin LPPM atau Pengelola Pencairan yang berwenang mengajukan bundle pencairan dana ke SIKEU.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const handleUpdateTermin = (kontrakId: number, terminStr: string) => {
     const termin = Number(terminStr) === 2 ? 2 : 1;
@@ -235,7 +269,7 @@ function PengajuanPencairanContent() {
             variant="outline"
             icon={<ArrowLeft size={16} />}
             onClick={() => router.push('/sippm/pencairan')}
-            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+            style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
           >
             Kembali
           </Button>

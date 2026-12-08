@@ -11,24 +11,32 @@ import {
   Clock,
   ShieldAlert,
   FileSearch,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { KontrakKegiatan } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
 
 interface FilterDraft {
   search: string;
+  periode_id: string;
+  periode_label: string;
+  program_studi_id: string;
+  program_studi_label: string;
   jenis_kegiatan: string;
   status_spk: string;
   sort_by: string;
@@ -37,6 +45,10 @@ interface FilterDraft {
 
 const DEFAULT_FILTER: FilterDraft = {
   search: '',
+  periode_id: '',
+  periode_label: '',
+  program_studi_id: '',
+  program_studi_label: '',
   jenis_kegiatan: '',
   status_spk: '',
   sort_by: 'created_at',
@@ -58,6 +70,10 @@ export default function KontrakPage() {
 
   const canRead =
     hasPermission('sippm.kontrak.read') || hasPermission('sippm.kontrak.manage');
+  const canUploadScan =
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.kontrak.manage') ||
+    hasPermission('sippm.proposal.update');
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<KontrakKegiatan[]>([]);
@@ -74,11 +90,38 @@ export default function KontrakPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [appliedFilter, setAppliedFilter] = useState<FilterDraft>(DEFAULT_FILTER);
   const [draftFilter, setDraftFilter] = useState<FilterDraft>(DEFAULT_FILTER);
+  const [exporting, setExporting] = useState(false);
 
   // Upload Scan Kontrak Modal state
   const [uploadTarget, setUploadTarget] = useState<KontrakKegiatan | null>(null);
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  const loadPeriodeOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.indexPeriode({ search: search || undefined, per_page: 50 });
+      const list = Array.isArray(res?.data) ? res.data : (res?.data?.data || []);
+      return list.map((p: any) => ({
+        value: p.id,
+        label: `${p.tahun_anggaran} - ${p.nama_gelombang || p.nama_periode || ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const loadProdiOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.getProgramStudiReference(search || undefined);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return list.map((pr: any) => ({
+        value: pr.id,
+        label: `${pr.kode_prodi ? `${pr.kode_prodi} - ` : ''}${pr.nama}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   const fetchKontrak = useCallback(async () => {
     if (!canRead) return;
@@ -88,6 +131,8 @@ export default function KontrakPage() {
         page,
         per_page: limit,
         search: appliedFilter.search || undefined,
+        periode_id: appliedFilter.periode_id || undefined,
+        program_studi_id: appliedFilter.program_studi_id || undefined,
         jenis_kegiatan: appliedFilter.jenis_kegiatan || undefined,
         status_spk: appliedFilter.status_spk || undefined,
         sort_by: appliedFilter.sort_by,
@@ -104,6 +149,47 @@ export default function KontrakPage() {
       setLoading(false);
     }
   }, [canRead, page, limit, appliedFilter]);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const data = await fetchAllPaginated<KontrakKegiatan>(sippmService.indexKontrak, {
+        search: appliedFilter.search || undefined,
+        periode_id: appliedFilter.periode_id || undefined,
+        program_studi_id: appliedFilter.program_studi_id || undefined,
+        jenis_kegiatan: appliedFilter.jenis_kegiatan || undefined,
+        status_spk: appliedFilter.status_spk || undefined,
+        sort_by: appliedFilter.sort_by,
+        sort_order: appliedFilter.sort_order,
+      });
+      if (data.length === 0) {
+        toast.error('Tidak ada data kontrak sesuai filter untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'kontrak_hibah_sippm',
+        'Kontrak Hibah',
+        data.map((k: any, idx: number) => ({
+          No: idx + 1,
+          'Nomor Kontrak': k.nomor_kontrak || '-',
+          'Kode Proposal': k.proposal?.kode_proposal || '-',
+          'Judul Proposal': k.proposal?.judul || '-',
+          Jenis: k.proposal?.jenis_kegiatan === 'pengabdian' ? 'Pengabdian' : 'Penelitian',
+          'Ketua Peneliti': k.proposal?.ketua_pegawai?.nama_lengkap || k.proposal?.ketua?.nama_lengkap || '-',
+          'Program Studi': k.proposal?.program_studi?.nama || '-',
+          'Nilai Kontrak (Rp)': Number(k.dana_disetujui ?? 0),
+          'Tgl Mulai': k.tgl_mulai || '-',
+          'Tgl Selesai': k.tgl_selesai || '-',
+          'Status SPK': k.status_spk_label || k.status_spk || '-',
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${data.length} data kontrak hibah`);
+    } catch {
+      toast.error('Gagal mengekspor data kontrak hibah');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchKontrak();
@@ -251,15 +337,18 @@ export default function KontrakPage() {
             icon: <FileText size={14} />,
             onClick: () => handleOpenKontrakPdf(row.id),
           },
-          {
+        ];
+
+        if (canUploadScan) {
+          items.push({
             label: 'Upload Scan Kontrak',
             icon: <Upload size={14} />,
             onClick: () => {
               setUploadTarget(row);
               setScanFile(null);
             },
-          },
-        ];
+          });
+        }
 
         if (hasScan) {
           items.push({
@@ -306,21 +395,30 @@ export default function KontrakPage() {
         title="Kontrak Penelitian & Pengabdian"
         description="Proposal yang telah lolos evaluasi LPPM otomatis masuk ke halaman ini beserta dokumen Surat Perjanjian Kontrak."
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<Filter size={16} />}
-            style={{
-              borderColor: 'var(--module-primary, #0d9488)',
-              color: 'var(--module-primary, #0d9488)',
-            }}
-            onClick={() => {
-              setDraftFilter(appliedFilter);
-              setShowFilter(true);
-            }}
-          >
-            Filter
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{
+                borderColor: 'var(--module-primary, #0d9488)',
+                color: 'var(--module-primary, #0d9488)',
+              }}
+              onClick={() => {
+                setDraftFilter(appliedFilter);
+                setShowFilter(true);
+              }}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -352,8 +450,8 @@ export default function KontrakPage() {
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
             <Button
-              variant="secondary"
-              size="sm"
+              variant="outline"
+              icon={<RotateCcw size={14} />}
               onClick={() => {
                 setPage(1);
                 setDraftFilter(DEFAULT_FILTER);
@@ -364,7 +462,7 @@ export default function KontrakPage() {
               Reset
             </Button>
             <Button
-              size="sm"
+              variant="primary"
               onClick={() => {
                 setPage(1);
                 setAppliedFilter({ ...draftFilter });
@@ -400,13 +498,58 @@ export default function KontrakPage() {
             }
           />
 
+          <AsyncSelect
+            label="Periode / Gelombang Hibah"
+            placeholder="Semua Periode..."
+            isClearable
+            value={
+              draftFilter.periode_id
+                ? {
+                    value: Number(draftFilter.periode_id),
+                    label: draftFilter.periode_label || `Periode #${draftFilter.periode_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadPeriodeOptions}
+            onChange={(opt: any) =>
+              setDraftFilter((prev) => ({
+                ...prev,
+                periode_id: opt ? String(opt.value) : '',
+                periode_label: opt ? opt.label : '',
+              }))
+            }
+          />
+
+          <AsyncSelect
+            label="Program Studi"
+            placeholder="Semua Program Studi..."
+            isClearable
+            value={
+              draftFilter.program_studi_id
+                ? {
+                    value: Number(draftFilter.program_studi_id),
+                    label: draftFilter.program_studi_label || `Prodi #${draftFilter.program_studi_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadProdiOptions}
+            onChange={(opt: any) =>
+              setDraftFilter((prev) => ({
+                ...prev,
+                program_studi_id: opt ? String(opt.value) : '',
+                program_studi_label: opt ? opt.label : '',
+              }))
+            }
+          />
+
           <Select
-            label="Status Upload Scan"
+            label="Status Upload Scan SPK"
             value={draftFilter.status_spk}
             options={[
               { value: '', label: 'Semua Status' },
               { value: 'pending', label: 'Belum Upload Scan' },
               { value: 'uploaded', label: 'Sudah Upload Scan' },
+              { value: 'approved', label: 'Scan Disetujui (Approved)' },
             ]}
             onChange={(val: any) =>
               setDraftFilter((prev) => ({
@@ -424,6 +567,8 @@ export default function KontrakPage() {
                 { value: 'created_at', label: 'Tanggal Kontrak' },
                 { value: 'nomor_kontrak', label: 'Nomor Kontrak' },
                 { value: 'dana_disetujui', label: 'Nilai Kontrak' },
+                { value: 'tgl_mulai', label: 'Tanggal Mulai' },
+                { value: 'status_spk', label: 'Status SPK' },
               ]}
               onChange={(val: any) =>
                 setDraftFilter((prev) => ({

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Filter, Layers, ShieldAlert, Edit, Trash2, FileText } from 'lucide-react';
+import { Plus, Filter, Layers, ShieldAlert, Edit, Trash2, FileText, RotateCcw } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -35,6 +35,8 @@ export default function MasterSkemaPage() {
   const { hasPermission } = useAuth();
   const canRead = hasPermission('sippm.skema.read') || hasPermission('sippm.skema.manage');
   const canCreate = hasPermission('sippm.skema.create') || hasPermission('sippm.skema.manage');
+  const canUpdate = hasPermission('sippm.skema.update') || hasPermission('sippm.skema.manage');
+  const canDelete = hasPermission('sippm.skema.delete') || hasPermission('sippm.skema.manage');
 
   const [loading, setLoading] = useState(true);
   const [skemaList, setSkemaList] = useState<SkemaKegiatan[]>([]);
@@ -45,6 +47,7 @@ export default function MasterSkemaPage() {
   const [search, setSearch] = useState('');
   const [filterJenis, setFilterJenis] = useState('');
   const [filterSumberDana, setFilterSumberDana] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -83,6 +86,7 @@ export default function MasterSkemaPage() {
         search: search || undefined,
         jenis_kegiatan: filterJenis || undefined,
         sumber_dana: filterSumberDana || undefined,
+        is_active: filterStatus || undefined,
         orderBy: filterOrderBy,
         orderDir: filterOrderDir,
       };
@@ -108,7 +112,7 @@ export default function MasterSkemaPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, search, filterJenis, filterSumberDana, filterOrderBy, filterOrderDir]);
+  }, [canRead, page, limit, search, filterJenis, filterSumberDana, filterStatus, filterOrderBy, filterOrderDir]);
 
   useEffect(() => {
     fetchSkema();
@@ -249,19 +253,22 @@ export default function MasterSkemaPage() {
       label: 'Aksi',
       align: 'right',
       render: (row) => {
-        const menuItems: DropdownMenuItem[] = [
-          {
+        const menuItems: DropdownMenuItem[] = [];
+        if (canUpdate) {
+          menuItems.push({
             label: 'Edit Skema',
             icon: <Edit size={14} />,
             onClick: () => handleOpenEditModal(row),
-          },
-          {
+          });
+        }
+        if (canDelete) {
+          menuItems.push({
             label: 'Hapus Skema',
             icon: <Trash2 size={14} />,
             variant: 'danger',
             onClick: () => handleDelete(row.id),
-          },
-        ];
+          });
+        }
 
         return (
           <div className="flex justify-end">
@@ -300,6 +307,7 @@ export default function MasterSkemaPage() {
             <Button
               variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
             >
               Filter
@@ -379,6 +387,20 @@ export default function MasterSkemaPage() {
             ]}
           />
 
+          <Select
+            label="Filter Status"
+            value={filterStatus}
+            onChange={(val) => {
+              setFilterStatus(val);
+              setPage(1);
+            }}
+            options={[
+              { value: '', label: 'Semua Status' },
+              { value: 'true', label: 'Aktif' },
+              { value: 'false', label: 'Non-Aktif' },
+            ]}
+          />
+
           <hr className="my-2" />
 
           {/* Grid 2 Kolom Sorting */}
@@ -391,7 +413,10 @@ export default function MasterSkemaPage() {
                 { value: 'created_at', label: 'Tanggal Dibuat' },
                 { value: 'kode_skema', label: 'Kode Skema' },
                 { value: 'nama_skema', label: 'Nama Skema' },
+                { value: 'jenis_kegiatan', label: 'Jenis Kegiatan' },
+                { value: 'sumber_dana', label: 'Sumber Dana' },
                 { value: 'maksimal_dana', label: 'Maksimal Dana' },
+                { value: 'is_active', label: 'Status' },
               ]}
             />
 
@@ -404,6 +429,28 @@ export default function MasterSkemaPage() {
                 { value: 'asc', label: 'Maju (ASC)' },
               ]}
             />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={14} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('');
+                setFilterSumberDana('');
+                setFilterStatus('');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button variant="primary" onClick={() => setShowFilter(false)}>
+              Terapkan
+            </Button>
           </div>
         </div>
       </Drawer>

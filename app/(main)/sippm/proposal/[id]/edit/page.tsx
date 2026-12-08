@@ -50,7 +50,6 @@ export default function EditProposalPage({ params }: { params: Promise<{ id: str
           action={
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
@@ -79,7 +78,6 @@ export default function EditProposalPage({ params }: { params: Promise<{ id: str
           action={
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}

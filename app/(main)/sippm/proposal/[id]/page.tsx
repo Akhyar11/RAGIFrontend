@@ -37,7 +37,9 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
   const canRead = hasPermission('sippm.proposal.read') || hasPermission('sippm.proposal.manage');
   const canEdit =
     hasPermission('sippm.proposal.update') ||
-    hasPermission('sippm.proposal.create') ||
+    hasPermission('sippm.proposal.manage');
+  const canSubmit =
+    hasPermission('sippm.proposal.submit') ||
     hasPermission('sippm.proposal.manage');
 
   const [proposal, setProposal] = useState<ProposalKegiatan | null>(null);
@@ -94,7 +96,6 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
           action={
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
@@ -123,7 +124,6 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
           action={
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
@@ -146,7 +146,6 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
           action={
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
@@ -172,7 +171,6 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
           <div className="flex gap-2 items-center">
             <Button
               variant="outline"
-              size="sm"
               icon={<ArrowLeft size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
@@ -180,19 +178,18 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
               Kembali
             </Button>
             {isEditable && canEdit && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={<Edit size={16} />}
-                  onClick={() => router.push(`/sippm/proposal/${proposal.id}/edit`)}
-                >
-                  Edit Proposal
-                </Button>
-                <Button size="sm" icon={<Send size={16} />} onClick={() => setShowSubmitConfirm(true)}>
-                  Ajukan ke LPPM
-                </Button>
-              </>
+              <Button
+                variant="outline"
+                icon={<Edit size={16} />}
+                onClick={() => router.push(`/sippm/proposal/${proposal.id}/edit`)}
+              >
+                Edit Proposal
+              </Button>
+            )}
+            {isEditable && canSubmit && (
+              <Button icon={<Send size={16} />} onClick={() => setShowSubmitConfirm(true)}>
+                Ajukan ke LPPM
+              </Button>
             )}
           </div>
         }

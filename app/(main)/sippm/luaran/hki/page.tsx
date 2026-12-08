@@ -18,11 +18,14 @@ import {
   Check,
   X,
   CloudDownload,
+  ShieldAlert,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -31,6 +34,7 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { HkiDanBuku, StatusVerifikasiLuaran } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
@@ -56,8 +60,13 @@ type HkiFormValues = z.infer<typeof hkiSchema>;
 
 export default function HkiRegistryPage() {
   const router = useRouter();
-  const { hasPermission } = useAuth();
-  const canPullSister = hasPermission('sippm.luaran.create');
+  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const canRead = hasPermission('sippm.luaran.read');
+  const canCreate = hasPermission('sippm.luaran.create');
+  const canVerify = hasPermission('sippm.luaran.verify');
+  const canPullSister = canCreate;
+  const canSyncAllSister =
+    isAdmin || isSuperAdmin || hasRole('admin_lppm') || canVerify;
   const [hkiList, setHkiList] = useState<HkiDanBuku[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -77,10 +86,22 @@ export default function HkiRegistryPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterJenisLuaran, setFilterJenisLuaran] = useState('');
+  const [appliedJenisLuaran, setAppliedJenisLuaran] = useState('');
+  const [filterVerified, setFilterVerified] = useState('');
+  const [appliedVerified, setAppliedVerified] = useState('');
+  const [filterSumber, setFilterSumber] = useState('');
+  const [appliedSumber, setAppliedSumber] = useState('');
+  const [filterTahun, setFilterTahun] = useState('');
+  const [appliedTahun, setAppliedTahun] = useState('');
+  const [filterDosenId, setFilterDosenId] = useState('');
+  const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
+  const [appliedDosenId, setAppliedDosenId] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState('desc');
   const [appliedOrderBy, setAppliedOrderBy] = useState('created_at');
   const [appliedOrderDir, setAppliedOrderDir] = useState('desc');
+  const [exporting, setExporting] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -108,15 +129,38 @@ export default function HkiRegistryPage() {
 
   const selectedKategori = watch('kategori_hki');
 
+  const buildHkiFilterParams = useCallback(() => ({
+    search: appliedSearch || undefined,
+    jenis_luaran: appliedJenisLuaran || undefined,
+    is_verified_lppm: appliedVerified || undefined,
+    sumber_sinkronisasi: appliedSumber || undefined,
+    tahun: appliedTahun || undefined,
+    pegawai_id: canSyncAllSister && appliedDosenId ? appliedDosenId : undefined,
+    sort_by: appliedOrderBy,
+    sort_order: appliedOrderDir,
+  }), [appliedSearch, appliedJenisLuaran, appliedVerified, appliedSumber, appliedTahun, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
+
+  const loadDosenOptions = useCallback(async (q: string) => {
+    try {
+      const res = await sippmService.getDosenReference(q || undefined);
+      const list = Array.isArray(res.data) ? res.data : [];
+      return list.map((d: any) => ({
+        value: String(d.id),
+        label: `${d.nama_lengkap}${d.nidn ? ` (${d.nidn})` : ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
   const fetchHki = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const res = await sippmService.indexHki({
         page,
         per_page: limit,
-        search: appliedSearch || undefined,
-        sort_by: appliedOrderBy,
-        sort_order: appliedOrderDir,
+        ...buildHkiFilterParams(),
       });
       const payload = res?.data as
         | HkiDanBuku[]
@@ -163,7 +207,7 @@ export default function HkiRegistryPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, appliedSearch, appliedOrderBy, appliedOrderDir]);
+  }, [canRead, page, limit, buildHkiFilterParams]);
 
   useEffect(() => {
     fetchHki();
@@ -172,6 +216,11 @@ export default function HkiRegistryPage() {
   // Apply Filter Handler
   const handleApplyFilter = () => {
     setAppliedSearch(search);
+    setAppliedJenisLuaran(filterJenisLuaran);
+    setAppliedVerified(filterVerified);
+    setAppliedSumber(filterSumber);
+    setAppliedTahun(filterTahun);
+    setAppliedDosenId(filterDosenId);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
     setPage(1);
@@ -182,12 +231,57 @@ export default function HkiRegistryPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
+    setFilterJenisLuaran('');
+    setAppliedJenisLuaran('');
+    setFilterVerified('');
+    setAppliedVerified('');
+    setFilterSumber('');
+    setAppliedSumber('');
+    setFilterTahun('');
+    setAppliedTahun('');
+    setFilterDosenId('');
+    setSelectedDosenOption(null);
+    setAppliedDosenId('');
     setFilterOrderBy('created_at');
     setFilterOrderDir('desc');
     setAppliedOrderBy('created_at');
     setAppliedOrderDir('desc');
     setPage(1);
     setShowFilter(false);
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const data = await fetchAllPaginated<HkiDanBuku>(
+        sippmService.indexHki,
+        buildHkiFilterParams()
+      );
+      if (data.length === 0) {
+        toast.error('Tidak ada data HKI & Buku untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'portofolio_hki_buku_sippm',
+        'HKI dan Buku',
+        data.map((h: any, idx: number) => ({
+          No: idx + 1,
+          'Judul Karya': h.judul || h.judul_hki || '-',
+          Pengusul: h.pegawai?.nama_lengkap || '-',
+          'Jenis Luaran': h.jenis_luaran || h.kategori_hki || '-',
+          'Nomor Pencatatan / ISBN': h.nomor_pencatatan_isbn || h.nomor_pendaftaran || '-',
+          'Penerbit / Lembaga': h.penerbit_lembaga || '-',
+          'Tgl Terbit / Catat': h.tgl_terbit_catat || '-',
+          'Sumber Data': h.sumber_sinkronisasi || 'manual',
+          'Status Verifikasi LPPM': h.is_verified_lppm ? 'Terverifikasi' : 'Menunggu',
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${data.length} data HKI & Buku ke Excel`);
+    } catch {
+      toast.error('Gagal mengekspor data HKI & Buku');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const onSubmit = async (data: HkiFormValues) => {
@@ -320,7 +414,7 @@ export default function HkiRegistryPage() {
           <div className="flex justify-end">
             <DropdownMenu
               items={[
-                ...(isPending
+                ...(isPending && canVerify
                   ? [
                       {
                         label: 'Setujui Verifikasi HKI',
@@ -342,6 +436,24 @@ export default function HkiRegistryPage() {
     },
   ];
 
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Registry HKI, Paten & Intellectual Property"
+          description="Pendataan Kekayaan Intelektual, Hak Cipta, Paten, Merek, Desain Industri & Buku Ajar Dosen."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk melihat portofolio HKI &amp; Paten SIPPM.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header (Atomic Standard) */}
@@ -360,27 +472,35 @@ export default function HkiRegistryPage() {
                 variant="outline"
                 icon={<CloudDownload size={16} />}
                 onClick={() => setIsSisterModalOpen(true)}
-                className="font-bold"
               >
                 Tarik SISTER
               </Button>
             )}
             <Button
               variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
-              className="font-bold"
             >
               Filter
             </Button>
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => setIsModalOpen(true)}
-              className="font-bold"
-            >
-              Registrasi HKI Baru
-            </Button>
+            {canCreate && (
+              <Button
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                Registrasi HKI Baru
+              </Button>
+            )}
           </div>
         }
       />
@@ -406,10 +526,71 @@ export default function HkiRegistryPage() {
       >
         <div className="space-y-4">
           <Input
-            label="Cari Judul HKI / Paten / Kategori"
-            placeholder="Ketik judul HKI atau kategori..."
+            label="Cari Judul / No. Pencatatan / Penerbit / Pengusul"
+            placeholder="Ketik judul HKI, nomor sertifikat/ISBN, atau nama dosen..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+          />
+
+          {canSyncAllSister && (
+            <AsyncSelect
+              label="Dosen / Pengusul"
+              placeholder="Semua Dosen..."
+              isClearable
+              loadOptions={loadDosenOptions}
+              value={selectedDosenOption}
+              onChange={(opt: any) => {
+                setSelectedDosenOption(opt);
+                setFilterDosenId(opt ? String(opt.value) : '');
+              }}
+            />
+          )}
+
+          <Select
+            label="Jenis HKI / Buku"
+            value={filterJenisLuaran}
+            onChange={(val) => setFilterJenisLuaran(val)}
+            options={[
+              { value: '', label: 'Semua Jenis Karya' },
+              { value: 'hak_cipta', label: 'Hak Cipta' },
+              { value: 'paten', label: 'Paten / Paten Sederhana' },
+              { value: 'desain_industri', label: 'Desain Industri' },
+              { value: 'rahasia_dagang', label: 'Rahasia Dagang' },
+              { value: 'buku_ajar', label: 'Buku Ajar' },
+              { value: 'buku_monograf', label: 'Buku Monograf' },
+              { value: 'book_chapter', label: 'Book Chapter' },
+            ]}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              label="Status Verifikasi LPPM"
+              value={filterVerified}
+              onChange={(val) => setFilterVerified(val)}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'verified', label: 'Terverifikasi LPPM' },
+                { value: 'pending', label: 'Menunggu Validasi' },
+              ]}
+            />
+
+            <Select
+              label="Sumber Data"
+              value={filterSumber}
+              onChange={(val) => setFilterSumber(val)}
+              options={[
+                { value: '', label: 'Semua Sumber' },
+                { value: 'sister', label: 'Sinkronisasi SISTER' },
+                { value: 'manual', label: 'Input Manual' },
+              ]}
+            />
+          </div>
+
+          <Input
+            label="Tahun Pencatatan / Terbit"
+            placeholder="Contoh: 2025 atau 2026"
+            value={filterTahun}
+            onChange={(e) => setFilterTahun(e.target.value)}
           />
 
           <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
@@ -421,8 +602,12 @@ export default function HkiRegistryPage() {
               onChange={(val) => setFilterOrderBy(val)}
               options={[
                 { value: 'created_at', label: 'Tanggal Input' },
-                { value: 'judul', label: 'Judul HKI' },
+                { value: 'judul', label: 'Judul Karya' },
+                { value: 'jenis_luaran', label: 'Jenis HKI / Buku' },
+                { value: 'nomor_pencatatan_isbn', label: 'Nomor Pencatatan' },
+                { value: 'penerbit_lembaga', label: 'Penerbit / Lembaga' },
                 { value: 'tgl_terbit_catat', label: 'Tanggal Pencatatan' },
+                { value: 'is_verified_lppm', label: 'Status Verifikasi' },
                 { value: 'synced_at', label: 'Waktu Sync SISTER' },
                 { value: 'id', label: 'ID HKI' },
               ]}
@@ -538,7 +723,6 @@ export default function HkiRegistryPage() {
               type="submit"
               variant="primary"
               isLoading={submitting}
-              className="font-bold"
             >
               Simpan HKI &amp; Paten
             </Button>
@@ -551,6 +735,7 @@ export default function HkiRegistryPage() {
         onClose={() => setIsSisterModalOpen(false)}
         type="hki"
         onSuccess={fetchHki}
+        canSyncAll={canSyncAllSister}
       />
     </div>
   );

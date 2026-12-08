@@ -50,7 +50,7 @@ export function SimpleMasterCrudPanel({
   externalCreateSignal,
 }: SimpleMasterCrudPanelProps) {
   const { hasPermission } = useAuth();
-  const canRead = hasPermission('sippm.master.read') || hasPermission('sippm.proposal.read');
+  const canRead = hasPermission('sippm.master.read');
   const canCreate = hasPermission('sippm.master.create');
   const canUpdate = hasPermission('sippm.master.update');
   const canDelete = hasPermission('sippm.master.delete');

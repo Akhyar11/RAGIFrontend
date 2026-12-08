@@ -8,18 +8,23 @@ import {
   Filter,
   Eye,
   RotateCcw,
+  ShieldAlert,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { KontrakKegiatan, PencairanDanaHibah, PeriodeHibah } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
+import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 const JENIS_KEGIATAN_OPTIONS = [
@@ -36,10 +41,19 @@ const STATUS_PENCAIRAN_OPTIONS = [
   { value: 'sudah_dicairkan', label: 'Sudah Dicairkan' },
 ];
 
+const TERMIN_OPTIONS = [
+  { value: '', label: 'Semua Termin' },
+  { value: '1', label: 'Termin 1 (70%)' },
+  { value: '2', label: 'Termin 2 (30%)' },
+];
+
 interface FilterState {
   periode_id: string;
+  program_studi_id: string;
+  program_studi_label: string;
   jenis_kegiatan: string;
   status_pencairan: string;
+  termin_ke: string;
   search: string;
   sort_by: string;
   sort_dir: 'asc' | 'desc';
@@ -47,8 +61,11 @@ interface FilterState {
 
 const DEFAULT_FILTER: FilterState = {
   periode_id: '',
+  program_studi_id: '',
+  program_studi_label: '',
   jenis_kegiatan: '',
   status_pencairan: '',
+  termin_ke: '',
   search: '',
   sort_by: 'created_at',
   sort_dir: 'desc',
@@ -121,6 +138,17 @@ function renderTerminStatus(
 
 export default function PencairanPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canRead =
+    hasPermission('sippm.pencairan.read') ||
+    hasPermission('sippm.kontrak.read') ||
+    hasPermission('sippm.proposal.read') ||
+    hasPermission('sippm.pencairan.verify');
+  const canCreateBundle =
+    hasPermission('sippm.pencairan.verify') ||
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.proposal.finalize');
+
   const [kontrakList, setKontrakList] = useState<KontrakKegiatan[]>([]);
   const [periodeList, setPeriodeList] = useState<PeriodeHibah[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,6 +167,20 @@ export default function PencairanPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
   const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
+  const [exporting, setExporting] = useState(false);
+
+  const loadProdiOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.getProgramStudiReference(search || undefined);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return list.map((pr: any) => ({
+        value: pr.id,
+        label: `${pr.kode_prodi ? `${pr.kode_prodi} - ` : ''}${pr.nama}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   useEffect(() => {
     sippmService
@@ -153,14 +195,17 @@ export default function PencairanPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const res = await sippmService.indexPencairan({
         page,
         per_page: limit,
         periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
         jenis_kegiatan: applied.jenis_kegiatan || undefined,
         status_pencairan: applied.status_pencairan || undefined,
+        termin_ke: applied.termin_ke || undefined,
         search: applied.search || undefined,
         sort_by: applied.sort_by,
         sort_dir: applied.sort_dir,
@@ -176,7 +221,55 @@ export default function PencairanPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, applied]);
+  }, [canRead, page, limit, applied]);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const rows = await fetchAllPaginated<KontrakKegiatan>(sippmService.indexPencairan, {
+        periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
+        jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_pencairan: applied.status_pencairan || undefined,
+        termin_ke: applied.termin_ke || undefined,
+        search: applied.search || undefined,
+        sort_by: applied.sort_by,
+        sort_dir: applied.sort_dir,
+      });
+      if (rows.length === 0) {
+        toast.error('Tidak ada data pencairan dana untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'pencairan_dana_hibah_sippm',
+        'Pencairan Dana',
+        rows.map((k: any, idx: number) => {
+          const t1 = k.pencairan_dana?.find((p: any) => p.termin_ke === 1);
+          const t2 = k.pencairan_dana?.find((p: any) => p.termin_ke === 2);
+          return {
+            No: idx + 1,
+            'Nomor Kontrak': k.nomor_kontrak || '-',
+            'Kode Proposal': k.proposal?.kode_proposal || '-',
+            'Judul Proposal': k.proposal?.judul || '-',
+            'Ketua Peneliti': k.proposal?.ketua_pegawai?.nama_lengkap || '-',
+            'Program Studi': k.proposal?.program_studi?.nama || '-',
+            'Total Dana (Rp)': Number(k.dana_disetujui ?? 0),
+            'Nominal Termin 1 (Rp)': Number(t1?.nominal ?? 0),
+            'Status Termin 1': t1?.status_termin || t1?.status || 'belum_diajukan',
+            'Tgl Cair T1': t1?.tgl_cair || '-',
+            'Nominal Termin 2 (Rp)': Number(t2?.nominal ?? 0),
+            'Status Termin 2': t2?.status_termin || t2?.status || 'menunggu',
+            'Tgl Cair T2': t2?.tgl_cair || '-',
+          };
+        })
+      );
+      toast.success(`Berhasil mengekspor ${rows.length} baris rekap pencairan dana`);
+    } catch {
+      toast.error('Gagal mengekspor data pencairan dana');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -334,6 +427,24 @@ export default function PencairanPage() {
     },
   ];
 
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Pencairan Dana Hibah"
+          description="Pantau status pencairan dana Termin 1 (70%) & Termin 2 (30%) per kontrak hibah."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk melihat halaman Pencairan Dana SIPPM.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-4 md:space-y-6 animate-fade-in">
       <PageHeader
@@ -348,21 +459,29 @@ export default function PencairanPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
-              style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-              className="font-semibold"
             >
               Filter
             </Button>
-            <Button
-              variant="primary"
-              icon={<Send size={16} />}
-              onClick={handleGoToPengajuanBundle}
-              className="font-semibold"
-            >
-              Pengajuan Pencairan Dana
-            </Button>
+            {canCreateBundle && (
+              <Button
+                variant="primary"
+                icon={<Send size={16} />}
+                onClick={handleGoToPengajuanBundle}
+              >
+                Pengajuan Pencairan Dana
+              </Button>
+            )}
           </div>
         }
       />
@@ -409,6 +528,35 @@ export default function PencairanPage() {
             value={draft.jenis_kegiatan}
             onChange={(val) => setDraft((prev) => ({ ...prev, jenis_kegiatan: val }))}
             options={JENIS_KEGIATAN_OPTIONS}
+          />
+
+          <AsyncSelect
+            label="Program Studi"
+            placeholder="Semua Program Studi..."
+            isClearable
+            value={
+              draft.program_studi_id
+                ? {
+                    value: Number(draft.program_studi_id),
+                    label: draft.program_studi_label || `Prodi #${draft.program_studi_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadProdiOptions}
+            onChange={(opt: any) =>
+              setDraft((prev) => ({
+                ...prev,
+                program_studi_id: opt ? String(opt.value) : '',
+                program_studi_label: opt ? opt.label : '',
+              }))
+            }
+          />
+
+          <Select
+            label="Termin Pencairan"
+            value={draft.termin_ke}
+            onChange={(val) => setDraft((prev) => ({ ...prev, termin_ke: val }))}
+            options={TERMIN_OPTIONS}
           />
 
           <Select

@@ -1,4 +1,54 @@
 import React from 'react';
+import { MODULE_LABELS, getCurrentDomainContext } from './domain';
+import { DEFAULT_MODULE_CODE, ROUTES, SYSTEM_MODULES, TENANT_DEFAULT } from './constants';
+
+/**
+ * Resolves the active module code consistently across path-based routing (localhost dev)
+ * and subdomain-based multi-tenant routing (e.g., sippm.polinus.cloud at pathname '/').
+ */
+export function resolveActiveModuleCode({
+  pathname,
+  tenantModule,
+  knownCodes = [],
+  lastActiveModule,
+}: {
+  pathname: string;
+  tenantModule?: string;
+  knownCodes?: string[];
+  lastActiveModule?: string | null;
+}): string {
+  const firstSegment = pathname.split('/').filter(Boolean)[0]?.toLowerCase() || '';
+  const tenantLower = (tenantModule || '').trim().toLowerCase();
+  const domainCtx = getCurrentDomainContext();
+  const knownSet = new Set<string>([
+    ...knownCodes.map((c) => c.toLowerCase()),
+    ...SYSTEM_MODULES.map((m) => m.value.toLowerCase()),
+    ...Object.keys(MODULE_LABELS).map((k) => k.toLowerCase()),
+    'admin',
+    'dashboard',
+    'sso',
+  ]);
+
+  if (firstSegment && firstSegment !== 'profile' && firstSegment !== 'dashboard') {
+    if (knownSet.has(firstSegment) || (tenantLower && tenantLower !== TENANT_DEFAULT && firstSegment === tenantLower)) {
+      return firstSegment;
+    }
+  }
+
+  if (domainCtx.moduleSlug) {
+    return domainCtx.moduleSlug.toLowerCase();
+  }
+
+  if (tenantLower && tenantLower !== TENANT_DEFAULT) {
+    return tenantLower;
+  }
+
+  if (pathname.startsWith(ROUTES.PROFILE) && lastActiveModule) {
+    return lastActiveModule.toLowerCase();
+  }
+
+  return DEFAULT_MODULE_CODE;
+}
 
 /**
  * Normalizes hex color string to 6-character format without hash.

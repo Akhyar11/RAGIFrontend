@@ -22,6 +22,8 @@ import {
   Save,
   Filter,
   RotateCcw,
+  ShieldAlert,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -34,6 +36,8 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { simpegService } from '@/services/simpeg.service';
 import { sippmService } from '@/services/sippm.service';
+import { exportSippmExcel } from '@/lib/sippm/export';
+import { useAuth } from '@/hooks/useAuth';
 import type { UnitKerja } from '@/types/simpeg.types';
 import type { Iku5StandardProdi } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -54,6 +58,9 @@ type IkuStandardFormValues = z.infer<typeof ikuStandardSchema>;
 
 export default function Iku5StandardsPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canRead = hasPermission('sippm.iku5.read');
+  const canUpdate = hasPermission('sippm.iku5.update') || hasPermission('sippm.iku5.create');
   const [prodiStandards, setProdiStandards] = useState<Iku5StandardProdi[]>([]);
   const [unitKerjaList, setUnitKerjaList] = useState<UnitKerja[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,10 +81,15 @@ export default function Iku5StandardsPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterTahunAkademik, setFilterTahunAkademik] = useState('2025/2026');
+  const [appliedTahunAkademik, setAppliedTahunAkademik] = useState('2025/2026');
+  const [filterFakultas, setFilterFakultas] = useState('');
+  const [appliedFakultas, setAppliedFakultas] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('nama_prodi');
   const [filterOrderDir, setFilterOrderDir] = useState('asc');
   const [appliedOrderBy, setAppliedOrderBy] = useState('nama_prodi');
   const [appliedOrderDir, setAppliedOrderDir] = useState('asc');
+  const [exporting, setExporting] = useState(false);
 
   // Modal State
   const [selectedProdi, setSelectedProdi] = useState<Iku5StandardProdi | null>(null);
@@ -104,13 +116,14 @@ export default function Iku5StandardsPage() {
   });
 
   const fetchBackendStandards = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const unitRes = await simpegService.getUnitKerjaList();
       const rawUnits = Array.isArray(unitRes.data) ? unitRes.data : (unitRes.data as any)?.data || [];
       setUnitKerjaList(rawUnits);
 
-      const ikuRes = await sippmService.indexIku5Standards({ tahun_akademik: '2025/2026' });
+      const ikuRes = await sippmService.indexIku5Standards({ tahun_akademik: appliedTahunAkademik || undefined, per_page: 100 });
       const rawData = ikuRes.data;
       const backendItems: any[] = Array.isArray(rawData) ? rawData : (rawData as any)?.data || [];
 
@@ -139,7 +152,7 @@ export default function Iku5StandardsPage() {
           target_internal: foundDb ? foundDb.target_buku_isbn : 3,
           target_hki: foundDb ? foundDb.target_hki_paten : 4,
           min_capaian_iku: 100,
-          tahun_akademik: foundDb?.tahun_akademik || '2025/2026',
+          tahun_akademik: foundDb?.tahun_akademik || appliedTahunAkademik || '2025/2026',
         };
       });
 
@@ -159,7 +172,7 @@ export default function Iku5StandardsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit]);
+  }, [canRead, page, limit, appliedTahunAkademik]);
 
   useEffect(() => {
     fetchBackendStandards();
@@ -168,6 +181,8 @@ export default function Iku5StandardsPage() {
   // Apply Filter Handler
   const handleApplyFilter = () => {
     setAppliedSearch(search);
+    setAppliedTahunAkademik(filterTahunAkademik);
+    setAppliedFakultas(filterFakultas);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
     setPage(1);
@@ -178,6 +193,10 @@ export default function Iku5StandardsPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
+    setFilterTahunAkademik('2025/2026');
+    setAppliedTahunAkademik('2025/2026');
+    setFilterFakultas('');
+    setAppliedFakultas('');
     setFilterOrderBy('nama_prodi');
     setFilterOrderDir('asc');
     setAppliedOrderBy('nama_prodi');
@@ -223,11 +242,63 @@ export default function Iku5StandardsPage() {
     }
   };
 
-  const filteredProdi = prodiStandards.filter(
-    (p) =>
-      p.nama_prodi.toLowerCase().includes(appliedSearch.toLowerCase()) ||
-      p.fakultas.toLowerCase().includes(appliedSearch.toLowerCase())
-  );
+  const fakultasOptions = [
+    { value: '', label: 'Semua Fakultas' },
+    ...Array.from(new Set(prodiStandards.map((p) => p.fakultas).filter(Boolean))).map((f) => ({
+      value: f,
+      label: f,
+    })),
+  ];
+
+  const filteredProdi = prodiStandards
+    .filter((p) => {
+      const matchSearch =
+        !appliedSearch ||
+        p.nama_prodi.toLowerCase().includes(appliedSearch.toLowerCase()) ||
+        p.fakultas.toLowerCase().includes(appliedSearch.toLowerCase());
+      const matchFak = !appliedFakultas || p.fakultas === appliedFakultas;
+      return matchSearch && matchFak;
+    })
+    .sort((a, b) => {
+      const dir = appliedOrderDir === 'desc' ? -1 : 1;
+      const va = (a as any)[appliedOrderBy];
+      const vb = (b as any)[appliedOrderBy];
+      if (typeof va === 'number' && typeof vb === 'number') {
+        return (va - vb) * dir;
+      }
+      return String(va || '').localeCompare(String(vb || '')) * dir;
+    });
+
+  const handleExportExcel = async () => {
+    if (filteredProdi.length === 0) {
+      toast.error('Tidak ada data Standar IKU 5 untuk diekspor');
+      return;
+    }
+    try {
+      setExporting(true);
+      await exportSippmExcel(
+        'standar_iku5_prodi',
+        'Standar IKU 5',
+        filteredProdi.map((item, idx) => ({
+          No: idx + 1,
+          'Program Studi': item.nama_prodi,
+          Fakultas: item.fakultas,
+          'Tahun Akademik': item.tahun_akademik,
+          'Target Scopus': item.target_scopus,
+          'Target SINTA': item.target_sinta,
+          'Target Dikti': item.target_dikti,
+          'Target Internal': item.target_internal,
+          'Target HKI': item.target_hki,
+          'Min Capaian (%)': item.min_capaian_iku,
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${filteredProdi.length} baris Standar IKU 5`);
+    } catch {
+      toast.error('Gagal mengekspor data Standar IKU 5');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // DataTable Column Definitions
   const columns: ColumnDef<Iku5StandardProdi>[] = [
@@ -301,19 +372,41 @@ export default function Iku5StandardsPage() {
       align: 'right',
       render: (item: Iku5StandardProdi) => (
         <div className="flex justify-end">
-          <DropdownMenu
-            items={[
-              {
-                label: 'Edit Standar IKU 5',
-                icon: <Edit size={14} className="text-purple-700" />,
-                onClick: () => handleEditModal(item),
-              },
-            ]}
-          />
+          {canUpdate ? (
+            <DropdownMenu
+              items={[
+                {
+                  label: 'Edit Standar IKU 5',
+                  icon: <Edit size={14} className="text-purple-700" />,
+                  onClick: () => handleEditModal(item),
+                },
+              ]}
+            />
+          ) : (
+            <span className="text-2xs text-slate-400">-</span>
+          )}
         </div>
       ),
     },
   ];
+
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Pengaturan Standar Capaian IKU 5 per Program Studi"
+          description="Konfigurasi target luaran Scopus, Sinta, Hibah Dikti/Internal, serta HKI per Program Studi."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk mengakses Standar IKU 5 Prodi.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -327,14 +420,27 @@ export default function Iku5StandardsPage() {
           { label: 'Standar IKU 5' },
         ]}
         action={
-          <Button
-            variant="outline"
-            icon={<Filter size={16} />}
-            onClick={() => setShowFilter(true)}
-            className="font-bold"
-          >
-            Filter
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{
+                borderColor: 'var(--module-primary, #0d9488)',
+                color: 'var(--module-primary, #0d9488)',
+              }}
+              onClick={() => setShowFilter(true)}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -400,6 +506,20 @@ export default function Iku5StandardsPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
 
+          <Input
+            label="Tahun Akademik"
+            placeholder="Contoh: 2025/2026 atau 2026/2027"
+            value={filterTahunAkademik}
+            onChange={(e) => setFilterTahunAkademik(e.target.value)}
+          />
+
+          <Select
+            label="Fakultas / Unit Induk"
+            value={filterFakultas}
+            onChange={(val) => setFilterFakultas(val)}
+            options={fakultasOptions}
+          />
+
           <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
 
           <div className="grid grid-cols-2 gap-4">
@@ -410,6 +530,12 @@ export default function Iku5StandardsPage() {
               options={[
                 { value: 'nama_prodi', label: 'Nama Prodi' },
                 { value: 'fakultas', label: 'Fakultas' },
+                { value: 'target_scopus', label: 'Target Scopus' },
+                { value: 'target_sinta', label: 'Target SINTA' },
+                { value: 'target_dikti', label: 'Target Dikti' },
+                { value: 'target_internal', label: 'Target Internal' },
+                { value: 'target_hki', label: 'Target HKI' },
+                { value: 'min_capaian_iku', label: 'Min Capaian (%)' },
               ]}
             />
             <Select
@@ -513,7 +639,6 @@ export default function Iku5StandardsPage() {
                   type="submit"
                   variant="primary"
                   isLoading={submitting}
-                  className="font-bold"
                 >
                   Simpan Standar IKU 5
                 </Button>

@@ -13,6 +13,8 @@ import {
   FileText,
   Clock,
   AlertCircle,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -26,6 +28,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { ProposalKegiatan, RubrikIndikator } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -35,6 +38,10 @@ type ReviewerStageTab = 'tahap1' | 'tahap2' | 'revisi' | 'tahap3';
 interface FilterDraft {
   search: string;
   jenis_kegiatan: string;
+  periode_id: string;
+  periode_label: string;
+  skema_id: string;
+  skema_label: string;
   program_studi_id: string;
   program_studi_label: string;
   sort_by: string;
@@ -44,6 +51,10 @@ interface FilterDraft {
 const DEFAULT_FILTER: FilterDraft = {
   search: '',
   jenis_kegiatan: '',
+  periode_id: '',
+  periode_label: '',
+  skema_id: '',
+  skema_label: '',
   program_studi_id: '',
   program_studi_label: '',
   sort_by: 'created_at',
@@ -134,6 +145,7 @@ export default function ReviewerEvaluationPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [appliedFilter, setAppliedFilter] = useState<FilterDraft>(DEFAULT_FILTER);
   const [draftFilter, setDraftFilter] = useState<FilterDraft>(DEFAULT_FILTER);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
 
@@ -158,6 +170,8 @@ export default function ReviewerEvaluationPage() {
         per_page: limit,
         search: appliedFilter.search || undefined,
         jenis_kegiatan: appliedFilter.jenis_kegiatan || undefined,
+        periode_id: appliedFilter.periode_id || undefined,
+        skema_id: appliedFilter.skema_id || undefined,
         program_studi_id: appliedFilter.program_studi_id || undefined,
         sort_by: appliedFilter.sort_by,
         sort_dir: appliedFilter.sort_dir,
@@ -341,6 +355,77 @@ export default function ReviewerEvaluationPage() {
     setShowFilter(false);
   };
 
+  const loadPeriodeOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.indexPeriode({ search: search || undefined, per_page: 50 });
+      const rows = Array.isArray(res?.data) ? res.data : (res?.data?.data || []);
+      return rows.map((p: any) => ({
+        value: p.id,
+        label: `${p.tahun_anggaran} - ${p.nama_gelombang || p.nama_periode || ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const loadSkemaOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.indexSkema({ search: search || undefined, per_page: 50 });
+      const rows = Array.isArray(res?.data) ? res.data : (res?.data?.data || []);
+      return rows.map((s: any) => ({
+        value: s.id,
+        label: `${s.kode || s.kode_skema || ''} - ${s.nama || s.nama_skema || ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const rows = await fetchAllPaginated<ProposalKegiatan>(
+        sippmService.getReviewerProposals,
+        {
+          stage: activeTab,
+          search: appliedFilter.search || undefined,
+          jenis_kegiatan: appliedFilter.jenis_kegiatan || undefined,
+          periode_id: appliedFilter.periode_id || undefined,
+          skema_id: appliedFilter.skema_id || undefined,
+          program_studi_id: appliedFilter.program_studi_id || undefined,
+          sort_by: appliedFilter.sort_by,
+          sort_dir: appliedFilter.sort_dir,
+        }
+      );
+      if (rows.length === 0) {
+        toast.error('Tidak ada data evaluasi proposal untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        `evaluasi_reviewer_${activeTab}`,
+        'Evaluasi Reviewer',
+        rows.map((item: any, idx: number) => ({
+          No: idx + 1,
+          'Kode Proposal': item.kode_proposal || `PROP-${item.id}`,
+          'Judul Proposal': item.judul,
+          Jenis: item.jenis_kegiatan === 'pengabdian' ? 'Pengabdian' : 'Penelitian',
+          Skema: item.skema?.nama || item.skema?.nama_skema || '-',
+          Periode: `${item.periode?.tahun_anggaran || ''} ${item.periode?.nama_gelombang || ''}`.trim() || '-',
+          'Ketua Pengusul': item.ketua_pegawai?.nama_lengkap || item.ketua?.nama_lengkap || '-',
+          'Program Studi': item.program_studi?.nama || '-',
+          'Dana Diusulkan (Rp)': Number(item.anggaran_diajukan ?? 0),
+          'Dana Disetujui (Rp)': Number(item.anggaran_disetujui ?? 0),
+          Status: item.status,
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${rows.length} baris evaluasi proposal`);
+    } catch {
+      toast.error('Gagal mengekspor data evaluasi proposal');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const columns: ColumnDef<ProposalKegiatan>[] = [
     {
       key: 'judul',
@@ -494,21 +579,30 @@ export default function ReviewerEvaluationPage() {
         title="Evaluasi Reviewer Proposal"
         description="Proposal yang telah diajukan otomatis masuk ke antrean evaluasi sesuai Program Studi masing-masing."
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<Filter size={16} />}
-            style={{
-              borderColor: 'var(--module-primary, #0d9488)',
-              color: 'var(--module-primary, #0d9488)',
-            }}
-            onClick={() => {
-              setDraftFilter(appliedFilter);
-              setShowFilter(true);
-            }}
-          >
-            Filter
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{
+                borderColor: 'var(--module-primary, #0d9488)',
+                color: 'var(--module-primary, #0d9488)',
+              }}
+              onClick={() => {
+                setDraftFilter(appliedFilter);
+                setShowFilter(true);
+              }}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -634,10 +728,10 @@ export default function ReviewerEvaluationPage() {
         title="Filter Evaluasi Proposal"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="secondary" size="sm" onClick={handleResetFilter}>
+            <Button variant="outline" icon={<RotateCcw size={14} />} onClick={handleResetFilter}>
               Reset
             </Button>
-            <Button size="sm" onClick={handleApplyFilter}>
+            <Button variant="primary" onClick={handleApplyFilter}>
               Terapkan
             </Button>
           </div>
@@ -663,6 +757,50 @@ export default function ReviewerEvaluationPage() {
               setDraftFilter((prev) => ({
                 ...prev,
                 jenis_kegiatan: typeof val === 'object' ? val?.value || '' : String(val || ''),
+              }))
+            }
+          />
+
+          <AsyncSelect
+            label="Periode / Gelombang Hibah"
+            placeholder="Semua Periode Hibah..."
+            isClearable
+            value={
+              draftFilter.periode_id
+                ? {
+                    value: Number(draftFilter.periode_id),
+                    label: draftFilter.periode_label || `Periode #${draftFilter.periode_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadPeriodeOptions}
+            onChange={(opt: any) =>
+              setDraftFilter((prev) => ({
+                ...prev,
+                periode_id: opt ? String(opt.value) : '',
+                periode_label: opt ? opt.label : '',
+              }))
+            }
+          />
+
+          <AsyncSelect
+            label="Skema Kegiatan"
+            placeholder="Semua Skema..."
+            isClearable
+            value={
+              draftFilter.skema_id
+                ? {
+                    value: Number(draftFilter.skema_id),
+                    label: draftFilter.skema_label || `Skema #${draftFilter.skema_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadSkemaOptions}
+            onChange={(opt: any) =>
+              setDraftFilter((prev) => ({
+                ...prev,
+                skema_id: opt ? String(opt.value) : '',
+                skema_label: opt ? opt.label : '',
               }))
             }
           />

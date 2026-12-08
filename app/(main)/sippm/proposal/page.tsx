@@ -15,6 +15,8 @@ import {
   FlaskConical,
   HeartHandshake,
   ArrowRight,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -29,6 +31,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { SippmBadge } from '@/components/sippm/SippmBadge';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { ProposalKegiatan, StatusProposal, JenisKegiatan } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -61,12 +64,29 @@ export default function ProposalListPage() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPeriode, setFilterPeriode] = useState<string>('all');
   const [selectedPeriodeOption, setSelectedPeriodeOption] = useState<any>(null);
+  const [filterSkema, setFilterSkema] = useState<string>('all');
+  const [selectedSkemaOption, setSelectedSkemaOption] = useState<any>(null);
+  const [filterProdi, setFilterProdi] = useState<string>('all');
+  const [selectedProdiOption, setSelectedProdiOption] = useState<any>(null);
   const [filterDosen, setFilterDosen] = useState<string>('all');
   const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
+
+  const buildProposalFilterParams = useCallback(() => ({
+    search: search || undefined,
+    jenis_kegiatan: filterJenis !== 'all' ? (filterJenis as JenisKegiatan) : undefined,
+    status: filterStatus !== 'all' ? (filterStatus as StatusProposal) : undefined,
+    periode_id: filterPeriode !== 'all' ? Number(filterPeriode) : undefined,
+    skema_id: filterSkema !== 'all' ? Number(filterSkema) : undefined,
+    program_studi_id: isLppmAdmin && filterProdi !== 'all' ? Number(filterProdi) : undefined,
+    pegawai_id: isLppmAdmin && filterDosen !== 'all' ? Number(filterDosen) : undefined,
+    sort_by: filterOrderBy,
+    sort_dir: filterOrderDir,
+  }), [search, filterJenis, filterStatus, filterPeriode, filterSkema, isLppmAdmin, filterProdi, filterDosen, filterOrderBy, filterOrderDir]);
 
   const fetchProposals = useCallback(async () => {
     if (!canRead) return;
@@ -75,13 +95,7 @@ export default function ProposalListPage() {
       const params: any = {
         page,
         per_page: limit,
-        search: search || undefined,
-        jenis_kegiatan: filterJenis !== 'all' ? (filterJenis as JenisKegiatan) : undefined,
-        status: filterStatus !== 'all' ? (filterStatus as StatusProposal) : undefined,
-        periode_id: filterPeriode !== 'all' ? Number(filterPeriode) : undefined,
-        pegawai_id: isLppmAdmin && filterDosen !== 'all' ? Number(filterDosen) : undefined,
-        sort_by: filterOrderBy,
-        sort_dir: filterOrderDir,
+        ...buildProposalFilterParams(),
       };
 
       const res: any = await sippmService.getProposals(params);
@@ -105,7 +119,7 @@ export default function ProposalListPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, isLppmAdmin, page, limit, search, filterJenis, filterStatus, filterPeriode, filterDosen, filterOrderBy, filterOrderDir]);
+  }, [canRead, page, limit, buildProposalFilterParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -145,6 +159,75 @@ export default function ProposalListPage() {
       return [{ value: 'all', label: 'Semua Periode Hibah' }];
     }
   }, []);
+
+  const loadSkemaOptions = useCallback(async (inputValue: string) => {
+    try {
+      const res: any = await sippmService.indexSkema({ search: inputValue || undefined, per_page: 50 });
+      const list = Array.isArray(res?.data) ? res.data : (res?.data?.data || []);
+      return [
+        { value: 'all', label: 'Semua Skema Kegiatan' },
+        ...list.map((s: any) => ({
+          value: s.id.toString(),
+          label: `${s.kode || s.kode_skema || ''} - ${s.nama || s.nama_skema || ''}`,
+        })),
+      ];
+    } catch {
+      return [{ value: 'all', label: 'Semua Skema Kegiatan' }];
+    }
+  }, []);
+
+  const loadProdiOptions = useCallback(async (inputValue: string) => {
+    try {
+      const res: any = await sippmService.getProgramStudiReference(inputValue || undefined);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return [
+        { value: 'all', label: 'Semua Program Studi' },
+        ...list.map((pr: any) => ({
+          value: pr.id.toString(),
+          label: `${pr.kode_prodi ? `${pr.kode_prodi} - ` : ''}${pr.nama}`,
+        })),
+      ];
+    } catch {
+      return [{ value: 'all', label: 'Semua Program Studi' }];
+    }
+  }, []);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const rows = await fetchAllPaginated<ProposalKegiatan>(
+        sippmService.getProposals,
+        buildProposalFilterParams()
+      );
+      if (rows.length === 0) {
+        toast.error('Tidak ada data proposal sesuai filter untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'proposal_hibah_sippm',
+        'Proposal Hibah',
+        rows.map((item: any, idx: number) => ({
+          No: idx + 1,
+          'Kode Proposal': item.kode_proposal || `ID-${item.id}`,
+          'Judul Proposal': item.judul,
+          'Jenis Kegiatan': item.jenis_kegiatan === 'pengabdian' ? 'Pengabdian' : 'Penelitian',
+          Skema: item.skema?.nama || item.skema?.nama_skema || '-',
+          'Periode Hibah': `${item.periode?.tahun_anggaran || ''} ${item.periode?.nama_gelombang || item.periode?.nama_periode || ''}`.trim() || '-',
+          'Ketua Pengusul': item.ketua?.nama_lengkap || item.ketua_pegawai?.nama_lengkap || '-',
+          'NIDN / NIP': item.ketua?.nidn || item.ketua?.nip || '-',
+          'Program Studi': item.program_studi?.nama || '-',
+          'Dana Diusulkan (Rp)': Number(item.dana_diusulkan ?? item.anggaran_diajukan ?? 0),
+          'Dana Disetujui (Rp)': Number(item.dana_disetujui ?? item.anggaran_disetujui ?? 0),
+          Status: item.status,
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${rows.length} proposal ke Excel`);
+    } catch {
+      toast.error('Gagal mengekspor data proposal ke Excel');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const [confirmSubmitId, setConfirmSubmitId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -296,12 +379,14 @@ export default function ProposalListPage() {
         }
 
         const isEditableStatus = ['draft', 'revisi', 'revision'].includes(row.status);
-        if (isEditableStatus) {
+        if (isEditableStatus && (isLppmAdmin || hasPermission('sippm.proposal.update'))) {
           menuItems.push({
             label: 'Edit Proposal',
             icon: <Edit size={14} />,
             onClick: () => router.push(`/sippm/proposal/${row.id}/edit`),
           });
+        }
+        if (isEditableStatus && (isLppmAdmin || hasPermission('sippm.proposal.submit'))) {
           menuItems.push({
             label: 'Ajukan ke LPPM',
             icon: <Send size={14} />,
@@ -356,6 +441,14 @@ export default function ProposalListPage() {
         }
         action={
           <div className="flex gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
             <Button
               variant="outline"
               icon={<Filter size={16} />}
@@ -530,6 +623,42 @@ export default function ProposalListPage() {
             isClearable
           />
 
+          <AsyncSelect
+            label="Skema Kegiatan"
+            placeholder="Pilih skema kegiatan..."
+            loadOptions={loadSkemaOptions}
+            value={
+              filterSkema === 'all'
+                ? { value: 'all', label: 'Semua Skema Kegiatan' }
+                : selectedSkemaOption
+            }
+            onChange={(val: any) => {
+              setFilterSkema(val ? val.value : 'all');
+              setSelectedSkemaOption(val);
+              setPage(1);
+            }}
+            isClearable
+          />
+
+          {isLppmAdmin && (
+            <AsyncSelect
+              label="Program Studi"
+              placeholder="Semua Program Studi..."
+              loadOptions={loadProdiOptions}
+              value={
+                filterProdi === 'all'
+                  ? { value: 'all', label: 'Semua Program Studi' }
+                  : selectedProdiOption
+              }
+              onChange={(val: any) => {
+                setFilterProdi(val ? val.value : 'all');
+                setSelectedProdiOption(val);
+                setPage(1);
+              }}
+              isClearable
+            />
+          )}
+
           <Select
             label="Status Proposal"
             value={filterStatus}
@@ -564,6 +693,7 @@ export default function ProposalListPage() {
                 { value: 'jenis_kegiatan', label: 'Jenis Kegiatan' },
                 { value: 'anggaran_diajukan', label: 'Dana Diusulkan' },
                 { value: 'status', label: 'Status' },
+                { value: 'id', label: 'ID Proposal' },
               ]}
             />
 
@@ -576,6 +706,35 @@ export default function ProposalListPage() {
                 { value: 'asc', label: 'A - Z (Naik)' },
               ]}
             />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={14} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('all');
+                setFilterStatus('all');
+                setFilterPeriode('all');
+                setSelectedPeriodeOption(null);
+                setFilterSkema('all');
+                setSelectedSkemaOption(null);
+                setFilterProdi('all');
+                setSelectedProdiOption(null);
+                setFilterDosen('all');
+                setSelectedDosenOption(null);
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button variant="primary" onClick={() => setShowFilter(false)}>
+              Terapkan
+            </Button>
           </div>
         </div>
       </Drawer>

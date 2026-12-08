@@ -2,19 +2,22 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Filter, RotateCcw, Edit3, FileText, Eye } from 'lucide-react';
+import { Filter, RotateCcw, Edit3, FileText, Eye, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
-import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { MonevHibah, PeriodeHibah } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
+import { useAuth } from '@/hooks/useAuth';
 
 const JENIS_KEGIATAN_OPTIONS = [
   { value: '', label: 'Semua Jenis Kegiatan' },
@@ -22,9 +25,34 @@ const JENIS_KEGIATAN_OPTIONS = [
   { value: 'pengabdian', label: 'Pengabdian kepada Masyarakat' },
 ];
 
+const STATUS_MONEV_OPTIONS = [
+  { value: '', label: 'Semua Status Monev' },
+  { value: 'draft', label: 'Draft / Dalam Proses' },
+  { value: 'selesai', label: 'Selesai Dievaluasi' },
+];
+
+const CAPAIAN_TAHAPAN_OPTIONS = [
+  { value: '', label: 'Semua Tahapan' },
+  { value: 'persiapan', label: 'Persiapan' },
+  { value: 'pelaksanaan', label: 'Pelaksanaan' },
+  { value: 'pengolahan_data', label: 'Pengolahan Data' },
+  { value: 'penulisan_laporan', label: 'Penulisan Laporan' },
+];
+
+const KESESUAIAN_WAKTU_OPTIONS = [
+  { value: '', label: 'Semua Jadwal' },
+  { value: 'true', label: 'Sesuai Jadwal' },
+  { value: 'false', label: 'Terlambat / Tidak Sesuai' },
+];
+
 interface FilterState {
   periode_id: string;
+  program_studi_id: string;
+  program_studi_label: string;
   jenis_kegiatan: string;
+  status_monev: string;
+  capaian_tahapan: string;
+  kesesuaian_waktu: string;
   search: string;
   sort_by: string;
   sort_dir: 'asc' | 'desc';
@@ -32,7 +60,12 @@ interface FilterState {
 
 const DEFAULT_FILTER: FilterState = {
   periode_id: '',
+  program_studi_id: '',
+  program_studi_label: '',
   jenis_kegiatan: '',
+  status_monev: '',
+  capaian_tahapan: '',
+  kesesuaian_waktu: '',
   search: '',
   sort_by: 'id',
   sort_dir: 'desc',
@@ -40,6 +73,16 @@ const DEFAULT_FILTER: FilterState = {
 
 export default function MonevHibahPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canRead =
+    hasPermission('sippm.monev.read') ||
+    hasPermission('sippm.kontrak.read') ||
+    hasPermission('sippm.proposal.read');
+  const canEditMonev =
+    hasPermission('sippm.monev.update') ||
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.kontrak.manage');
+
   const [rows, setRows] = useState<MonevHibah[]>([]);
   const [periodeList, setPeriodeList] = useState<PeriodeHibah[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +101,20 @@ export default function MonevHibahPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
   const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
+  const [exporting, setExporting] = useState(false);
+
+  const loadProdiOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.getProgramStudiReference(search || undefined);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      return list.map((pr: any) => ({
+        value: pr.id,
+        label: `${pr.kode_prodi ? `${pr.kode_prodi} - ` : ''}${pr.nama}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   useEffect(() => {
     sippmService
@@ -70,13 +127,18 @@ export default function MonevHibahPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const res = await sippmService.indexMonev({
         page,
         per_page: limit,
         periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
         jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_monev: applied.status_monev || undefined,
+        capaian_tahapan: applied.capaian_tahapan || undefined,
+        kesesuaian_waktu: applied.kesesuaian_waktu || undefined,
         search: applied.search || undefined,
         sort_by: applied.sort_by,
         sort_dir: applied.sort_dir,
@@ -92,7 +154,51 @@ export default function MonevHibahPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, applied]);
+  }, [canRead, page, limit, applied]);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const data = await fetchAllPaginated<MonevHibah>(sippmService.indexMonev, {
+        periode_id: applied.periode_id || undefined,
+        program_studi_id: applied.program_studi_id || undefined,
+        jenis_kegiatan: applied.jenis_kegiatan || undefined,
+        status_monev: applied.status_monev || undefined,
+        capaian_tahapan: applied.capaian_tahapan || undefined,
+        kesesuaian_waktu: applied.kesesuaian_waktu || undefined,
+        search: applied.search || undefined,
+        sort_by: applied.sort_by,
+        sort_dir: applied.sort_dir,
+      });
+      if (data.length === 0) {
+        toast.error('Tidak ada data Monev Hibah untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'monev_hibah_sippm',
+        'Monev Hibah',
+        data.map((m: any, idx: number) => ({
+          No: idx + 1,
+          'Nomor Kontrak': m.kontrak?.nomor_kontrak || '-',
+          'Kode Proposal': m.proposal?.kode_proposal || '-',
+          'Judul Proposal': m.proposal?.judul || '-',
+          'Ketua Peneliti': m.proposal?.ketua_pegawai?.nama_lengkap || '-',
+          'Program Studi': m.proposal?.program_studi?.nama || '-',
+          'Tahapan Capaian': m.capaian_tahapan || '-',
+          'Persentase (%)': Number(m.persentase_capaian ?? 0),
+          'Kesesuaian Waktu': m.kesesuaian_waktu ? 'Sesuai' : 'Tidak Sesuai',
+          'Status Monev': m.status_monev || '-',
+          Pemonev: m.pemonev_nama || '-',
+          'Tgl Monev': m.tanggal_monev || '-',
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${data.length} baris hasil Monev`);
+    } catch {
+      toast.error('Gagal mengekspor data Monev Hibah');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -194,31 +300,54 @@ export default function MonevHibahPage() {
       key: 'aksi',
       label: 'Aksi',
       align: 'right',
-      render: (row) => (
-        <div className="flex justify-end">
-          <DropdownMenu
-            items={[
-              {
-                label: 'Isi / Edit Instrumen Monev',
-                icon: <Edit3 size={14} />,
-                onClick: () => router.push(`/sippm/monev/${row.id}/edit`),
-              },
-              {
-                label: 'Lihat Dokumen Monev (PDF)',
-                icon: <FileText size={14} />,
-                onClick: () => handleOpenPdf(row.id),
-              },
-              {
-                label: 'Lihat Detail Proposal',
-                icon: <Eye size={14} />,
-                onClick: () => router.push(`/sippm/proposal/${row.proposal_id}`),
-              },
-            ]}
-          />
-        </div>
-      ),
+      render: (row) => {
+        const items: DropdownMenuItem[] = [];
+        if (canEditMonev) {
+          items.push({
+            label: 'Isi / Edit Instrumen Monev',
+            icon: <Edit3 size={14} />,
+            onClick: () => router.push(`/sippm/monev/${row.id}/edit`),
+          });
+        }
+        items.push(
+          {
+            label: 'Lihat Dokumen Monev (PDF)',
+            icon: <FileText size={14} />,
+            onClick: () => handleOpenPdf(row.id),
+          },
+          {
+            label: 'Lihat Detail Proposal',
+            icon: <Eye size={14} />,
+            onClick: () => router.push(`/sippm/proposal/${row.proposal_id}`),
+          }
+        );
+
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={items} />
+          </div>
+        );
+      },
     },
   ];
+
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Monev Hibah Internal"
+          description="Monitoring & Evaluasi pelaksanaan penelitian dan pengabdian masyarakat."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk mengakses halaman Monev Hibah SIPPM.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-4 md:space-y-6 animate-fade-in">
@@ -231,15 +360,24 @@ export default function MonevHibahPage() {
           { label: 'Monev Hibah' },
         ]}
         action={
-          <Button
-            variant="outline"
-            icon={<Filter size={16} />}
-            onClick={() => setShowFilter(true)}
-            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-            className="font-semibold"
-          >
-            Filter
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => setShowFilter(true)}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -295,11 +433,50 @@ export default function MonevHibahPage() {
             onChange={(val) => setDraft((prev) => ({ ...prev, periode_id: val }))}
             options={periodeSelectOptions}
           />
+          <AsyncSelect
+            label="Program Studi"
+            placeholder="Semua Program Studi..."
+            isClearable
+            value={
+              draft.program_studi_id
+                ? {
+                    value: Number(draft.program_studi_id),
+                    label: draft.program_studi_label || `Prodi #${draft.program_studi_id}`,
+                  }
+                : null
+            }
+            loadOptions={loadProdiOptions}
+            onChange={(opt: any) =>
+              setDraft((prev) => ({
+                ...prev,
+                program_studi_id: opt ? String(opt.value) : '',
+                program_studi_label: opt ? opt.label : '',
+              }))
+            }
+          />
           <Select
             label="Jenis Kegiatan"
             value={draft.jenis_kegiatan}
             onChange={(val) => setDraft((prev) => ({ ...prev, jenis_kegiatan: val }))}
             options={JENIS_KEGIATAN_OPTIONS}
+          />
+          <Select
+            label="Status Monev"
+            value={draft.status_monev}
+            onChange={(val) => setDraft((prev) => ({ ...prev, status_monev: val }))}
+            options={STATUS_MONEV_OPTIONS}
+          />
+          <Select
+            label="Tahapan Capaian"
+            value={draft.capaian_tahapan}
+            onChange={(val) => setDraft((prev) => ({ ...prev, capaian_tahapan: val }))}
+            options={CAPAIAN_TAHAPAN_OPTIONS}
+          />
+          <Select
+            label="Kesesuaian Jadwal"
+            value={draft.kesesuaian_waktu}
+            onChange={(val) => setDraft((prev) => ({ ...prev, kesesuaian_waktu: val }))}
+            options={KESESUAIAN_WAKTU_OPTIONS}
           />
           <Input
             label="Cari Proposal / No. Kontrak / Ketua"
@@ -316,6 +493,7 @@ export default function MonevHibahPage() {
                 { value: 'id', label: 'Terbaru' },
                 { value: 'tanggal_monev', label: 'Tanggal Monev' },
                 { value: 'persentase_capaian', label: 'Persentase Capaian' },
+                { value: 'status_monev', label: 'Status Monev' },
               ]}
             />
             <Select

@@ -11,6 +11,7 @@ import {
   Trash2,
   ShieldAlert,
   UserCog,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -366,7 +367,6 @@ export default function MasterSippmAdminProdiPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
               icon={<Filter size={16} />}
               style={{
                 borderColor: 'var(--module-primary, #0d9488)',
@@ -380,7 +380,7 @@ export default function MasterSippmAdminProdiPage() {
               Filter
             </Button>
             {canCreate && (
-              <Button size="sm" icon={<Plus size={16} />} onClick={openCreateModal}>
+              <Button icon={<Plus size={16} />} onClick={openCreateModal}>
                 Tambah Admin Prodi
               </Button>
             )}
@@ -429,8 +429,8 @@ export default function MasterSippmAdminProdiPage() {
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
             <Button
-              variant="secondary"
-              size="sm"
+              variant="outline"
+              icon={<RotateCcw size={14} />}
               onClick={() => {
                 setPage(1);
                 setDraftFilter(DEFAULT_FILTER);
@@ -441,7 +441,7 @@ export default function MasterSippmAdminProdiPage() {
               Reset
             </Button>
             <Button
-              size="sm"
+              variant="primary"
               onClick={() => {
                 setPage(1);
                 setAppliedFilter({ ...draftFilter });

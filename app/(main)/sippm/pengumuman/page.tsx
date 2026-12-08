@@ -16,6 +16,8 @@ import {
   FileSearch,
   Award,
   Eye,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -30,6 +32,7 @@ import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { Badge } from '@/components/ui/Badge';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { PengumumanHibah, ProposalKegiatan } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -93,8 +96,11 @@ export default function PengumumanHibahPage() {
   const [filterProdiLabel, setFilterProdiLabel] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
+  const [filterPeriodeId, setFilterPeriodeId] = useState('');
+  const [filterPeriodeLabel, setFilterPeriodeLabel] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
+  const [exporting, setExporting] = useState(false);
 
   // Modal: Terbitkan Pengumuman Proposal Lolos (Compact Form)
   const [showPublishModal, setShowPublishModal] = useState(false);
@@ -150,6 +156,8 @@ export default function PengumumanHibahPage() {
         search: search || undefined,
         jenis_kegiatan: filterJenis || undefined,
         program_studi_id: filterProdiId || undefined,
+        periode_id: filterPeriodeId || undefined,
+        tahun_anggaran: filterTahun || undefined,
         sort_by: filterOrderBy,
         sort_dir: filterOrderDir,
       });
@@ -162,7 +170,7 @@ export default function PengumumanHibahPage() {
     } finally {
       setLolosLoading(false);
     }
-  }, [canRead, lolosPage, lolosLimit, search, filterJenis, filterProdiId, filterOrderBy, filterOrderDir]);
+  }, [canRead, lolosPage, lolosLimit, search, filterJenis, filterProdiId, filterPeriodeId, filterTahun, filterOrderBy, filterOrderDir]);
 
   const fetchAnnouncements = useCallback(async () => {
     if (!canRead) return;
@@ -174,6 +182,7 @@ export default function PengumumanHibahPage() {
         search: search || undefined,
         status: filterStatus || undefined,
         tahun_anggaran: filterTahun || undefined,
+        periode_id: filterPeriodeId || undefined,
         orderBy: filterOrderBy,
         orderDir: filterOrderDir,
       };
@@ -236,6 +245,62 @@ export default function PengumumanHibahPage() {
       window.open(url, '_blank');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal membuka Formulir Penilaian Usulan');
+    }
+  };
+
+  const loadPeriodeOptions = useCallback(async (search: string) => {
+    try {
+      const res: any = await sippmService.indexPeriode({ search: search || undefined, per_page: 50 });
+      const rows = Array.isArray(res?.data) ? res.data : (res?.data?.data || []);
+      return rows.map((p: any) => ({
+        value: p.id,
+        label: `${p.tahun_anggaran} - ${p.nama_gelombang || p.nama_periode || ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const rows = await fetchAllPaginated<ProposalKegiatan>(
+        sippmService.getLolosProposalsForPengumuman,
+        {
+          search: search || undefined,
+          jenis_kegiatan: filterJenis || undefined,
+          program_studi_id: filterProdiId || undefined,
+          periode_id: filterPeriodeId || undefined,
+          tahun_anggaran: filterTahun || undefined,
+          sort_by: filterOrderBy,
+          sort_dir: filterOrderDir,
+        }
+      );
+      if (rows.length === 0) {
+        toast.error('Tidak ada data proposal lolos evaluasi untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'proposal_lolos_hibah_sippm',
+        'Proposal Lolos',
+        rows.map((item: any, idx: number) => ({
+          No: idx + 1,
+          'Kode Proposal': item.kode_proposal || `PROP-${item.id}`,
+          'Judul Proposal': item.judul,
+          Jenis: item.jenis_kegiatan === 'pengabdian' ? 'Pengabdian' : 'Penelitian',
+          Skema: item.skema?.nama || item.skema?.nama_skema || '-',
+          Periode: `${item.periode?.tahun_anggaran || ''} ${item.periode?.nama_gelombang || ''}`.trim() || '-',
+          'Ketua Pengusul': item.ketua_pegawai?.nama_lengkap || item.ketua?.nama_lengkap || '-',
+          'Program Studi': item.program_studi?.nama || '-',
+          'Dana Disetujui (Rp)': Number(item.anggaran_disetujui ?? 0),
+          Status: item.status,
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${rows.length} proposal lolos`);
+    } catch {
+      toast.error('Gagal mengekspor proposal lolos evaluasi');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -529,24 +594,29 @@ export default function PengumumanHibahPage() {
             icon: <Printer size={14} />,
             onClick: () => openLolosPdf(row.id),
           },
-          {
-            label: 'Upload Scan TTD',
-            icon: <Upload size={14} />,
-            onClick: () => setShowUploadSignedModal(row.id),
-          },
-          {
-            label: 'Upload Template',
-            icon: <FileText size={14} />,
-            onClick: () => setShowUploadTemplateModal(row.id),
-          },
         ];
 
-        if (row.status !== 'published') {
-          menuItems.push({
-            label: 'Terbitkan Pengumuman',
-            icon: <Send size={14} />,
-            onClick: () => setConfirmPublishId(row.id),
-          });
+        if (canCreate) {
+          menuItems.push(
+            {
+              label: 'Upload Scan TTD',
+              icon: <Upload size={14} />,
+              onClick: () => setShowUploadSignedModal(row.id),
+            },
+            {
+              label: 'Upload Template',
+              icon: <FileText size={14} />,
+              onClick: () => setShowUploadTemplateModal(row.id),
+            }
+          );
+
+          if (row.status !== 'published') {
+            menuItems.push({
+              label: 'Terbitkan Pengumuman',
+              icon: <Send size={14} />,
+              onClick: () => setConfirmPublishId(row.id),
+            });
+          }
         }
 
         return <DropdownMenu items={menuItems} align="right" />;
@@ -581,7 +651,14 @@ export default function PengumumanHibahPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
               icon={<Filter size={16} />}
               style={{
                 borderColor: 'var(--module-primary, #0d9488)',
@@ -592,7 +669,7 @@ export default function PengumumanHibahPage() {
               Filter
             </Button>
             {canCreate && (
-              <Button size="sm" icon={<Send size={16} />} onClick={openTerbitkanModal}>
+              <Button icon={<Send size={16} />} onClick={openTerbitkanModal}>
                 Terbitkan Pengumuman
               </Button>
             )}
@@ -832,8 +909,8 @@ export default function PengumumanHibahPage() {
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
             <Button
-              variant="secondary"
-              size="sm"
+              variant="outline"
+              icon={<RotateCcw size={14} />}
               onClick={() => {
                 setSearch('');
                 setFilterJenis('');
@@ -841,6 +918,8 @@ export default function PengumumanHibahPage() {
                 setFilterProdiLabel('');
                 setFilterStatus('');
                 setFilterTahun('');
+                setFilterPeriodeId('');
+                setFilterPeriodeLabel('');
                 setFilterOrderBy('created_at');
                 setFilterOrderDir('desc');
                 setPage(1);
@@ -850,7 +929,7 @@ export default function PengumumanHibahPage() {
             >
               Reset
             </Button>
-            <Button size="sm" onClick={() => setShowFilter(false)}>
+            <Button variant="primary" onClick={() => setShowFilter(false)}>
               Terapkan
             </Button>
           </div>
@@ -922,6 +1001,25 @@ export default function PengumumanHibahPage() {
             onChange={(e) => {
               setFilterTahun(e.target.value);
               setPage(1);
+              setLolosPage(1);
+            }}
+          />
+
+          <AsyncSelect
+            label="Periode / Gelombang Hibah"
+            placeholder="Semua Periode Hibah..."
+            isClearable
+            value={
+              filterPeriodeId
+                ? { value: Number(filterPeriodeId), label: filterPeriodeLabel || `Periode #${filterPeriodeId}` }
+                : null
+            }
+            loadOptions={loadPeriodeOptions}
+            onChange={(opt: any) => {
+              setFilterPeriodeId(opt ? String(opt.value) : '');
+              setFilterPeriodeLabel(opt ? opt.label : '');
+              setPage(1);
+              setLolosPage(1);
             }}
           />
 

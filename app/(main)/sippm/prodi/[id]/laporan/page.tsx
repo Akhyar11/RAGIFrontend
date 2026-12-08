@@ -559,8 +559,8 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
             <Button
               variant="outline"
               icon={<ArrowLeft size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.push('/sippm/prodi')}
-              className="font-bold"
             >
               Kembali
             </Button>
@@ -568,7 +568,6 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
               variant="primary"
               icon={<Printer size={16} />}
               onClick={() => window.print()}
-              className="font-bold"
             >
               Cetak Laporan PDF
             </Button>
@@ -700,8 +699,8 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
           <Button
             variant="outline"
             icon={<Filter size={16} />}
+            style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
             onClick={() => setShowFilter(true)}
-            className="font-bold"
           >
             Filter
           </Button>

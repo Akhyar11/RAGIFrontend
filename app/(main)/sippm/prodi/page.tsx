@@ -11,6 +11,7 @@ import {
   Award,
   Users,
   ShieldAlert,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { simpegService } from '@/services/simpeg.service';
 import { sippmService } from '@/services/sippm.service';
+import { exportSippmExcel } from '@/lib/sippm/export';
 import { useAuth } from '@/hooks/useAuth';
 import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
@@ -45,22 +47,25 @@ export default function LaporanProdiPage() {
   const { hasPermission } = useAuth();
 
   const canRead =
-    hasPermission('sippm.proposal.read') ||
     hasPermission('sippm.iku5.read') ||
     hasPermission('sippm.reviewer.read') ||
-    hasPermission('sippm.dashboard.read');
+    hasPermission('sippm.proposal.finalize');
 
   const [loading, setLoading] = useState(true);
+  const [allFilteredProdi, setAllFilteredProdi] = useState<ProdiMonitoringRow[]>([]);
   const [prodiList, setProdiList] = useState<ProdiMonitoringRow[]>([]);
 
   // Filter Drawer & Pagination state
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [appliedStatus, setAppliedStatus] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('nama');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('asc');
   const [appliedOrderBy, setAppliedOrderBy] = useState('nama');
   const [appliedOrderDir, setAppliedOrderDir] = useState<'asc' | 'desc'>('asc');
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -194,13 +199,16 @@ export default function LaporanProdiPage() {
         };
       });
 
-      // Filter by search & sort
-      const filtered = rows.filter(
-        (r) =>
+      // Filter by search, status & sort
+      const filtered = rows.filter((r) => {
+        const matchSearch =
           r.nama.toLowerCase().includes(appliedSearch.toLowerCase()) ||
           r.kode.toLowerCase().includes(appliedSearch.toLowerCase()) ||
-          r.fakultas.toLowerCase().includes(appliedSearch.toLowerCase())
-      );
+          r.fakultas.toLowerCase().includes(appliedSearch.toLowerCase()) ||
+          r.pimpinan_unit.toLowerCase().includes(appliedSearch.toLowerCase());
+        const matchStatus = !appliedStatus || r.status === appliedStatus;
+        return matchSearch && matchStatus;
+      });
 
       filtered.sort((a, b) => {
         const valA = (a as any)[appliedOrderBy] ?? '';
@@ -213,6 +221,7 @@ export default function LaporanProdiPage() {
           : String(valB).localeCompare(String(valA));
       });
 
+      setAllFilteredProdi(filtered);
       const total = filtered.length;
       const start = (page - 1) * limit;
       const paginated = filtered.slice(start, start + limit);
@@ -232,7 +241,7 @@ export default function LaporanProdiPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, appliedSearch, appliedOrderBy, appliedOrderDir]);
+  }, [canRead, page, limit, appliedSearch, appliedStatus, appliedOrderBy, appliedOrderDir]);
 
   useEffect(() => {
     fetchData();
@@ -240,6 +249,7 @@ export default function LaporanProdiPage() {
 
   const handleApplyFilter = () => {
     setAppliedSearch(search);
+    setAppliedStatus(filterStatus);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
     setPage(1);
@@ -249,12 +259,46 @@ export default function LaporanProdiPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
+    setFilterStatus('');
+    setAppliedStatus('');
     setFilterOrderBy('nama');
     setFilterOrderDir('asc');
     setAppliedOrderBy('nama');
     setAppliedOrderDir('asc');
     setPage(1);
     setShowFilter(false);
+  };
+
+  const handleExportExcel = async () => {
+    if (allFilteredProdi.length === 0) {
+      toast.error('Tidak ada data monitoring prodi untuk diekspor');
+      return;
+    }
+    try {
+      setExporting(true);
+      await exportSippmExcel(
+        'monitoring_capaian_iku5_prodi',
+        'Monitoring Prodi IKU 5',
+        allFilteredProdi.map((row, idx) => ({
+          No: idx + 1,
+          'Kode Prodi': row.kode,
+          'Program Studi': row.nama,
+          Fakultas: row.fakultas,
+          'Pimpinan Unit': row.pimpinan_unit,
+          'Jumlah Dosen': row.total_dosen,
+          'Target Scopus': row.target_scopus,
+          'Target SINTA': row.target_sinta,
+          'Target HKI': row.target_hki,
+          'Capaian IKU 5 (%)': row.capaian_iku,
+          Status: row.status === 'mencapai' ? 'Target Tercapai' : row.status === 'dalam_progres' ? 'Dalam Progres' : 'Perhatian',
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${allFilteredProdi.length} data monitoring prodi`);
+    } catch {
+      toast.error('Gagal mengekspor data monitoring prodi');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const columns: ColumnDef<ProdiMonitoringRow>[] = [
@@ -378,14 +422,24 @@ export default function LaporanProdiPage() {
         title="Laporan & Monitoring Prodi"
         description="Monitoring pelaksanaan riset, publikasi, pengabdian masyarakat, dan IKU 5 per Program Studi"
         action={
-          <Button
-            variant="outline"
-            icon={<Filter size={16} />}
-            onClick={() => setShowFilter(true)}
-            className="font-bold"
-          >
-            Filter
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => setShowFilter(true)}
+            >
+              Filter
+            </Button>
+          </div>
         }
       />
 
@@ -411,10 +465,24 @@ export default function LaporanProdiPage() {
         <div className="space-y-4">
           <Input
             label="Pencarian"
-            placeholder="Cari nama prodi, kode, atau fakultas..."
+            placeholder="Cari nama prodi, kode, fakultas, atau pimpinan..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+
+          <Select
+            label="Status Capaian IKU 5"
+            value={filterStatus}
+            onChange={(val) => setFilterStatus(val)}
+            options={[
+              { value: '', label: 'Semua Status' },
+              { value: 'mencapai', label: 'Target Tercapai (>= 100%)' },
+              { value: 'dalam_progres', label: 'Dalam Progres (50% - 99%)' },
+              { value: 'perlu_perhatian', label: 'Perlu Perhatian (< 50%)' },
+            ]}
+          />
+
+          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
 
           <div className="grid grid-cols-2 gap-3">
             <Select
@@ -424,6 +492,11 @@ export default function LaporanProdiPage() {
               options={[
                 { value: 'nama', label: 'Nama Prodi' },
                 { value: 'kode', label: 'Kode Prodi' },
+                { value: 'fakultas', label: 'Fakultas' },
+                { value: 'total_dosen', label: 'Jumlah Dosen' },
+                { value: 'target_scopus', label: 'Target Scopus' },
+                { value: 'target_sinta', label: 'Target SINTA' },
+                { value: 'target_hki', label: 'Target HKI' },
                 { value: 'capaian_iku', label: 'Capaian IKU' },
               ]}
             />
@@ -441,14 +514,13 @@ export default function LaporanProdiPage() {
           <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100">
             <Button
               variant="outline"
-              size="sm"
+              icon={<RotateCcw size={14} />}
               onClick={handleResetFilter}
-              className="flex items-center gap-1"
             >
-              <RotateCcw size={14} /> Reset
+              Reset
             </Button>
-            <Button size="sm" onClick={handleApplyFilter}>
-              Terapkan Filter
+            <Button variant="primary" onClick={handleApplyFilter}>
+              Terapkan
             </Button>
           </div>
         </div>

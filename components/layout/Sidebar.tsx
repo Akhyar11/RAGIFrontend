@@ -43,9 +43,14 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
   const [appModules, setAppModules] = useState<AppModule[]>([]);
   useEffect(() => {
     moduleService
-      .getAllModules()
+      .getModuleThemes()
       .then((res) => setAppModules(Array.isArray(res) ? res : []))
-      .catch(() => {});
+      .catch(() => {
+        moduleService
+          .getAllModules()
+          .then((res) => setAppModules(Array.isArray(res) ? res : []))
+          .catch(() => {});
+      });
   }, []);
 
   // Accordion grup + Favorit (persist localStorage per browser)

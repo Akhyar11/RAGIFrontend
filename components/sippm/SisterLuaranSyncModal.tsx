@@ -40,6 +40,7 @@ interface SisterLuaranSyncModalProps {
   onClose: () => void;
   type: 'publikasi' | 'hki';
   onSuccess: () => void;
+  canSyncAll?: boolean;
 }
 
 export function SisterLuaranSyncModal({
@@ -47,6 +48,7 @@ export function SisterLuaranSyncModal({
   onClose,
   type,
   onSuccess,
+  canSyncAll = true,
 }: SisterLuaranSyncModalProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeProgressId, setActiveProgressId] = useState<string | null>(null);
@@ -231,6 +233,7 @@ export function SisterLuaranSyncModal({
                   </div>
                 </button>
 
+                {canSyncAll && (
                 <button
                   type="button"
                   disabled={isSyncing}
@@ -254,6 +257,7 @@ export function SisterLuaranSyncModal({
                     </div>
                   </div>
                 </button>
+                )}
               </div>
             )}
           />

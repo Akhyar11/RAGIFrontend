@@ -94,9 +94,14 @@ export interface PeriodeHibah {
   nama_periode?: string;
   nama_gelombang?: string;
   tgl_buka?: string;
-  tgl_tutup: string;
-  tgl_tutup_review: string;
-  total_anggaran: number;
+  tgl_tutup?: string;
+  tgl_buka_proposal?: string | null;
+  tgl_tutup_proposal?: string | null;
+  tgl_tutup_monev?: string | null;
+  tgl_tutup_laporan?: string | null;
+  tgl_tutup_review?: string;
+  total_anggaran?: number;
+  proposal_kegiatan_count?: number;
   is_active: boolean;
   keterangan?: string;
   created_at?: string;
@@ -1049,4 +1054,139 @@ export interface ReviewerProposalsResponse {
   }>;
   filters?: Record<string, any>;
 }
+
+// ------------------------------------------------------------
+// Dashboard Analytics Types
+// ------------------------------------------------------------
+
+export interface SippmProposalStatusBucket {
+  status: string;
+  label: string;
+  count: number;
+  percentage: number;
+  color: string;
+}
+
+export interface SippmProposalYearlyPoint {
+  tahun: string;
+  penelitian: number;
+  pengabdian: number;
+  total: number;
+  lolos: number;
+}
+
+export interface SippmProdiProposalPoint {
+  prodi_id: number;
+  nama_prodi: string;
+  kode_prodi: string;
+  penelitian: number;
+  pengabdian: number;
+  total: number;
+  dana_disetujui: number;
+}
+
+export interface SippmPublikasiIndexBucket {
+  key: string;
+  label: string;
+  group: 'internasional' | 'nasional' | 'lainnya' | string;
+  count: number;
+  percentage: number;
+  color: string;
+}
+
+export interface SippmPublikasiJenisBucket {
+  jenis: string;
+  label: string;
+  count: number;
+}
+
+export interface SippmHkiJenisBucket {
+  jenis: string;
+  label: string;
+  count: number;
+  verified: number;
+}
+
+export interface SippmRecentProposalRow {
+  id: number;
+  kode_proposal?: string | null;
+  judul: string;
+  jenis_kegiatan: string;
+  status: string;
+  anggaran_diajukan: number;
+  anggaran_disetujui: number;
+  ketua_nama: string;
+  skema_nama: string;
+  prodi_nama: string;
+  created_at?: string | null;
+}
+
+export interface SippmRecentPublikasiRow {
+  id: number;
+  judul_artikel: string;
+  nama_jurnal_prosiding?: string | null;
+  indexing: string;
+  jenis_publikasi?: string | null;
+  volume_issue_tahun?: string | null;
+  is_verified_lppm: boolean;
+  dosen_nama: string;
+  sumber_sinkronisasi?: string | null;
+}
+
+export interface SippmDashboardAnalytics {
+  scope: 'global' | 'prodi' | 'personal';
+  selected_year: string;
+  available_years: string[];
+  active_periode: {
+    id: number;
+    tahun_anggaran: string;
+    nama_gelombang: string;
+    tgl_buka_proposal?: string | null;
+    tgl_tutup_proposal?: string | null;
+  } | null;
+  active_pengumuman: {
+    id: number;
+    hal_surat: string;
+    nomor_surat: string;
+    tahun_anggaran?: string | null;
+    tgl_buka_proposal?: string | null;
+    tgl_tutup_proposal?: string | null;
+    file_signed_pdf_url?: string | null;
+    file_draft_pdf_url?: string | null;
+  } | null;
+  summary: {
+    total_proposal: number;
+    proposal_penelitian: number;
+    proposal_pengabdian: number;
+    proposal_lolos_berjalan: number;
+    proposal_review_revisi: number;
+    total_anggaran_disetujui: number;
+    total_dana_cair: number;
+    total_kontrak_aktif: number;
+    kontrak_spk_approved: number;
+    total_publikasi: number;
+    publikasi_terverifikasi: number;
+    publikasi_bereputasi: number;
+    publikasi_sinta: number;
+    total_hki_buku: number;
+    hki_terverifikasi: number;
+  };
+  proposal_by_status: SippmProposalStatusBucket[];
+  proposal_by_tahun: SippmProposalYearlyPoint[];
+  proposal_by_prodi: SippmProdiProposalPoint[];
+  publikasi_by_indexing: SippmPublikasiIndexBucket[];
+  publikasi_by_jenis: SippmPublikasiJenisBucket[];
+  hki_by_jenis: SippmHkiJenisBucket[];
+  pencairan_by_termin: {
+    termin_1_cair: number;
+    termin_1_pending: number;
+    termin_2_cair: number;
+    termin_2_pending: number;
+    nominal_cair: number;
+    nominal_pending: number;
+  };
+  recent_proposals: SippmRecentProposalRow[];
+  recent_publikasi: SippmRecentPublikasiRow[];
+}
+
 

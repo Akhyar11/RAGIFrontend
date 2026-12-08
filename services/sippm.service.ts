@@ -39,6 +39,7 @@ import type {
   EvaluateReviewerProposalPayload,
   ReviewerProposalsResponse,
   MasterTemplateDokumen,
+  SippmDashboardAnalytics,
 } from '@/types/sippm.types';
 
 export type MasterResourceSlug =
@@ -636,7 +637,7 @@ export const sippmService = {
   // ------------------------------------------------------------
   // Master Standar IKU 5 Prodi
   // ------------------------------------------------------------
-  indexIku5Standards: async (params?: { search?: string; tahun_akademik?: string; unit_kerja_id?: number }): Promise<PaginatedResponse<any>> => {
+  indexIku5Standards: async (params?: { search?: string; tahun_akademik?: string; unit_kerja_id?: number; per_page?: number; page?: number }): Promise<PaginatedResponse<any>> => {
     const { data } = await apiClient.get<PaginatedResponse<any>>('/sippm/iku5-standards', { params });
     return data;
   },
@@ -787,6 +788,16 @@ export const sippmService = {
 
   destroySippmAdminProdi: async (id: number): Promise<ApiResponse<void>> => {
     const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/admin-prodi/${id}`);
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Dashboard Analitik SIPPM
+  // ------------------------------------------------------------
+  getDashboardAnalytics: async (params?: { tahun?: string }): Promise<ApiResponse<SippmDashboardAnalytics>> => {
+    const { data } = await apiClient.get<ApiResponse<SippmDashboardAnalytics>>('/sippm/dashboard/analytics', {
+      params,
+    });
     return data;
   },
 };

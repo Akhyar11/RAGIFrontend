@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Filter, ClipboardList, ShieldAlert, Edit, Trash2, Award, UserCheck, ShieldCheck } from 'lucide-react';
+import { Plus, Filter, ClipboardList, ShieldAlert, Edit, Trash2, Award, UserCheck, ShieldCheck, RotateCcw } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -38,6 +38,8 @@ export default function MasterRubrikPage() {
   const { hasPermission } = useAuth();
   const canRead = hasPermission('sippm.rubrik.read') || hasPermission('sippm.rubrik.manage');
   const canCreate = hasPermission('sippm.rubrik.create') || hasPermission('sippm.rubrik.manage');
+  const canUpdate = hasPermission('sippm.rubrik.update') || hasPermission('sippm.rubrik.manage');
+  const canDelete = hasPermission('sippm.rubrik.delete') || hasPermission('sippm.rubrik.manage');
 
   const [loading, setLoading] = useState(true);
   const [rubrikList, setRubrikList] = useState<RubrikIndikator[]>([]);
@@ -253,19 +255,22 @@ export default function MasterRubrikPage() {
       label: 'Aksi',
       align: 'right',
       render: (row) => {
-        const menuItems: DropdownMenuItem[] = [
-          {
+        const menuItems: DropdownMenuItem[] = [];
+        if (canUpdate) {
+          menuItems.push({
             label: 'Edit Indikator',
             icon: <Edit size={14} />,
             onClick: () => handleOpenEditModal(row),
-          },
-          {
+          });
+        }
+        if (canDelete) {
+          menuItems.push({
             label: 'Hapus Indikator',
             icon: <Trash2 size={14} />,
             variant: 'danger',
             onClick: () => handleDelete(row.id),
-          },
-        ];
+          });
+        }
 
         return (
           <div className="flex justify-end">
@@ -304,6 +309,7 @@ export default function MasterRubrikPage() {
             <Button
               variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
             >
               Filter
@@ -376,8 +382,8 @@ export default function MasterRubrikPage() {
             }}
             options={[
               { value: '', label: 'Semua Status' },
-              { value: 'active', label: 'Aktif' },
-              { value: 'inactive', label: 'Nonaktif' },
+              { value: 'true', label: 'Aktif' },
+              { value: 'false', label: 'Nonaktif' },
             ]}
           />
 
@@ -391,9 +397,11 @@ export default function MasterRubrikPage() {
               onChange={(val) => setFilterOrderBy(val)}
               options={[
                 { value: 'created_at', label: 'Tanggal Dibuat' },
+                { value: 'tipe_reviewer', label: 'Tipe Reviewer' },
                 { value: 'nama_indikator', label: 'Nama Indikator' },
                 { value: 'bobot', label: 'Bobot (%)' },
                 { value: 'skor_minimal_default', label: 'Batas Nilai Lulus' },
+                { value: 'is_active', label: 'Status' },
               ]}
             />
 
@@ -406,6 +414,27 @@ export default function MasterRubrikPage() {
                 { value: 'asc', label: 'Maju (ASC)' },
               ]}
             />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={14} />}
+              onClick={() => {
+                setSearch('');
+                setFilterTipe('');
+                setFilterStatus('');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button variant="primary" onClick={() => setShowFilter(false)}>
+              Terapkan
+            </Button>
           </div>
         </div>
       </Drawer>

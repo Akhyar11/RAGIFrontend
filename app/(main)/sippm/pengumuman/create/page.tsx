@@ -135,7 +135,6 @@ export default function CreatePengumumanPage() {
           action={
             <Button
               variant="outline"
-              size="sm"
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => router.back()}
               icon={<ArrowLeft size={16} />}
@@ -163,7 +162,6 @@ export default function CreatePengumumanPage() {
         action={
           <Button
             variant="outline"
-            size="sm"
             style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
             onClick={() => router.back()}
             icon={<ArrowLeft size={16} />}

@@ -196,8 +196,8 @@ export default function EvaluateProposalPage({ params }: { params: Promise<{ id:
           <Button
             variant="outline"
             icon={<ArrowLeft size={16} />}
+            style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
             onClick={() => router.back()}
-            className="font-bold"
           >
             Kembali
           </Button>
@@ -375,7 +375,6 @@ export default function EvaluateProposalPage({ params }: { params: Promise<{ id:
             variant="primary"
             isLoading={submitting}
             icon={<Save size={16} />}
-            className="font-bold"
           >
             Simpan Desk Evaluation
           </Button>

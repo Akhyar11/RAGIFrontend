@@ -136,15 +136,15 @@
 }
 
 .theme-simpeg {
-  --btn-primary-bg: var(--accent-600);
-  --btn-primary-hover: var(--accent-700);
-  --btn-primary-shadow: rgba(79, 70, 229, 0.25);
+  --btn-primary-bg: var(--module-primary, var(--accent-600));
+  --btn-primary-hover: var(--module-primary-hover, var(--accent-700));
+  --btn-primary-shadow: var(--module-primary-shadow, rgba(79, 70, 229, 0.25));
 }
 
 .theme-sso {
-  --btn-primary-bg: var(--primary-600);
-  --btn-primary-hover: var(--primary-700);
-  --btn-primary-shadow: rgba(37, 99, 235, 0.25);
+  --btn-primary-bg: var(--module-primary, var(--primary-600));
+  --btn-primary-hover: var(--module-primary-hover, var(--primary-700));
+  --btn-primary-shadow: var(--module-primary-shadow, rgba(37, 99, 235, 0.25));
 }
 
 /* ============================================================
@@ -942,10 +942,15 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .badge-sso      { background: #e0e7ff; color: #3730a3; border: 1px solid rgba(79, 70, 229, 0.2); }
 
 .bg-simpeg-hero {
-  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 60%, #1e1b4b 100%);
-  color: white;
+  background: linear-gradient(
+    135deg,
+    var(--module-primary, #4f46e5) 0%,
+    var(--module-primary-hover, #3730a3) 60%,
+    var(--module-primary-active, #1e1b4b) 100%
+  );
+  color: var(--module-primary-text, white);
   border-radius: 16px;
-  box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.35);
+  box-shadow: 0 10px 25px -5px var(--module-primary-shadow, rgba(79, 70, 229, 0.35));
 }
 .bg-simpeg-hero h1,
 .bg-simpeg-hero h2,

@@ -28,6 +28,14 @@ export interface UpdateModulePayload {
 
 export const moduleService = {
   /**
+   * Mengambil metadata warna tema semua module aktif (akses terbuka untuk semua user)
+   */
+  getModuleThemes: async (): Promise<AppModule[]> => {
+    const response = await apiClient.get<ApiResponse<AppModule[]>>('/modules/themes');
+    return response.data.data || [];
+  },
+
+  /**
    * Mengambil semua module (Khusus Admin)
    */
   getAllModules: async (): Promise<AppModule[]> => {

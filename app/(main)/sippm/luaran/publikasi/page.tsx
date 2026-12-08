@@ -20,11 +20,14 @@ import {
   Check,
   X,
   CloudDownload,
+  ShieldAlert,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -33,6 +36,7 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
+import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { PublikasiIlmiah, StatusVerifikasiLuaran } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
@@ -69,8 +73,13 @@ type PublikasiFormValues = z.infer<typeof publikasiSchema>;
 
 export default function PublikasiRegistryPage() {
   const router = useRouter();
-  const { hasPermission } = useAuth();
-  const canPullSister = hasPermission('sippm.luaran.create');
+  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const canRead = hasPermission('sippm.luaran.read');
+  const canCreate = hasPermission('sippm.luaran.create');
+  const canVerify = hasPermission('sippm.luaran.verify');
+  const canPullSister = canCreate;
+  const canSyncAllSister =
+    isAdmin || isSuperAdmin || hasRole('admin_lppm') || canVerify;
   const [publikasiList, setPublikasiList] = useState<PublikasiIlmiah[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -90,10 +99,24 @@ export default function PublikasiRegistryPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterIndexing, setFilterIndexing] = useState('');
+  const [appliedIndexing, setAppliedIndexing] = useState('');
+  const [filterJenisPublikasi, setFilterJenisPublikasi] = useState('');
+  const [appliedJenisPublikasi, setAppliedJenisPublikasi] = useState('');
+  const [filterVerified, setFilterVerified] = useState('');
+  const [appliedVerified, setAppliedVerified] = useState('');
+  const [filterSumber, setFilterSumber] = useState('');
+  const [appliedSumber, setAppliedSumber] = useState('');
+  const [filterTahun, setFilterTahun] = useState('');
+  const [appliedTahun, setAppliedTahun] = useState('');
+  const [filterDosenId, setFilterDosenId] = useState('');
+  const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
+  const [appliedDosenId, setAppliedDosenId] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState('desc');
   const [appliedOrderBy, setAppliedOrderBy] = useState('created_at');
   const [appliedOrderDir, setAppliedOrderDir] = useState('desc');
+  const [exporting, setExporting] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -122,15 +145,39 @@ export default function PublikasiRegistryPage() {
   const selectedJenisPublikasi = watch('jenis_publikasi');
   const selectedIndexing = watch('indexing');
 
+  const buildFilterParams = useCallback(() => ({
+    search: appliedSearch || undefined,
+    indexing: appliedIndexing || undefined,
+    jenis_publikasi: appliedJenisPublikasi || undefined,
+    is_verified_lppm: appliedVerified || undefined,
+    sumber_sinkronisasi: appliedSumber || undefined,
+    tahun: appliedTahun || undefined,
+    pegawai_id: canSyncAllSister && appliedDosenId ? appliedDosenId : undefined,
+    sort_by: appliedOrderBy,
+    sort_order: appliedOrderDir,
+  }), [appliedSearch, appliedIndexing, appliedJenisPublikasi, appliedVerified, appliedSumber, appliedTahun, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
+
+  const loadDosenOptions = useCallback(async (q: string) => {
+    try {
+      const res = await sippmService.getDosenReference(q || undefined);
+      const list = Array.isArray(res.data) ? res.data : [];
+      return list.map((d: any) => ({
+        value: String(d.id),
+        label: `${d.nama_lengkap}${d.nidn ? ` (${d.nidn})` : ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
+
   const fetchPublikasi = useCallback(async () => {
+    if (!canRead) return;
     try {
       setLoading(true);
       const res = await sippmService.indexPublikasi({
         page,
         per_page: limit,
-        search: appliedSearch || undefined,
-        sort_by: appliedOrderBy,
-        sort_order: appliedOrderDir,
+        ...buildFilterParams(),
       });
       const payload = res?.data as
         | PublikasiIlmiah[]
@@ -177,7 +224,7 @@ export default function PublikasiRegistryPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, appliedSearch, appliedOrderBy, appliedOrderDir]);
+  }, [canRead, page, limit, buildFilterParams]);
 
   useEffect(() => {
     fetchPublikasi();
@@ -186,6 +233,12 @@ export default function PublikasiRegistryPage() {
   // Apply Filter Handler
   const handleApplyFilter = () => {
     setAppliedSearch(search);
+    setAppliedIndexing(filterIndexing);
+    setAppliedJenisPublikasi(filterJenisPublikasi);
+    setAppliedVerified(filterVerified);
+    setAppliedSumber(filterSumber);
+    setAppliedTahun(filterTahun);
+    setAppliedDosenId(filterDosenId);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
     setPage(1);
@@ -196,12 +249,62 @@ export default function PublikasiRegistryPage() {
   const handleResetFilter = () => {
     setSearch('');
     setAppliedSearch('');
+    setFilterIndexing('');
+    setAppliedIndexing('');
+    setFilterJenisPublikasi('');
+    setAppliedJenisPublikasi('');
+    setFilterVerified('');
+    setAppliedVerified('');
+    setFilterSumber('');
+    setAppliedSumber('');
+    setFilterTahun('');
+    setAppliedTahun('');
+    setFilterDosenId('');
+    setSelectedDosenOption(null);
+    setAppliedDosenId('');
     setFilterOrderBy('created_at');
     setFilterOrderDir('desc');
     setAppliedOrderBy('created_at');
     setAppliedOrderDir('desc');
     setPage(1);
     setShowFilter(false);
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const data = await fetchAllPaginated<PublikasiIlmiah>(
+        sippmService.indexPublikasi,
+        buildFilterParams()
+      );
+      if (data.length === 0) {
+        toast.error('Tidak ada data publikasi ilmiah untuk diekspor');
+        return;
+      }
+      await exportSippmExcel(
+        'portofolio_publikasi_sippm',
+        'Publikasi Ilmiah',
+        data.map((p: any, idx: number) => ({
+          No: idx + 1,
+          'Judul Artikel': p.judul_artikel,
+          Penulis: p.pegawai?.nama_lengkap || '-',
+          'Nama Jurnal / Prosiding': p.nama_jurnal_prosiding || p.nama_jurnal || '-',
+          'Jenis Publikasi': p.jenis_publikasi || '-',
+          Indeksasi: p.indexing || 'lainnya',
+          'Volume / Issue / Tahun': p.volume_issue_tahun || '-',
+          DOI: p.doi || '-',
+          Publisher: p.publisher || '-',
+          Sitasi: Number(p.citation_count ?? 0),
+          'Sumber Data': p.sumber_sinkronisasi || 'manual',
+          'Status Verifikasi LPPM': p.is_verified_lppm ? 'Terverifikasi' : 'Menunggu',
+        }))
+      );
+      toast.success(`Berhasil mengekspor ${data.length} publikasi ilmiah ke Excel`);
+    } catch {
+      toast.error('Gagal mengekspor data publikasi ilmiah');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const onSubmit = async (data: PublikasiFormValues) => {
@@ -345,7 +448,7 @@ export default function PublikasiRegistryPage() {
           <div className="flex justify-end">
             <DropdownMenu
               items={[
-                ...(isPending
+                ...(isPending && canVerify
                   ? [
                       {
                         label: 'Setujui Verifikasi',
@@ -378,6 +481,24 @@ export default function PublikasiRegistryPage() {
     },
   ];
 
+  if (!canRead) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Registry & Portofolio Publikasi Ilmiah"
+          description="Pendataan luaran artikel ilmiah terindeks Scopus, WoS, Sinta, serta verifikasi LPPM."
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Peran Anda saat ini tidak memiliki permission untuk melihat portofolio publikasi ilmiah SIPPM.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header (Atomic Standard) */}
@@ -396,27 +517,35 @@ export default function PublikasiRegistryPage() {
                 variant="outline"
                 icon={<CloudDownload size={16} />}
                 onClick={() => setIsSisterModalOpen(true)}
-                className="font-bold"
               >
                 Tarik SISTER
               </Button>
             )}
             <Button
               variant="outline"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={handleExportExcel}
+              loading={exporting}
+            >
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
               icon={<Filter size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
-              className="font-bold"
             >
               Filter
             </Button>
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => setIsModalOpen(true)}
-              className="font-bold"
-            >
-              Registrasi Publikasi Baru
-            </Button>
+            {canCreate && (
+              <Button
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                Registrasi Publikasi Baru
+              </Button>
+            )}
           </div>
         }
       />
@@ -442,10 +571,93 @@ export default function PublikasiRegistryPage() {
       >
         <div className="space-y-4">
           <Input
-            label="Cari Judul Artikel / Nama Jurnal"
-            placeholder="Ketik judul artikel atau nama jurnal..."
+            label="Cari Judul Artikel / Jurnal / DOI / Penulis"
+            placeholder="Ketik judul artikel, jurnal, DOI, atau nama dosen..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+          />
+
+          {canSyncAllSister && (
+            <AsyncSelect
+              label="Dosen / Penulis"
+              placeholder="Semua Dosen..."
+              isClearable
+              loadOptions={loadDosenOptions}
+              value={selectedDosenOption}
+              onChange={(opt: any) => {
+                setSelectedDosenOption(opt);
+                setFilterDosenId(opt ? String(opt.value) : '');
+              }}
+            />
+          )}
+
+          <Select
+            label="Kategori Indeks"
+            value={filterIndexing}
+            onChange={(val) => setFilterIndexing(val)}
+            options={[
+              { value: '', label: 'Semua Indeks' },
+              { value: 'scopus_q1', label: 'Scopus Q1' },
+              { value: 'scopus_q2', label: 'Scopus Q2' },
+              { value: 'scopus_q3', label: 'Scopus Q3' },
+              { value: 'scopus_q4', label: 'Scopus Q4' },
+              { value: 'sinta_1', label: 'SINTA 1' },
+              { value: 'sinta_2', label: 'SINTA 2' },
+              { value: 'sinta_3', label: 'SINTA 3' },
+              { value: 'sinta_4', label: 'SINTA 4' },
+              { value: 'sinta_5', label: 'SINTA 5' },
+              { value: 'sinta_6', label: 'SINTA 6' },
+              { value: 'wos', label: 'Web of Science (WoS)' },
+              { value: 'lainnya', label: 'Lainnya' },
+            ]}
+          />
+
+          <Select
+            label="Jenis Publikasi"
+            value={filterJenisPublikasi}
+            onChange={(val) => setFilterJenisPublikasi(val)}
+            options={[
+              { value: '', label: 'Semua Jenis Publikasi' },
+              { value: 'jurnal_internasional_bereputasi', label: 'Jurnal Internasional Bereputasi' },
+              { value: 'jurnal_nasional_terakreditasi', label: 'Jurnal Nasional Terakreditasi' },
+              { value: 'prosiding_internasional', label: 'Prosiding Internasional' },
+              { value: 'prosiding_nasional', label: 'Prosiding Nasional' },
+              { value: 'jurnal_non_akreditasi', label: 'Jurnal Non-Akreditasi' },
+            ]}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              label="Status Verifikasi LPPM"
+              value={filterVerified}
+              onChange={(val) => setFilterVerified(val)}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'verified', label: 'Terverifikasi LPPM' },
+                { value: 'pending', label: 'Menunggu Validasi' },
+              ]}
+            />
+
+            <Select
+              label="Sumber Data"
+              value={filterSumber}
+              onChange={(val) => setFilterSumber(val)}
+              options={[
+                { value: '', label: 'Semua Sumber' },
+                { value: 'sister', label: 'Sinkronisasi SISTER' },
+                { value: 'scopus', label: 'API Scopus' },
+                { value: 'sinta', label: 'API SINTA' },
+                { value: 'doi', label: 'Import DOI' },
+                { value: 'manual', label: 'Input Manual' },
+              ]}
+            />
+          </div>
+
+          <Input
+            label="Tahun Terbit"
+            placeholder="Contoh: 2025 atau 2026"
+            value={filterTahun}
+            onChange={(e) => setFilterTahun(e.target.value)}
           />
 
           <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
@@ -458,6 +670,10 @@ export default function PublikasiRegistryPage() {
               options={[
                 { value: 'created_at', label: 'Tanggal Input' },
                 { value: 'judul_artikel', label: 'Judul Artikel' },
+                { value: 'nama_jurnal_prosiding', label: 'Nama Jurnal' },
+                { value: 'indexing', label: 'Kategori Indeks' },
+                { value: 'jenis_publikasi', label: 'Jenis Publikasi' },
+                { value: 'is_verified_lppm', label: 'Status Verifikasi' },
                 { value: 'synced_at', label: 'Waktu Sync SISTER' },
                 { value: 'id', label: 'ID Publikasi' },
               ]}
@@ -583,7 +799,6 @@ export default function PublikasiRegistryPage() {
               type="submit"
               variant="primary"
               isLoading={submitting}
-              className="font-bold"
             >
               Simpan Publikasi
             </Button>
@@ -596,6 +811,7 @@ export default function PublikasiRegistryPage() {
         onClose={() => setIsSisterModalOpen(false)}
         type="publikasi"
         onSuccess={fetchPublikasi}
+        canSyncAll={canSyncAllSister}
       />
     </div>
   );

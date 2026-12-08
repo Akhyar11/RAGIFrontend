@@ -142,7 +142,12 @@ export default function LogbookKegiatanPage({ params }: { params: Promise<{ id: 
           title="Logbook Activities & Monev Riset"
           description="Catatan kemajuan pelaksanaan riset harian/mingguan dan verifikasi monev"
           action={
-            <Button variant="outline" size="sm" icon={<ArrowLeft size={16} />} onClick={() => router.back()}>
+            <Button
+              variant="outline"
+              icon={<ArrowLeft size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => router.back()}
+            >
               Kembali
             </Button>
           }
@@ -165,7 +170,12 @@ export default function LogbookKegiatanPage({ params }: { params: Promise<{ id: 
           title="Logbook Activities & Monev Riset"
           description="Memuat logbook kegiatan riset..."
           action={
-            <Button variant="outline" size="sm" icon={<ArrowLeft size={16} />} onClick={() => router.back()}>
+            <Button
+              variant="outline"
+              icon={<ArrowLeft size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => router.back()}
+            >
               Kembali
             </Button>
           }
@@ -184,11 +194,16 @@ export default function LogbookKegiatanPage({ params }: { params: Promise<{ id: 
         description="Catatan kemajuan pelaksanaan riset harian/mingguan dan verifikasi monev."
         action={
           <div className="flex gap-2 items-center">
-            <Button variant="outline" size="sm" icon={<ArrowLeft size={16} />} onClick={() => router.back()}>
+            <Button
+              variant="outline"
+              icon={<ArrowLeft size={16} />}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+              onClick={() => router.back()}
+            >
               Kembali
             </Button>
             <Button
-              icon={<Plus size={18} />}
+              icon={<Plus size={16} />}
               onClick={() => setIsModalOpen(true)}
             >
               Tambah Catatan Logbook

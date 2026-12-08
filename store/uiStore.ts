@@ -45,6 +45,7 @@ interface UiActions {
   toggleDarkMode: () => void;
   setModuleColor: (color: string | null) => void;
   updateModuleColor: (code: string, color: string) => void;
+  hydrateModuleColors: (colors: Record<string, string>) => void;
   fetchModuleColor: (currentModuleCode: string) => Promise<void>;
   fetchAllModuleColors: () => Promise<Record<string, string>>;
   setLastActiveModule: (code: string) => void;
@@ -86,6 +87,16 @@ export const useUiStore = create<UiStore>()(
         }));
       },
 
+      hydrateModuleColors: (colors) => {
+        if (!colors || Object.keys(colors).length === 0) return;
+        set((state) => ({
+          module_colors: {
+            ...state.module_colors,
+            ...colors,
+          },
+        }));
+      },
+
       fetchModuleColor: async (currentModuleCode: string) => {
         const lowerCode = currentModuleCode.toLowerCase();
         const existingColor = get().module_colors[lowerCode];
@@ -94,43 +105,26 @@ export const useUiStore = create<UiStore>()(
           return;
         }
 
-        if (!hasAuthToken()) {
-          return;
-        }
-
-        try {
-          const res = await api.get('/admin/modules');
-          const list = res.data?.data || res.data || [];
-          const mapping: Record<string, string> = { ...get().module_colors };
-
-          if (Array.isArray(list)) {
-            list.forEach((m: any) => {
-              if (m.code && m.primary_color) {
-                mapping[m.code.toLowerCase()] = m.primary_color;
-              }
-            });
-          }
-
-          const activeColor = mapping[lowerCode] || null;
-          set({
-            module_colors: mapping,
-            module_color: activeColor,
-          });
-        } catch (error: any) {
-          if (error?.response?.status !== 401) {
-            console.error('Failed to fetch module color:', error);
-          }
+        const mapping = await get().fetchAllModuleColors();
+        const activeColor = mapping[lowerCode] || null;
+        if (activeColor) {
+          set({ module_color: activeColor });
         }
       },
 
       fetchAllModuleColors: async () => {
-        if (!hasAuthToken()) {
-          return get().module_colors;
-        }
-
         try {
-          const res = await api.get('/admin/modules');
-          const list = res.data?.data || res.data || [];
+          let list: any[] = [];
+          try {
+            const res = await api.get('/modules/themes');
+            list = res.data?.data || res.data || [];
+          } catch {
+            if (hasAuthToken()) {
+              const res = await api.get('/admin/modules');
+              list = res.data?.data || res.data || [];
+            }
+          }
+
           const mapping: Record<string, string> = { ...get().module_colors };
 
           if (Array.isArray(list)) {

@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, Save, FileText, Info } from 'lucide-react';
+import { ArrowLeft, Save, FileText, Info, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
 import { sippmService } from '@/services/sippm.service';
 import type { MonevHibah } from '@/types/sippm.types';
+import { useAuth } from '@/hooks/useAuth';
 
 const LOKASI_OPTIONS = [
   { value: 'laboratorium', label: '(a) Laboratorium' },
@@ -107,6 +108,11 @@ function formatRupiah(val: number | string | null | undefined): string {
 export default function EditMonevHibahPage() {
   const params = useParams();
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canEditMonev =
+    hasPermission('sippm.monev.update') ||
+    hasPermission('sippm.kontrak.update') ||
+    hasPermission('sippm.kontrak.manage');
   const monevId = Number(params?.id);
 
   const [item, setItem] = useState<MonevHibah | null>(null);
@@ -141,7 +147,7 @@ export default function EditMonevHibahPage() {
   const pemantauanWatch = watch('cara_pemantauan');
 
   useEffect(() => {
-    if (!monevId) return;
+    if (!monevId || !canEditMonev) return;
     let active = true;
 
     const loadDetail = async () => {
@@ -188,7 +194,34 @@ export default function EditMonevHibahPage() {
     return () => {
       active = false;
     };
-  }, [monevId, reset, router]);
+  }, [monevId, canEditMonev, reset, router]);
+
+  if (!canEditMonev) {
+    return (
+      <div className="animate-fade-in space-y-6 w-full">
+        <PageHeader
+          title="Instrumen Monev Hibah"
+          action={
+            <Button
+              variant="outline"
+              icon={<ArrowLeft size={16} />}
+              onClick={() => router.push('/sippm/monev')}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
+            >
+              Kembali
+            </Button>
+          }
+        />
+        <div className="card p-6 text-center">
+          <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
+          <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
+          <p className="max-w-[500px] mx-auto opacity-70">
+            Hanya Pemonev / Admin LPPM yang berwenang mengisi atau mengubah Instrumen Monev Hibah.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const onSaveMonev = async (values: MonevFormValues) => {
     if (!item) return;
@@ -260,7 +293,7 @@ export default function EditMonevHibahPage() {
               variant="outline"
               icon={<ArrowLeft size={16} />}
               onClick={() => router.push('/sippm/monev')}
-              style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
+              style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
             >
               Kembali
             </Button>

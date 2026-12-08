@@ -1,19 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import CbtBatchPicker from '@/components/spmb/cbt/CbtBatchPicker';
 import { getApiErrorMessage } from '@/lib/utils';
 import { SPMB_STATUS } from '@/lib/spmb/registration-options';
 import { spmbService } from '@/services/spmb.service';
@@ -23,12 +23,9 @@ import {
   CBT_MODE_PESERTA_VALUES,
   CBT_STATUS_UJIAN_OPTIONS,
   CBT_STATUS_UJIAN_VALUES,
-  CBT_TINGKAT_LABEL,
-  CBT_TIPE_SOAL_LABEL,
-  type SpmbCbtSoal,
   type SpmbCbtUjian,
 } from '@/types/spmb-cbt.types';
-import { ArrowLeft, CheckSquare, ListChecks, Save, Search, Square } from 'lucide-react';
+import { ArrowLeft, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const ujianSchema = z.object({
@@ -56,13 +53,6 @@ const ujianSchema = z.object({
 
 type UjianFormInput = z.input<typeof ujianSchema>;
 type UjianFormValues = z.output<typeof ujianSchema>;
-
-interface SelectedSoalDraft {
-  cbt_soal_id: number;
-  urutan: number;
-  bobot_override: string;
-  is_active: boolean;
-}
 
 const SYARAT_STATUS_OPTIONS = [
   { value: '', label: 'Semua Status Pendaftaran' },
@@ -95,12 +85,8 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
 
-  // Checklist Bank Soal untuk periode ini
-  const [bankSoal, setBankSoal] = useState<SpmbCbtSoal[]>([]);
-  const [soalLoading, setSoalLoading] = useState(true);
-  const [soalSearch, setSoalSearch] = useState('');
-  const [kategoriFilter, setKategoriFilter] = useState('');
-  const [selectedMap, setSelectedMap] = useState<Record<number, SelectedSoalDraft>>({});
+  const [batchIds, setBatchIds] = useState<number[]>([]);
+  const [batchChanged, setBatchChanged] = useState(false);
 
   const form = useForm<UjianFormInput, unknown, UjianFormValues>({
     resolver: zodResolver(ujianSchema),
@@ -134,10 +120,7 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
     (async () => {
       try {
         setLoading(true);
-        const [res, mappedRes] = await Promise.all([
-          spmbCbtService.getUjianDetail(ujianId),
-          spmbCbtService.getUjianSoal(ujianId),
-        ]);
+        const res = await spmbCbtService.getUjianDetail(ujianId);
         const u: SpmbCbtUjian | undefined = res?.data;
         if (u && active) {
           form.reset({
@@ -169,22 +152,7 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
             wajib_lunas_pendaftaran: u.wajib_lunas_pendaftaran,
           });
         }
-        const mappedRows = Array.isArray(mappedRes?.data) ? mappedRes.data : [];
-        if (active) {
-          const nextMap: Record<number, SelectedSoalDraft> = {};
-          mappedRows.forEach((row, index) => {
-            nextMap[row.cbt_soal_id] = {
-              cbt_soal_id: row.cbt_soal_id,
-              urutan: row.urutan || index + 1,
-              bobot_override:
-                row.bobot_override !== null && row.bobot_override !== undefined
-                  ? String(row.bobot_override)
-                  : '',
-              is_active: row.is_active ?? true,
-            };
-          });
-          setSelectedMap(nextMap);
-        }
+        if (u && active) setBatchIds((u.batches || []).map((b) => b.id));
       } catch (err) {
         toast.error(getApiErrorMessage(err, 'Gagal memuat detail periode ujian CBT.'));
       } finally {
@@ -195,36 +163,6 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
       active = false;
     };
   }, [ujianId, form]);
-
-  const loadBankSoalPool = useCallback(async () => {
-    try {
-      setSoalLoading(true);
-      const res = await spmbCbtService.getSoalList({
-        per_page: 100,
-        search: soalSearch || undefined,
-        kategori_id: kategoriFilter || undefined,
-        is_active: 'true',
-      });
-      setBankSoal(Array.isArray(res?.data) ? res.data : []);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Gagal memuat daftar Bank Soal CBT.'));
-    } finally {
-      setSoalLoading(false);
-    }
-  }, [soalSearch, kategoriFilter]);
-
-  useEffect(() => {
-    void Promise.resolve().then(loadBankSoalPool);
-  }, [loadBankSoalPool]);
-
-  const loadKategoriOptions = useCallback(async (q: string) => {
-    const res = await spmbCbtService.getKategoriList({ search: q, per_page: 50 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((k) => ({
-      value: String(k.id),
-      label: k.kode ? `${k.kode} — ${k.nama}` : k.nama,
-    }));
-  }, []);
 
   const loadGelombangOptions = useCallback(async (q: string) => {
     const res = await spmbService.getGelombang({ nama: q, per_page: 30 });
@@ -259,49 +197,6 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
     }));
   }, []);
 
-  const toggleSelectSoal = (soal: SpmbCbtSoal, checked: boolean) => {
-    setSelectedMap((prev) => {
-      const next = { ...prev };
-      if (!checked) {
-        delete next[soal.id];
-      } else {
-        const maxUrutan = Object.values(next).reduce((m, x) => Math.max(m, x.urutan), 0);
-        next[soal.id] = {
-          cbt_soal_id: soal.id,
-          urutan: maxUrutan + 1,
-          bobot_override: '',
-          is_active: true,
-        };
-      }
-      return next;
-    });
-  };
-
-  const selectAllVisible = () => {
-    setSelectedMap((prev) => {
-      const next = { ...prev };
-      let maxUrutan = Object.values(next).reduce((m, x) => Math.max(m, x.urutan), 0);
-      bankSoal.forEach((soal) => {
-        if (!next[soal.id]) {
-          maxUrutan += 1;
-          next[soal.id] = {
-            cbt_soal_id: soal.id,
-            urutan: maxUrutan,
-            bobot_override: '',
-            is_active: true,
-          };
-        }
-      });
-      return next;
-    });
-  };
-
-  const clearAllSelected = () => {
-    setSelectedMap({});
-  };
-
-  const selectedCount = useMemo(() => Object.keys(selectedMap).length, [selectedMap]);
-
   const onSave = async (values: UjianFormValues) => {
     try {
       setSaving(true);
@@ -329,34 +224,19 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
         wajib_lunas_pendaftaran: values.wajib_lunas_pendaftaran,
       };
 
-      const syncItems = Object.values(selectedMap)
-        .sort((a, b) => a.urutan - b.urutan)
-        .map((item) => ({
-          cbt_soal_id: item.cbt_soal_id,
-          urutan: Number(item.urutan) || 1,
-          bobot_override:
-            item.bobot_override !== '' && !Number.isNaN(Number(item.bobot_override))
-              ? Number(item.bobot_override)
-              : null,
-          is_active: item.is_active,
-        }));
-
       if (ujianId) {
         await spmbCbtService.updateUjian(ujianId, payload);
-        await spmbCbtService.syncUjianSoal(ujianId, { items: syncItems });
-        toast.success('Periode ujian CBT & daftar soal berhasil diperbarui.');
+        // Hanya dikirim bila diubah, agar periode lama tanpa batch tidak kehilangan soalnya.
+        if (batchChanged) await spmbCbtService.setUjianBatch(ujianId, batchIds);
+        toast.success('Periode ujian CBT berhasil diperbarui.');
         router.push('/spmb/cbt/kelola');
       } else {
         const res = await spmbCbtService.createUjian(payload);
         const createdId = res?.data?.id;
-        if (createdId && syncItems.length > 0) {
-          await spmbCbtService.syncUjianSoal(createdId, { items: syncItems });
+        if (createdId && batchIds.length > 0) {
+          await spmbCbtService.setUjianBatch(createdId, batchIds);
         }
-        toast.success(
-          syncItems.length > 0
-            ? `Periode ujian CBT berhasil dibuat dengan ${syncItems.length} soal aktif.`
-            : 'Periode ujian CBT berhasil dibuat.'
-        );
+        toast.success('Periode ujian CBT berhasil dibuat.');
         if (createdId && values.mode_peserta === 'terpilih') {
           router.push(`/spmb/cbt/kelola/${createdId}`);
         } else {
@@ -374,7 +254,7 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
     <div className="space-y-6">
       <PageHeader
         title={isEdit ? 'Edit Periode Ujian CBT' : 'Buat Periode Ujian CBT'}
-        description="Atur jadwal, target gelombang/jalur/prodi, ambang kelayakan beasiswa, serta pilih soal yang akan ditampilkan."
+        description="Atur jadwal, target gelombang/jalur/prodi, ambang kelayakan beasiswa, serta pilih batch soal yang dipakai."
         backUrl="/spmb/cbt/kelola"
         breadcrumbs={[
           { label: 'SPMB', href: '/spmb' },
@@ -662,157 +542,13 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
               />
             </div>
 
-            {/* Checklist Soal yang Ditampilkan pada Periode Ini */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ListChecks className="h-4 w-4 text-slate-700" />
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Pilih Soal yang Ditampilkan pada Periode Ini
-                  </h3>
-                  <Badge variant={selectedCount > 0 ? 'green' : 'gray'}>
-                    {selectedCount} soal dipilih
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={selectAllVisible}
-                    disabled={soalLoading || bankSoal.length === 0}
-                  >
-                    <CheckSquare className="mr-1.5 h-3.5 w-3.5" />
-                    Pilih Semua Terfilter
-                  </Button>
-                  {selectedCount > 0 && (
-                    <Button type="button" size="sm" variant="outline" onClick={clearAllSelected}>
-                      <Square className="mr-1.5 h-3.5 w-3.5" />
-                      Kosongkan
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative min-w-[220px] flex-1 max-w-sm">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={soalSearch}
-                    onChange={(e) => setSoalSearch(e.target.value)}
-                    placeholder="Cari pertanyaan di Bank Soal..."
-                    className="pl-9"
-                  />
-                </div>
-                <div className="w-64">
-                  <AsyncSelect
-                    value={kategoriFilter}
-                    onChange={(v) => setKategoriFilter(extractVal(v))}
-                    loadOptions={loadKategoriOptions}
-                    placeholder="Filter kategori soal..."
-                    isClearable
-                  />
-                </div>
-              </div>
-
-              <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200">
-                {soalLoading ? (
-                  <div className="p-6 text-center text-xs text-slate-500">
-                    Memuat daftar soal dari Bank Soal...
-                  </div>
-                ) : bankSoal.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-500">
-                    Belum ada soal aktif yang cocok. Tambahkan soal di tab Bank Soal & Kategori.
-                  </div>
-                ) : (
-                  <table className="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead className="sticky top-0 bg-slate-50 text-left font-semibold uppercase tracking-wide text-slate-600">
-                      <tr>
-                        <th className="w-12 px-3 py-2.5">Pakai</th>
-                        <th className="px-3 py-2.5">Pertanyaan & Kategori</th>
-                        <th className="px-3 py-2.5">Tipe / Kesulitan</th>
-                        <th className="w-24 px-3 py-2.5">Urutan</th>
-                        <th className="w-28 px-3 py-2.5">Bobot</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white">
-                      {bankSoal.map((soal) => {
-                        const sel = selectedMap[soal.id];
-                        const checked = Boolean(sel);
-                        return (
-                          <tr key={soal.id} className={checked ? 'bg-slate-50/80' : undefined}>
-                            <td className="px-3 py-2.5">
-                              <Checkbox
-                                checked={checked}
-                                onChange={(e) => toggleSelectSoal(soal, e.target.checked)}
-                              />
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <div className="line-clamp-2 font-medium text-slate-900">
-                                {soal.pertanyaan}
-                              </div>
-                              <div className="text-slate-500">
-                                {soal.kategori?.nama || 'Umum'} • Bobot default {soal.bobot}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 text-slate-600">
-                              <div>{CBT_TIPE_SOAL_LABEL[soal.tipe_soal] || soal.tipe_soal}</div>
-                              <div className="text-slate-400">
-                                {CBT_TINGKAT_LABEL[soal.tingkat_kesulitan] ||
-                                  soal.tingkat_kesulitan}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5">
-                              {checked ? (
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  value={sel.urutan}
-                                  onChange={(e) =>
-                                    setSelectedMap((prev) => ({
-                                      ...prev,
-                                      [soal.id]: {
-                                        ...prev[soal.id],
-                                        urutan: Number(e.target.value) || 1,
-                                      },
-                                    }))
-                                  }
-                                />
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2.5">
-                              {checked ? (
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  min={0}
-                                  max={100}
-                                  placeholder={String(soal.bobot)}
-                                  value={sel.bobot_override}
-                                  onChange={(e) =>
-                                    setSelectedMap((prev) => ({
-                                      ...prev,
-                                      [soal.id]: {
-                                        ...prev[soal.id],
-                                        bobot_override: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                />
-                              ) : (
-                                <span className="text-slate-400">{soal.bobot}</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
+            <CbtBatchPicker
+              value={batchIds}
+              onChange={(ids) => {
+                setBatchIds(ids);
+                setBatchChanged(true);
+              }}
+            />
 
             <div className="flex items-center justify-between border-t border-slate-200 pt-4">
               <Button
@@ -825,11 +561,7 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
               </Button>
               <Button type="submit" disabled={saving}>
                 <Save className="mr-1.5 h-4 w-4" />
-                {saving
-                  ? 'Menyimpan...'
-                  : isEdit
-                    ? 'Simpan Perubahan'
-                    : `Simpan Periode${selectedCount > 0 ? ` (${selectedCount} Soal)` : ''}`}
+                {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Periode'}
               </Button>
             </div>
           </form>

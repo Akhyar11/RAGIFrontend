@@ -152,6 +152,54 @@ export const CBT_REKOMENDASI_LABEL: Record<string, string> = {
   menunggu_evaluasi: 'Menunggu Evaluasi',
 };
 
+export const CBT_KATEGORI_SORT_BY_OPTIONS = [
+  { value: 'nama', label: 'Nama' },
+  { value: 'kode', label: 'Kode' },
+  { value: 'is_active', label: 'Status' },
+  { value: 'created_at', label: 'Tanggal Dibuat' },
+];
+
+export const CBT_UJIAN_SORT_BY_OPTIONS = [
+  { value: 'id', label: 'Terbaru' },
+  { value: 'kode_ujian', label: 'Kode Ujian' },
+  { value: 'judul', label: 'Judul Ujian' },
+  { value: 'dibuka_at', label: 'Jadwal Buka' },
+  { value: 'status', label: 'Status' },
+];
+
+export const CBT_REKAP_SORT_BY_OPTIONS = [
+  { value: 'id', label: 'Terbaru' },
+  { value: 'nilai_akhir', label: 'Nilai Akhir' },
+  { value: 'submitted_at', label: 'Waktu Submit' },
+  { value: 'rekomendasi_hasil', label: 'Rekomendasi' },
+];
+
+export const CBT_STATUS_ATTEMPT_OPTIONS = [
+  { value: '', label: 'Semua Status Attempt' },
+  { value: 'selesai', label: 'Selesai' },
+  { value: 'kadaluarsa', label: 'Waktu Habis (Kadaluarsa)' },
+  { value: 'berlangsung', label: 'Sedang Berlangsung' },
+];
+
+export const CBT_BATCH_SORT_BY_OPTIONS = [
+  { value: 'id', label: 'Terbaru' },
+  { value: 'judul', label: 'Judul' },
+  { value: 'soal_count', label: 'Jumlah Soal' },
+  { value: 'is_active', label: 'Status' },
+];
+
+export interface SpmbCbtBatch {
+  id: number;
+  judul: string;
+  deskripsi?: string | null;
+  is_active: boolean;
+  soal_count?: number;
+  ujian_count?: number;
+  total_bobot?: number | string | null;
+  terkunci?: boolean;
+  soal?: SpmbCbtSoal[];
+}
+
 export interface SpmbCbtKategori {
   id: number;
   kode?: string | null;
@@ -191,6 +239,7 @@ export interface SpmbCbtSoal {
 }
 
 export interface SpmbCbtUjian {
+  batches?: Array<{ id: number; judul: string }>;
   id: number;
   kode_ujian: string;
   judul: string;

@@ -4,6 +4,7 @@ import type {
   SpmbCbtAttempt,
   SpmbCbtAttemptEvaluasi,
   SpmbCbtAutosaveResult,
+  SpmbCbtBatch,
   SpmbCbtCalonPeserta,
   CbtCalonPesertaSortBy,
   SpmbCbtKategori,
@@ -19,6 +20,41 @@ import type {
 } from '@/types/spmb-cbt.types';
 
 export const spmbCbtService = {
+  // --- Batch Soal CBT ---
+  getBatchList: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    is_active?: string | boolean;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+  }): Promise<ApiResponse<SpmbCbtBatch[]>> => {
+    const response = await apiClient.get('/spmb/cbt/batch', { params });
+    return response.data;
+  },
+
+  getBatchDetail: async (id: number): Promise<ApiResponse<SpmbCbtBatch>> => {
+    const response = await apiClient.get(`/spmb/cbt/batch/${id}`);
+    return response.data;
+  },
+
+  saveBatch: async (id: number | undefined, payload: Record<string, unknown>): Promise<ApiResponse<SpmbCbtBatch>> => {
+    const response = id
+      ? await apiClient.put(`/spmb/cbt/batch/${id}`, payload)
+      : await apiClient.post('/spmb/cbt/batch', payload);
+    return response.data;
+  },
+
+  deleteBatch: async (id: number): Promise<ApiResponse<null>> => {
+    const response = await apiClient.delete(`/spmb/cbt/batch/${id}`);
+    return response.data;
+  },
+
+  setUjianBatch: async (ujianId: number, batchIds: number[]): Promise<ApiResponse<null>> => {
+    const response = await apiClient.put(`/spmb/cbt/ujian/${ujianId}/batch`, { batch_ids: batchIds });
+    return response.data;
+  },
+
   // --- Kategori CBT ---
   getKategoriList: async (params?: {
     page?: number;

@@ -1,20 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import CbtBankSoalTab from '@/components/spmb/cbt/CbtBankSoalTab';
 import CbtPeriodeTab from '@/components/spmb/cbt/CbtPeriodeTab';
 import CbtRekapTab from '@/components/spmb/cbt/CbtRekapTab';
 import { useAuth } from '@/hooks/useAuth';
-import { BarChart3, BookOpen, CalendarClock, ShieldAlert } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarClock, ShieldAlert, Tags } from 'lucide-react';
 
 type TabKey = 'periode' | 'bank-soal' | 'rekap';
 
-export default function SpmbCbtKelolaPage() {
+function SpmbCbtKelolaContent() {
   const { hasPermission, is_loading: authLoading } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabKey>('periode');
+  const router = useRouter();
+  const requestedTab = useSearchParams().get('tab');
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    requestedTab === 'rekap' || requestedTab === 'bank-soal' ? requestedTab : 'periode'
+  );
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
 
   const canReadBankSoal =
     hasPermission('spmb.cbt.read') ||
@@ -28,7 +35,7 @@ export default function SpmbCbtKelolaPage() {
     ...(canReadBankSoal
       ? [
           { key: 'periode' as const, label: 'Periode Ujian CBT', icon: CalendarClock },
-          { key: 'bank-soal' as const, label: 'Bank Soal & Kategori', icon: BookOpen },
+          { key: 'bank-soal' as const, label: 'Bank Soal', icon: BookOpen },
         ]
       : []),
     ...(canReadRekap
@@ -68,9 +75,24 @@ export default function SpmbCbtKelolaPage() {
           { label: 'SPMB', href: '/spmb' },
           { label: 'Manajemen CBT' },
         ]}
+        action={
+          <>
+            {canReadBankSoal && (
+              <Button
+                variant="outline"
+                icon={<Tags size={16} />}
+                onClick={() => router.push('/spmb/cbt/kelola/kategori')}
+              >
+                Kategori Soal
+              </Button>
+            )}
+            {/* Tombol Filter/Tambah milik tab aktif dipasang di sini. */}
+            <div ref={setActionSlot} className="flex flex-wrap items-center gap-2" />
+          </>
+        }
       />
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = visibleActiveTab === tab.key;
@@ -79,7 +101,7 @@ export default function SpmbCbtKelolaPage() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-t-lg border-b-2 px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-2 rounded-t-lg border-b-2 whitespace-nowrap px-4 py-2.5 text-xs font-semibold transition ${
                 active
                   ? 'border-[var(--module-primary)] bg-[var(--module-primary-subtle)] text-[var(--module-primary)]'
                   : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -92,9 +114,17 @@ export default function SpmbCbtKelolaPage() {
         })}
       </div>
 
-      {visibleActiveTab === 'bank-soal' && <CbtBankSoalTab canManage={canManage} />}
-      {visibleActiveTab === 'periode' && <CbtPeriodeTab canManage={canManage} />}
-      {visibleActiveTab === 'rekap' && <CbtRekapTab canManage={canManage} canReview={canReadBankSoal} />}
+      {visibleActiveTab === 'bank-soal' && <CbtBankSoalTab canManage={canManage} actionSlot={actionSlot} />}
+      {visibleActiveTab === 'periode' && <CbtPeriodeTab canManage={canManage} actionSlot={actionSlot} />}
+      {visibleActiveTab === 'rekap' && <CbtRekapTab canManage={canManage} canReview={canReadBankSoal} actionSlot={actionSlot} />}
     </div>
+  );
+}
+
+export default function SpmbCbtKelolaPage() {
+  return (
+    <Suspense fallback={null}>
+      <SpmbCbtKelolaContent />
+    </Suspense>
   );
 }

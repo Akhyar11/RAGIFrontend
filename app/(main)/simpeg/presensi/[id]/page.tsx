@@ -76,9 +76,13 @@ export interface AttendanceDayStatus {
   in_status: 'on_time' | 'late' | 'permission' | 'absent' | 'holiday' | 'upcoming';
   in_time?: string | null;
   in_minutes_late?: number;
+  in_excused_by_izin?: boolean;
+  in_izin_label?: string | null;
   out_status: 'on_time' | 'early' | 'permission' | 'absent' | 'holiday' | 'upcoming';
   out_time?: string | null;
   out_minutes_early?: number;
+  out_excused_by_izin?: boolean;
+  out_izin_label?: string | null;
   catatan?: string | null;
   is_corrected?: boolean;
   source?: string | null;
@@ -482,14 +486,22 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
           // Bangun tooltip detail hover
           const dateTitle = `${dayObj.day_name}, ${dayObj.date}`;
           let inDesc = 'Masuk: -';
-          if (inStatus === 'on_time') inDesc = `Masuk: ${m?.in_time || '-'} (Tepat Waktu)`;
+          if (inStatus === 'on_time') {
+            inDesc = m?.in_excused_by_izin
+              ? `Masuk: ${m?.in_time || '-'} (${m?.in_izin_label || 'Izin Datang Terlambat Disetujui'})`
+              : `Masuk: ${m?.in_time || '-'} (Tepat Waktu)`;
+          }
           else if (inStatus === 'late') inDesc = `Masuk: ${m?.in_time || '-'} (Terlambat ${m?.in_minutes_late || 0} mnt)`;
           else if (inStatus === 'permission') inDesc = `Masuk: Dispensasi (${m?.status_kehadiran})`;
           else if (inStatus === 'absent') inDesc = 'Masuk: Tidak Absen (Alpa)';
           else if (inStatus === 'holiday') inDesc = 'Masuk: Libur';
 
           let outDesc = 'Pulang: -';
-          if (outStatus === 'on_time') outDesc = `Pulang: ${m?.out_time || '-'} (Tepat Waktu)`;
+          if (outStatus === 'on_time') {
+            outDesc = m?.out_excused_by_izin
+              ? `Pulang: ${m?.out_time || '-'} (${m?.out_izin_label || 'Izin Pulang Cepat Disetujui'})`
+              : `Pulang: ${m?.out_time || '-'} (Tepat Waktu)`;
+          }
           else if (outStatus === 'early') outDesc = `Pulang: ${m?.out_time || '-'} (Pulang Cepat ${m?.out_minutes_early || 0} mnt)`;
           else if (outStatus === 'permission') outDesc = `Pulang: Dispensasi (${m?.status_kehadiran})`;
           else if (outStatus === 'absent') outDesc = 'Pulang: Tidak Absen (Alpa)';
@@ -731,7 +743,7 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
         <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-slate-700 font-medium">
           <div className="flex items-center gap-2">
             <div className="w-3.5 h-3.5 rounded-[3px] bg-emerald-500 hover:bg-emerald-600 ring-1 ring-emerald-600/40 shadow-xs" />
-            <span>Tepat Waktu (In ≤ 08:15 / Out ≥ 16:00)</span>
+            <span>Tepat Waktu / Izin Jam Kerja Disetujui</span>
           </div>
 
           <div className="flex items-center gap-2">

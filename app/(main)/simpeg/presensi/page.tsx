@@ -169,6 +169,7 @@ const SP_MONTH_COLUMNS = [
 // Nilai status bersifat closed-set domain presensi; dideklarasikan terpusat di sini.
 const RIWAYAT_STATUS_META: Record<string, { label: string; variant: 'green' | 'amber' | 'red' | 'blue' | 'purple' }> = {
   hadir: { label: 'Tepat Waktu', variant: 'green' },
+  approved: { label: 'Tepat Waktu', variant: 'green' },
   terlambat: { label: 'Terlambat', variant: 'amber' },
   ditolak: { label: 'Ditolak', variant: 'red' },
   menunggu_approval: { label: 'Menunggu Approval', variant: 'purple' },
@@ -768,6 +769,7 @@ export default function PresensiPage() {
 
         const statusLabels: Record<string, string> = {
           hadir: 'Hadir Tepat Waktu',
+          approved: 'Hadir (Izin Disetujui)',
           dinas: 'Dinas Luar',
           menunggu_approval: 'Menunggu Approval',
           alfa: 'Alpa',

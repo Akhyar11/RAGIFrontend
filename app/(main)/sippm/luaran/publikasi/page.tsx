@@ -17,6 +17,8 @@ import {
   Filter,
   RotateCcw,
   Eye,
+  Pencil,
+  Trash2,
   Check,
   X,
   CloudDownload,
@@ -29,6 +31,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
@@ -73,15 +76,20 @@ type PublikasiFormValues = z.infer<typeof publikasiSchema>;
 
 export default function PublikasiRegistryPage() {
   const router = useRouter();
-  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const { user, isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
   const canRead = hasPermission('sippm.luaran.read');
   const canCreate = hasPermission('sippm.luaran.create');
   const canVerify = hasPermission('sippm.luaran.verify');
   const canPullSister = canCreate;
   const canSyncAllSister =
     isAdmin || isSuperAdmin || hasRole('admin_lppm') || canVerify;
+  const ownPegawaiId = user?.pegawai?.id ? Number(user.pegawai.id) : null;
+  const canManageItem = (item: PublikasiIlmiah) =>
+    canSyncAllSister || (canCreate && ownPegawaiId !== null && Number(item.pegawai_id) === ownPegawaiId);
   const [publikasiList, setPublikasiList] = useState<PublikasiIlmiah[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<PublikasiIlmiah | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Pagination Meta State
   const [page, setPage] = useState(1);
@@ -343,6 +351,23 @@ export default function PublikasiRegistryPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await sippmService.deletePublikasi(deleteTarget.id);
+      toast.success('Publikasi ilmiah berhasil dihapus');
+      setDeleteTarget(null);
+      fetchPublikasi();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      const msg = apiErr.response?.data?.message || 'Gagal menghapus publikasi ilmiah';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const safeList = Array.isArray(publikasiList) ? publikasiList : [];
 
   // DataTable Column Definitions
@@ -444,10 +469,31 @@ export default function PublikasiRegistryPage() {
       align: 'right',
       render: (item: PublikasiIlmiah) => {
         const isPending = !item.is_verified_lppm && item.status_verifikasi !== 'rejected';
+        const allowModify = canManageItem(item);
         return (
           <div className="flex justify-end">
             <DropdownMenu
               items={[
+                {
+                  label: 'Lihat',
+                  icon: <Eye size={14} />,
+                  onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}`),
+                },
+                ...(allowModify
+                  ? [
+                      {
+                        label: 'Edit',
+                        icon: <Pencil size={14} />,
+                        onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}/edit`),
+                      },
+                      {
+                        label: 'Hapus',
+                        icon: <Trash2 size={14} />,
+                        variant: 'danger' as const,
+                        onClick: () => setDeleteTarget(item),
+                      },
+                    ]
+                  : []),
                 ...(isPending && canVerify
                   ? [
                       {
@@ -812,6 +858,20 @@ export default function PublikasiRegistryPage() {
         type="publikasi"
         onSuccess={fetchPublikasi}
         canSyncAll={canSyncAllSister}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        isLoading={deleting}
+        title="Hapus Publikasi Ilmiah"
+        message={
+          deleteTarget
+            ? `Apakah Anda yakin ingin menghapus publikasi "${deleteTarget.judul_artikel}"?`
+            : 'Apakah Anda yakin ingin menghapus publikasi ini?'
+        }
+        confirmText="Ya, Hapus"
       />
     </div>
   );

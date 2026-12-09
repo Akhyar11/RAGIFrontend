@@ -15,6 +15,9 @@ import {
   FileCheck,
   Filter,
   RotateCcw,
+  Eye,
+  Pencil,
+  Trash2,
   Check,
   X,
   CloudDownload,
@@ -27,6 +30,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
@@ -60,15 +64,20 @@ type HkiFormValues = z.infer<typeof hkiSchema>;
 
 export default function HkiRegistryPage() {
   const router = useRouter();
-  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const { user, isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
   const canRead = hasPermission('sippm.luaran.read');
   const canCreate = hasPermission('sippm.luaran.create');
   const canVerify = hasPermission('sippm.luaran.verify');
   const canPullSister = canCreate;
   const canSyncAllSister =
     isAdmin || isSuperAdmin || hasRole('admin_lppm') || canVerify;
+  const ownPegawaiId = user?.pegawai?.id ? Number(user.pegawai.id) : null;
+  const canManageItem = (item: HkiDanBuku) =>
+    canSyncAllSister || (canCreate && ownPegawaiId !== null && Number(item.pegawai_id) === ownPegawaiId);
   const [hkiList, setHkiList] = useState<HkiDanBuku[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<HkiDanBuku | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Pagination Meta State
   const [page, setPage] = useState(1);
@@ -321,6 +330,23 @@ export default function HkiRegistryPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await sippmService.deleteHki(deleteTarget.id);
+      toast.success('Data HKI / Buku berhasil dihapus');
+      setDeleteTarget(null);
+      fetchHki();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      const msg = apiErr.response?.data?.message || 'Gagal menghapus data HKI / Buku';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const safeList = Array.isArray(hkiList) ? hkiList : [];
 
   // DataTable Column Definitions
@@ -410,10 +436,31 @@ export default function HkiRegistryPage() {
       align: 'right',
       render: (item: HkiDanBuku) => {
         const isPending = !item.is_verified_lppm && item.status_verifikasi !== 'rejected';
+        const allowModify = canManageItem(item);
         return (
           <div className="flex justify-end">
             <DropdownMenu
               items={[
+                {
+                  label: 'Lihat',
+                  icon: <Eye size={14} />,
+                  onClick: () => router.push(`/sippm/luaran/hki/${item.id}`),
+                },
+                ...(allowModify
+                  ? [
+                      {
+                        label: 'Edit',
+                        icon: <Pencil size={14} />,
+                        onClick: () => router.push(`/sippm/luaran/hki/${item.id}/edit`),
+                      },
+                      {
+                        label: 'Hapus',
+                        icon: <Trash2 size={14} />,
+                        variant: 'danger' as const,
+                        onClick: () => setDeleteTarget(item),
+                      },
+                    ]
+                  : []),
                 ...(isPending && canVerify
                   ? [
                       {
@@ -736,6 +783,20 @@ export default function HkiRegistryPage() {
         type="hki"
         onSuccess={fetchHki}
         canSyncAll={canSyncAllSister}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        isLoading={deleting}
+        title="Hapus Data HKI / Buku"
+        message={
+          deleteTarget
+            ? `Apakah Anda yakin ingin menghapus HKI "${deleteTarget.judul || deleteTarget.judul_hki}"?`
+            : 'Apakah Anda yakin ingin menghapus data HKI ini?'
+        }
+        confirmText="Ya, Hapus"
       />
     </div>
   );

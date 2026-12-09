@@ -583,11 +583,22 @@ export interface PublikasiIlmiah {
   publisher?: string;
   synced_at?: string;
   sumber_sinkronisasi?: string | null;
+  keterangan?: string | null;
+  file_artikel?: string | null;
+  file_proposal_path?: string | null;
+  file_laporan_path?: string | null;
+  file_pendukung_path?: string | null;
+  file_artikel_url?: string | null;
+  file_proposal_url?: string | null;
+  file_laporan_url?: string | null;
+  file_pendukung_url?: string | null;
+  proposal?: ProposalKegiatan | null;
   pegawai?: {
     id: number;
     nip?: string | null;
     nidn?: string | null;
     nama_lengkap: string;
+    unit_kerja?: { id: number; nama: string } | null;
   } | null;
 }
 
@@ -613,12 +624,34 @@ export interface HkiDanBuku {
   sister_id?: string | null;
   sumber_sinkronisasi?: string | null;
   synced_at?: string | null;
+  keterangan?: string | null;
+  file_sertifikat_buku?: string | null;
+  file_proposal_path?: string | null;
+  file_laporan_path?: string | null;
+  file_pendukung_path?: string | null;
+  file_sertifikat_buku_url?: string | null;
+  file_proposal_url?: string | null;
+  file_laporan_url?: string | null;
+  file_pendukung_url?: string | null;
+  proposal?: ProposalKegiatan | null;
   pegawai?: {
     id: number;
     nip?: string | null;
     nidn?: string | null;
     nama_lengkap: string;
+    unit_kerja?: { id: number; nama: string } | null;
   } | null;
+}
+
+export interface LuaranProposalOption {
+  id: number;
+  kode_proposal?: string | null;
+  judul: string;
+  jenis_kegiatan: string;
+  status: string;
+  tahun_anggaran?: string | null;
+  skema_nama?: string | null;
+  ketua_nama?: string | null;
 }
 
 export interface SisterLuaranDosenOption {
@@ -846,6 +879,31 @@ export interface CreatePublikasiPayload {
   url_artikel?: string;
 }
 
+export interface UpdatePublikasiPayload {
+  proposal_id?: number | null;
+  pegawai_id?: number | null;
+  judul_artikel: string;
+  jenis_publikasi: string;
+  nama_jurnal_prosiding: string;
+  indexing?: string | null;
+  volume_issue_tahun: string;
+  doi?: string | null;
+  url_artikel?: string | null;
+  publisher?: string | null;
+  citation_count?: number | null;
+  scopus_eid?: string | null;
+  sinta_article_id?: string | null;
+  keterangan?: string | null;
+  file_artikel?: File | null;
+  file_proposal?: File | null;
+  file_laporan?: File | null;
+  file_pendukung?: File | null;
+  remove_file_artikel?: boolean;
+  remove_file_proposal?: boolean;
+  remove_file_laporan?: boolean;
+  remove_file_pendukung?: boolean;
+}
+
 export interface CreateHkiPayload {
   proposal_id?: number;
   pegawai_id?: number;
@@ -859,6 +917,25 @@ export interface CreateHkiPayload {
   penerbit_lembaga?: string;
   tgl_terbit_catat?: string;
   tahun?: number;
+}
+
+export interface UpdateHkiPayload {
+  proposal_id?: number | null;
+  pegawai_id?: number | null;
+  jenis_luaran: string;
+  judul: string;
+  nomor_pencatatan_isbn: string;
+  penerbit_lembaga: string;
+  tgl_terbit_catat: string;
+  keterangan?: string | null;
+  file_sertifikat_buku?: File | null;
+  file_proposal?: File | null;
+  file_laporan?: File | null;
+  file_pendukung?: File | null;
+  remove_file_sertifikat_buku?: boolean;
+  remove_file_proposal?: boolean;
+  remove_file_laporan?: boolean;
+  remove_file_pendukung?: boolean;
 }
 
 export interface Iku5StandardProdi {

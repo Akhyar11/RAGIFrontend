@@ -191,6 +191,21 @@ export function XenditStudentPaymentModal({
   const selectedChannel =
     availableChannels.find((c) => c.id === selectedChannelId) || availableChannels[0] || null;
   const activeChannelId = selectedChannel?.id || '';
+  const existingH2hBilling = selectedChannel?.code === 'BSN'
+    && selectedBills.length === 1
+    && Boolean(selectedBills[0]?.h2h_billing_id)
+    && selectedBills[0]?.h2h_base_amount != null;
+  const checkoutBaseAmount = existingH2hBilling
+    ? Number(selectedBills[0].h2h_base_amount)
+    : totalAmount;
+  const gatewayFee = selectedChannel?.code === 'BSN'
+    ? (existingH2hBilling ? Number(selectedBills[0].h2h_admin_fee ?? selectedChannel.fee) : selectedChannel.fee)
+    : selectedChannel?.is_direct_gateway
+      ? selectedChannel.fee
+      : 0;
+  const totalWithFees = existingH2hBilling
+    ? Number(selectedBills[0].h2h_total_bridge ?? (checkoutBaseAmount + gatewayFee))
+    : totalAmount + gatewayFee;
 
   function pregClean(str: string) {
     const res = (str || '').replace(/[^0-9]/g, '');
@@ -312,7 +327,7 @@ export function XenditStudentPaymentModal({
     label: b.nomor_tagihan || b.periode_label || 'Tagihan Pendidikan',
     subtotal: b.total_tagihan || 0,
     potongan: b.total_potongan || 0,
-    sisa: b.sisa_bayar || 0,
+    sisa: existingH2hBilling ? checkoutBaseAmount : b.sisa_bayar || 0,
     semester: b.semester || 1,
     periode: b.periode_label || `Semester ${b.semester || 1}`,
   }));
@@ -384,7 +399,7 @@ export function XenditStudentPaymentModal({
                   Total Yang Harus Dibayar (1 VA):
                 </div>
                 <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-700 tracking-tight mt-1">
-                  {formatRupiah(totalAmount)}
+                  {formatRupiah(totalWithFees)}
                 </div>
                 <div className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
                   <CheckCircle2 size={13} /> Pelunasan otomatis untuk {selectedBills.length} tagihan semester
@@ -460,8 +475,18 @@ export function XenditStudentPaymentModal({
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-slate-900 pt-1 border-t border-slate-200 text-xs">
-                      <span>Total Tagihan Bersih:</span>
-                      <span className="font-mono text-emerald-700">{formatRupiah(totalAmount)}</span>
+                      <span>{existingH2hBilling ? 'Pokok billing H2H:' : 'Sisa Tagihan:'}</span>
+                      <span className="font-mono text-emerald-700">{formatRupiah(checkoutBaseAmount)}</span>
+                    </div>
+                    {gatewayFee > 0 && (
+                      <div className="flex justify-between text-amber-800">
+                        <span>Biaya admin gateway:</span>
+                        <span className="font-mono">{formatRupiah(gatewayFee)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between font-extrabold text-slate-900">
+                      <span>Total pembayaran:</span>
+                      <span className="font-mono text-emerald-700">{formatRupiah(totalWithFees)}</span>
                     </div>
                   </div>
                 </div>
@@ -542,6 +567,11 @@ export function XenditStudentPaymentModal({
                               <div className="text-[11px] text-slate-500">
                                 {channel.description}
                               </div>
+                              {channel.fee > 0 && (
+                                <div className="text-[10px] font-semibold text-amber-700">
+                                  Biaya admin {formatRupiah(channel.fee)}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -600,6 +630,11 @@ export function XenditStudentPaymentModal({
                               <div className="text-[11px] text-slate-500">
                                 {channel.description}
                               </div>
+                              {channel.fee > 0 && (
+                                <div className="text-[10px] font-semibold text-amber-700">
+                                  Biaya admin {formatRupiah(channel.fee)}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -908,7 +943,7 @@ export function XenditStudentPaymentModal({
                   </div>
 
                   <div className="text-2xs text-slate-300 flex justify-between pt-1">
-                    <span>Nominal Transfer: <strong className="text-white font-mono">{formatRupiah(totalAmount)}</strong></span>
+                    <span>Nominal Transfer: <strong className="text-white font-mono">{formatRupiah(totalWithFees)}</strong></span>
                     <span className="text-amber-300 font-semibold">Tepat tanpa dibulatkan</span>
                   </div>
                 </div>
@@ -925,7 +960,7 @@ export function XenditStudentPaymentModal({
                       <li>Buka aplikasi mobile banking BSN.</li>
                       <li>Pilih menu <strong>Pembayaran</strong> → <strong>Virtual Account</strong>.</li>
                       <li>Masukkan Nomor VA: <strong className="font-mono text-slate-900">{computedVaNumber}</strong>.</li>
-                      <li>Periksa nama ({studentName}) & nominal persis {formatRupiah(totalAmount)}.</li>
+                      <li>Periksa nama ({studentName}) & nominal persis {formatRupiah(totalWithFees)}.</li>
                       <li>Masukkan PIN untuk menyelesaikan.</li>
                     </ol>
                   )}
@@ -935,7 +970,7 @@ export function XenditStudentPaymentModal({
                       <li>Buka aplikasi <strong>Livin&apos; by Mandiri</strong>.</li>
                       <li>Pilih menu <strong>Bayar</strong> → cari penyedia jasa <strong>Xendit / Multi Payment</strong>.</li>
                       <li>Masukkan Nomor Mandiri VA: <strong className="font-mono text-slate-900">{computedVaNumber}</strong>.</li>
-                      <li>Pastikan nominal total {formatRupiah(totalAmount)} lalu konfirmasi PIN.</li>
+                      <li>Pastikan nominal total {formatRupiah(totalWithFees)} lalu konfirmasi PIN.</li>
                     </ol>
                   )}
 
@@ -953,7 +988,7 @@ export function XenditStudentPaymentModal({
                       <li>Buka aplikasi <strong>BCA mobile</strong> atau <strong>myBCA</strong>.</li>
                       <li>Pilih <strong>m-Transfer</strong> → <strong>BCA Virtual Account</strong>.</li>
                       <li>Ketik Nomor VA: <strong className="font-mono text-slate-900">{computedVaNumber}</strong>.</li>
-                      <li>Konfirmasi pembayaran persis {formatRupiah(totalAmount)} dengan PIN m-BCA.</li>
+                      <li>Konfirmasi pembayaran persis {formatRupiah(totalWithFees)} dengan PIN m-BCA.</li>
                     </ol>
                   )}
 
@@ -971,7 +1006,7 @@ export function XenditStudentPaymentModal({
                       <li>Buka aplikasi e-wallet (GoPay, OVO, ShopeePay, DANA) atau m-Banking apapun.</li>
                       <li>Pilih <strong>Scan QRIS</strong>.</li>
                       <li>Scan QRIS yang tampil atau masukkan kode referensi {computedVaNumber}.</li>
-                      <li>Periksa nominal {formatRupiah(totalAmount)} lalu otorisasi PIN.</li>
+                      <li>Periksa nominal {formatRupiah(totalWithFees)} lalu otorisasi PIN.</li>
                     </ol>
                   )}
                 </div>
@@ -983,7 +1018,7 @@ export function XenditStudentPaymentModal({
               <div className="text-left">
                 <span className="text-2xs text-slate-500 font-medium block">Total Pembayaran</span>
                 <span className="font-mono font-black text-slate-900 text-base">
-                  {formatRupiah(totalAmount)}
+                  {formatRupiah(totalWithFees)}
                 </span>
               </div>
 

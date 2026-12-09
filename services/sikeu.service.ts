@@ -730,6 +730,29 @@ export const sikeuService = {
     return data;
   },
 
+  checkoutStudentBills: async (tagihanIds: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<{
+      gateway_name: string;
+      order_id?: string;
+      tagihan_ids?: number[];
+      base_amount?: number;
+      admin_fee?: number;
+      amount?: number;
+      token?: string | null;
+      redirect_url?: string | null;
+      expires_at?: string;
+      h2h?: {
+        hasil?: {
+          custid?: string;
+          nominal?: number;
+          va_fee?: number;
+          total_bridge?: number;
+        };
+      };
+    }>>('/v1/mobile/mahasiswa/sikeu/checkout-batch', { tagihan_ids: tagihanIds });
+    return data;
+  },
+
   // Master Unit Kas
   getUnitKasList: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/master/unit-kas');

@@ -31,13 +31,26 @@ interface RecentJurnal {
 type DatePreset = 'all' | 'today' | 'last_7_days' | 'this_month' | 'this_year' | 'custom';
 
 export default function SikeuDashboardPage() {
-  const { isSuperAdmin, isAdmin, isMahasiswa: isMahasiswaRole, hasRole } = useAuth();
+  const { isSuperAdmin, isAdmin, isMahasiswa: isMahasiswaRole, hasPermission } = useAuth();
   const isMahasiswa = isMahasiswaRole && !isSuperAdmin && !isAdmin;
+  const canViewExecutive =
+    isSuperAdmin ||
+    isAdmin ||
+    hasPermission('sikeu.dashboard.read') ||
+    hasPermission('sikeu.akuntansi.read') ||
+    hasPermission('sikeu.laporan.read');
   const isPetugasKasKecil =
-    hasRole(['petugas_kas_kecil', 'petugas_kaskecil', 'petugas kas kecil']) &&
-    !isSuperAdmin &&
-    !isAdmin &&
-    !hasRole(['operator_sikeu', 'kabag_keuangan', 'admin_keuangan_akuntansi']);
+    !canViewExecutive &&
+    !isMahasiswa &&
+    hasPermission('sikeu.kaskecil.read');
+  const canPengajuanOnly =
+    !isMahasiswa &&
+    !isPetugasKasKecil &&
+    !canViewExecutive &&
+    (hasPermission('sikeu.pengajuan.read') || hasPermission('sikeu.pengajuan.create'));
+  const canManageMasterBiaya = isSuperAdmin || isAdmin || hasPermission('sikeu.master.manage');
+  const canReadTagihan = isSuperAdmin || isAdmin || hasPermission('sikeu.tagihan.read');
+  const canReadAkuntansi = isSuperAdmin || isAdmin || hasPermission('sikeu.akuntansi.read');
 
   // Mahasiswa mendapat dashboard khusus (tanpa redirect + tanpa memuat ringkasan admin).
 
@@ -135,15 +148,15 @@ export default function SikeuDashboardPage() {
     }
   };
 
-  // Initial load: Default to 'this_month' (admin/keuangan saja)
+  // Initial load: Default to 'this_month' (hanya untuk role dengan izin dashboard eksekutif)
   useEffect(() => {
-    if (isMahasiswa || isPetugasKasKecil) return;
+    if (isMahasiswa || isPetugasKasKecil || !canViewExecutive) return;
     const { start, end, label } = calculatePresetDates('this_month');
     setStartDate(start);
     setEndDate(end);
     setActiveRangeLabel(label);
     loadDashboardData(start, end);
-  }, [isMahasiswa, isPetugasKasKecil]);
+  }, [isMahasiswa, isPetugasKasKecil, canViewExecutive]);
 
   // Handle Preset Selection
   const handleSelectPreset = (preset: DatePreset) => {
@@ -269,6 +282,38 @@ export default function SikeuDashboardPage() {
     return <PetugasKasKecilDashboard />;
   }
 
+  // Non-admin keuangan (mis. Dosen / Tendik yang hanya punya izin pengajuan anggaran/UMK, atau tanpa izin keuangan)
+  if (!canViewExecutive) {
+    return (
+      <div className="w-full space-y-6 animate-fade-in">
+        <PageHeader
+          title="Portal Keuangan Pengguna"
+          description={
+            canPengajuanOnly
+              ? 'Akses pengajuan pencairan dana dan uang muka kerja sesuai hak akses RBAC Anda.'
+              : 'Anda tidak memiliki izin akses untuk melihat ringkasan eksekutif keuangan kampus.'
+          }
+        />
+        {canPengajuanOnly ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Link href="/sikeu/pengajuan" className="p-5 bg-white border border-slate-200 rounded-2xl hover:border-primary-400 transition space-y-1.5">
+              <h3 className="text-sm font-bold text-slate-900">Pengajuan Anggaran &amp; Pencairan</h3>
+              <p className="text-xs text-slate-500">Buat dan pantau status pengajuan pencairan dana unit atau kegiatan Anda.</p>
+            </Link>
+            <Link href="/sikeu/umk" className="p-5 bg-white border border-slate-200 rounded-2xl hover:border-primary-400 transition space-y-1.5">
+              <h3 className="text-sm font-bold text-slate-900">Uang Muka Kerja (UMK)</h3>
+              <p className="text-xs text-slate-500">Kelola pengajuan dan pertanggungjawaban uang muka kerja.</p>
+            </Link>
+          </div>
+        ) : (
+          <div className="p-6 bg-white border border-slate-200 rounded-2xl text-xs text-slate-600">
+            Hubungi Administrator IAM apabila Anda memerlukan akses ke modul Sistem Keuangan (SIKEU).
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // Total saldo per kanal (posisi saat ini, tidak terpengaruh filter periode)
   const sumKanal = (kanal: string) =>
     unitKasList.filter((u) => u.kanal === kanal).reduce((acc, u) => acc + (Number(u.saldo_saat_ini) || 0), 0);
@@ -284,16 +329,20 @@ export default function SikeuDashboardPage() {
         description="Ringkasan arus kas, mutasi penerimaan/pengeluaran, total piutang, dan status approval pimpinan."
         action={
           <div className="flex items-center gap-2.5 flex-wrap">
-            <Link href="/sikeu/master">
-              <Button variant="outline" icon={<Building2 size={16} />} className="font-bold min-h-[40px]">
-                Master Biaya
-              </Button>
-            </Link>
-            <Link href="/sikeu/pembayaran-mahasiswa/tagihan">
-              <Button variant="primary" icon={<CreditCard size={16} />} className="font-bold min-h-[40px] px-4 shadow-sm">
-                Tagihan Mahasiswa
-              </Button>
-            </Link>
+            {canManageMasterBiaya && (
+              <Link href="/sikeu/master">
+                <Button variant="outline" icon={<Building2 size={16} />} className="font-bold min-h-[40px]">
+                  Master Biaya
+                </Button>
+              </Link>
+            )}
+            {canReadTagihan && (
+              <Link href="/sikeu/pembayaran-mahasiswa/tagihan">
+                <Button variant="primary" icon={<CreditCard size={16} />} className="font-bold min-h-[40px] px-4 shadow-sm">
+                  Tagihan Mahasiswa
+                </Button>
+              </Link>
+            )}
           </div>
         }
       />
@@ -555,25 +604,27 @@ export default function SikeuDashboardPage() {
       </div>
 
       {/* Recent Jurnals Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              Jurnal Umum Terintegrasi
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-slate-100 text-slate-700">
-                {activeRangeLabel}
-              </span>
-            </h2>
-            <p className="text-2xs text-slate-500 mt-0.5">
-              Seluruh transaksi pembayaran mahasiswa, beban operasional, dan mutasi kas otomatis terposting ke Jurnal Umum Akuntansi.
-            </p>
+      {canReadAkuntansi && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                Jurnal Umum Terintegrasi
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-slate-100 text-slate-700">
+                  {activeRangeLabel}
+                </span>
+              </h2>
+              <p className="text-2xs text-slate-500 mt-0.5">
+                Seluruh transaksi pembayaran mahasiswa, beban operasional, dan mutasi kas otomatis terposting ke Jurnal Umum Akuntansi.
+              </p>
+            </div>
+            <Link href="/sikeu/akuntansi" className="text-xs font-bold text-primary-600 hover:underline shrink-0">
+              Lihat Semua Jurnal →
+            </Link>
           </div>
-          <Link href="/sikeu/akuntansi" className="text-xs font-bold text-primary-600 hover:underline shrink-0">
-            Lihat Semua Jurnal →
-          </Link>
+          <DataTable data={recentJurnal} isLoading={loading} columns={columns} emptyMessage="Belum ada transaksi jurnal umum pada periode ini." />
         </div>
-        <DataTable data={recentJurnal} isLoading={loading} columns={columns} emptyMessage="Belum ada transaksi jurnal umum pada periode ini." />
-      </div>
+      )}
     </div>
   );
 }

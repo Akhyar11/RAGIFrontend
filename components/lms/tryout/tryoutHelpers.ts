@@ -68,11 +68,16 @@ export function toDateTimeLocalValue(value?: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** "2026-05-24T10:15" → "2026-05-24 10:15:00" untuk payload backend. */
+/** "2026-05-24T10:15" (waktu lokal browser) → "YYYY-MM-DD HH:MM:SS" (UTC) untuk payload backend. */
 export function fromDateTimeLocalValue(value?: string | null): string | null {
   if (!value) return null;
-  const withSpace = value.replace('T', ' ');
-  return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    const withSpace = value.replace('T', ' ');
+    return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 }
 
 /** Ambil nilai string dari Select/AsyncSelect (objek {value} atau primitif). */

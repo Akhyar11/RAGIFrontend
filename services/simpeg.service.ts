@@ -1,5 +1,10 @@
 import apiClient from '@/lib/axios';
-import type { ApiResponse } from '@/types/api.types';
+import type {
+  NomorSurat,
+  SuratMasuk,
+  TindakLanjutSuratMasukPayload,
+} from '@/types/arsip.types';
+import type { ApiResponse, PaginatedResponse } from '@/types/api.types';
 import type {
   UnitKerja,
   Jabatan,
@@ -1305,6 +1310,46 @@ export const simpegService = {
       responseType: 'blob',
     });
     return { blob: response.data };
+  },
+
+  // ── SURAT MASUK (DISPOSISI DARI ARSIP KE PEGAWAI) ─────────
+  getMySuratMasukList: async (params?: Record<string, any>): Promise<PaginatedResponse<SuratMasuk>> => {
+    const { data } = await apiClient.get<PaginatedResponse<SuratMasuk>>('/simpeg/nomor-surat/surat-masuk', { params });
+    return data;
+  },
+
+  getMySuratMasukDetail: async (id: number): Promise<ApiResponse<SuratMasuk>> => {
+    const { data } = await apiClient.get<ApiResponse<SuratMasuk>>(`/simpeg/nomor-surat/surat-masuk/${id}`);
+    return data;
+  },
+
+  downloadMySuratMasukFile: async (id: number): Promise<{ url?: string; blob?: Blob }> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<{ download_url?: string }>>(`/simpeg/nomor-surat/surat-masuk/${id}/download-file`);
+      if (data?.data?.download_url) {
+        return { url: data.data.download_url };
+      }
+    } catch {
+      const response = await apiClient.get(`/simpeg/nomor-surat/surat-masuk/${id}/download-file`, {
+        responseType: 'blob',
+      });
+      return { blob: response.data };
+    }
+    const response = await apiClient.get(`/simpeg/nomor-surat/surat-masuk/${id}/download-file`, {
+      responseType: 'blob',
+    });
+    return { blob: response.data };
+  },
+
+  tindakLanjutSuratMasuk: async (
+    id: number,
+    payload: TindakLanjutSuratMasukPayload
+  ): Promise<ApiResponse<SuratMasuk>> => {
+    const { data } = await apiClient.post<ApiResponse<SuratMasuk>>(
+      `/simpeg/nomor-surat/surat-masuk/${id}/tindak-lanjut`,
+      payload
+    );
+    return data;
   },
 
   // Surat Peringatan (SP) Keterlambatan

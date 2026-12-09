@@ -16,9 +16,9 @@ import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { Badge } from '@/components/ui/Badge';
+import { loadArsipPegawaiOptions } from '@/components/arsip/SuratMasukComponents';
 import { useAuth } from '@/hooks/useAuth';
 import { arsipService } from '@/services/arsip.service';
-import { simpegService } from '@/services/simpeg.service';
 import { STATUS_AWAL_NOMOR_OPTIONS } from '@/types/arsip.types';
 
 const generateFormSchema = z.object({
@@ -257,29 +257,31 @@ export default function CreateNomorSuratPage() {
                 error={errors.tanggal_surat?.message}
               />
 
-              {watchMode === 'bulk' ? (
-                <Input
-                  label="Jumlah Nomor yang Diterbitkan *"
-                  type="number"
-                  min={1}
-                  max={100}
-                  {...register('jumlah_nomor', { valueAsNumber: true })}
-                  error={errors.jumlah_nomor?.message}
-                />
-              ) : (
-                <Controller
-                  name="status"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Status Awal Nomor *"
-                      options={STATUS_AWAL_NOMOR_OPTIONS}
-                      value={field.value}
-                      onChange={(val) => field.onChange(val || 'terpakai')}
-                      error={errors.status?.message}
-                    />
-                  )}
-                />
+              <Controller
+                name="status"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label="Status Awal Nomor *"
+                    options={STATUS_AWAL_NOMOR_OPTIONS}
+                    value={field.value}
+                    onChange={(val) => field.onChange(val || 'terpakai')}
+                    error={errors.status?.message}
+                  />
+                )}
+              />
+
+              {watchMode === 'bulk' && (
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Jumlah Nomor yang Diterbitkan *"
+                    type="number"
+                    min={1}
+                    max={100}
+                    {...register('jumlah_nomor', { valueAsNumber: true })}
+                    error={errors.jumlah_nomor?.message}
+                  />
+                </div>
               )}
 
               {/* Banner Informasi Backdate & Input Alasan */}
@@ -375,7 +377,7 @@ export default function CreateNomorSuratPage() {
 
               <div className="sm:col-span-2">
                 <Input
-                  label="Tujuan / Kepada (Penerima Surat)"
+                  label="Penerima Surat (Opsional)"
                   placeholder="Contoh: Seluruh Dekan Fakultas & Kepala Lembaga"
                   {...register('tujuan')}
                   error={errors.tujuan?.message}
@@ -390,17 +392,11 @@ export default function CreateNomorSuratPage() {
                     <AsyncSelect
                       label="Pengaju / Penanggung Jawab Surat (Pegawai SIMPEG)"
                       placeholder="Cari nama pegawai, NIP, atau NIDN (Opsional)..."
-                      loadOptions={async (query) => {
-                        const res: any = await simpegService.getPegawaiList({ search: query, limit: 20 });
-                        const rawItems = res?.data?.items || res?.data || [];
-                        const items = Array.isArray(rawItems) ? rawItems : [];
-                        return items.map((p: any) => ({
-                          value: p.id,
-                          label: `${p.nama_lengkap || p.nama} ${p.nip ? `(NIP: ${p.nip})` : p.nidn ? `(NIDN: ${p.nidn})` : ''}`,
-                        }));
-                      }}
-                      value={field.value ? String(field.value) : ''}
-                      onChange={(opt: any) => field.onChange(opt ? Number(opt.value) : null)}
+                      loadOptions={loadArsipPegawaiOptions}
+                      value={field.value ? Number(field.value) : ''}
+                      onChange={(opt: { value?: string | number } | null) =>
+                        field.onChange(opt?.value ? Number(opt.value) : null)
+                      }
                       isClearable
                     />
                   )}

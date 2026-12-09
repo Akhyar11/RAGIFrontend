@@ -188,8 +188,8 @@ export default function DetailRequestNomorPage() {
     <div className="animate-fade-in space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Verifikasi Permohonan Nomor Surat"
-        description="Pemeriksaan dan persetujuan penomoran surat resmi yang diajukan oleh modul lain"
+        title="Verifikasi Surat Keluar"
+        description="Pemeriksaan dan persetujuan pengajuan nomor surat keluar resmi yang diajukan oleh pegawai / modul lain"
         action={
           <Link href="/arsip/request-nomor">
             <Button

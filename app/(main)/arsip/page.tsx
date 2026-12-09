@@ -11,7 +11,8 @@ import {
   ArrowRight, 
   Stamp, 
   AlertCircle,
-  FileCheck
+  FileCheck,
+  Inbox
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +27,7 @@ export default function ArsipDashboardPage() {
   const { hasPermission } = useAuth();
   const canCreate = hasPermission('arsip.nomor_surat.create');
   const canReadRequest = hasPermission('arsip.request.read');
+  const canReadSuratMasuk = hasPermission('arsip.surat_masuk.read');
 
   const [data, setData] = useState<ArsipDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +55,19 @@ export default function ArsipDashboardPage() {
         title="Dashboard Arsip & Tata Persuratan"
         description="Pusat penerbitan nomor surat resmi kampus, verifikasi permohonan lintas modul, dan pengelolaan master kop surat."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canReadSuratMasuk && (
+              <Link href="/arsip/surat-masuk">
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
+                >
+                  <Inbox size={16} className="mr-1.5" />
+                  Surat Masuk
+                </Button>
+              </Link>
+            )}
             {canReadRequest && (
               <Link href="/arsip/request-nomor">
                 <Button
@@ -62,7 +76,7 @@ export default function ArsipDashboardPage() {
                   className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
                 >
                   <Clock size={16} className="mr-1.5" />
-                  Permohonan Masuk
+                  Surat Keluar
                 </Button>
               </Link>
             )}
@@ -193,11 +207,11 @@ export default function ArsipDashboardPage() {
           </div>
         </div>
 
-        {/* Permohonan Masuk Lintas Modul */}
+        {/* Permohonan Surat Keluar Lintas Modul */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Permohonan Masuk Lintas Modul</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Permohonan Surat Keluar Lintas Modul</h3>
               <Link href="/arsip/request-nomor" className="text-xs font-semibold text-[var(--module-primary)] hover:opacity-80 flex items-center gap-1">
                 Lihat Antrean <ArrowRight size={14} />
               </Link>
@@ -205,9 +219,9 @@ export default function ArsipDashboardPage() {
 
             <div className="mt-4 divide-y divide-slate-100">
               {loading ? (
-                <div className="py-6 text-center text-xs text-slate-400">Memuat permohonan masuk...</div>
+                <div className="py-6 text-center text-xs text-slate-400">Memuat antrean surat keluar...</div>
               ) : !data?.recent_requests || data.recent_requests.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">Tidak ada permohonan yang sedang pending.</div>
+                <div className="py-6 text-center text-xs text-slate-400">Tidak ada pengajuan surat keluar yang pending.</div>
               ) : (
                 data.recent_requests.map((req) => (
                   <div key={req.id} className="py-2.5 flex items-center justify-between">

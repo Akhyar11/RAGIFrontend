@@ -200,6 +200,8 @@ export interface ArsipDashboardData {
   nomor_surat_direservasi: number;
   request_pending: number;
   request_disetujui: number;
+  surat_masuk_total?: number;
+  surat_masuk_belum_disposisi?: number;
   total_kop_surat: number;
   kop_status: {
     baru_aktif: boolean;
@@ -207,6 +209,7 @@ export interface ArsipDashboardData {
   };
   recent_nomor: NomorSurat[];
   recent_requests: RequestNomorSurat[];
+  recent_surat_masuk?: SuratMasuk[];
 }
 
 export interface GenerateNomorSuratPayload {
@@ -262,4 +265,129 @@ export interface CheckSkResult {
   tanggal_surat?: string;
   dokumen_url?: string | null;
   catatan?: string | null;
+}
+
+export type SifatSuratMasuk = 'biasa' | 'penting' | 'segera' | 'rahasia';
+export type StatusDisposisiSuratMasuk =
+  | 'belum_disposisi'
+  | 'didisposisikan'
+  | 'diproses'
+  | 'selesai';
+
+export const SIFAT_SURAT_MASUK_OPTIONS = [
+  { value: 'biasa', label: 'Biasa' },
+  { value: 'penting', label: 'Penting' },
+  { value: 'segera', label: 'Segera' },
+  { value: 'rahasia', label: 'Rahasia' },
+];
+
+export const FILTER_SIFAT_SURAT_MASUK_OPTIONS = [
+  { value: '', label: 'Semua Sifat Surat' },
+  ...SIFAT_SURAT_MASUK_OPTIONS,
+];
+
+export const STATUS_DISPOSISI_OPTIONS = [
+  { value: 'belum_disposisi', label: 'Belum Disposisi' },
+  { value: 'didisposisikan', label: 'Didisposisikan' },
+  { value: 'diproses', label: 'Sedang Diproses' },
+  { value: 'selesai', label: 'Selesai' },
+];
+
+export const FILTER_STATUS_DISPOSISI_OPTIONS = [
+  { value: '', label: 'Semua Status Disposisi' },
+  ...STATUS_DISPOSISI_OPTIONS,
+];
+
+export const TINDAK_LANJUT_STATUS_OPTIONS = [
+  { value: 'diproses', label: 'Sedang Diproses / Ditindaklanjuti' },
+  { value: 'selesai', label: 'Selesai Ditindaklanjuti' },
+];
+
+export interface SuratMasukPegawaiOption {
+  id: number;
+  nama_lengkap: string;
+  nip?: string | null;
+  nidn?: string | null;
+  nuptk?: string | null;
+  unit_kerja?: string;
+  jabatan?: string;
+}
+
+export interface SuratMasuk {
+  id: number;
+  nomor_agenda: string;
+  nomor_surat_asal: string;
+  asal_surat: string;
+  tanggal_surat: string;
+  tanggal_terima: string;
+  perihal: string;
+  sifat_surat: SifatSuratMasuk | string;
+  isi_ringkas?: string | null;
+  file_surat_path?: string | null;
+  file_surat_url?: string | null;
+  has_file?: boolean;
+  disposisi_pegawai_id?: number | null;
+  disposisi_by?: number | null;
+  disposisi_at?: string | null;
+  disposisi_catatan?: string | null;
+  status_disposisi: StatusDisposisiSuratMasuk | string;
+  pegawai_dibaca_at?: string | null;
+  catatan_tindak_lanjut?: string | null;
+  tindak_lanjut_at?: string | null;
+  created_by: number;
+  created_at: string;
+  updated_at?: string;
+  disposisi_pegawai?: {
+    id: number;
+    nama_lengkap: string;
+    nip?: string | null;
+    nidn?: string | null;
+    email?: string | null;
+    unit_kerja?: {
+      id: number;
+      nama: string;
+    } | null;
+    jabatan?: {
+      id: number;
+      nama: string;
+    } | null;
+  } | null;
+  disposisi_by_user?: {
+    id: number;
+    name: string;
+    email?: string;
+  } | null;
+  disposisiBy?: {
+    id: number;
+    name: string;
+    email?: string;
+  } | null;
+  pembuat?: {
+    id: number;
+    name: string;
+    email?: string;
+  } | null;
+}
+
+export interface SuratMasukPayload {
+  nomor_surat_asal: string;
+  asal_surat: string;
+  tanggal_surat: string;
+  tanggal_terima: string;
+  perihal: string;
+  sifat_surat?: SifatSuratMasuk;
+  isi_ringkas?: string | null;
+  disposisi_pegawai_id?: number | null;
+  disposisi_catatan?: string | null;
+  file_surat?: File | null;
+}
+
+export interface DisposisiSuratMasukPayload {
+  disposisi_pegawai_id: number;
+  disposisi_catatan?: string | null;
+}
+
+export interface TindakLanjutSuratMasukPayload {
+  status_disposisi: 'diproses' | 'selesai';
+  catatan_tindak_lanjut?: string | null;
 }

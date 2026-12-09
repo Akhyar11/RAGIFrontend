@@ -10,6 +10,10 @@ import type {
   ApplyRequestNomorSuratPayload,
   VerifyRequestNomorSuratPayload,
   CheckSkResult,
+  SuratMasuk,
+  SuratMasukPegawaiOption,
+  SuratMasukPayload,
+  DisposisiSuratMasukPayload,
 } from '@/types/arsip.types';
 
 export const arsipService = {
@@ -212,6 +216,99 @@ export const arsipService = {
 
   deleteKlasifikasi: async (id: number): Promise<ApiResponse<null>> => {
     const { data } = await apiClient.delete<ApiResponse<null>>(`/arsip/klasifikasi/${id}`);
+    return data;
+  },
+
+  // ── SURAT MASUK EKSTERNAL & DISPOSISI ─────────────────────────
+  getSuratMasukList: async (params?: Record<string, any>): Promise<PaginatedResponse<SuratMasuk>> => {
+    const { data } = await apiClient.get<PaginatedResponse<SuratMasuk>>('/arsip/surat-masuk', { params });
+    return data;
+  },
+
+  getSuratMasukDetail: async (id: number): Promise<ApiResponse<SuratMasuk>> => {
+    const { data } = await apiClient.get<ApiResponse<SuratMasuk>>(`/arsip/surat-masuk/${id}`);
+    return data;
+  },
+
+  getSuratMasukPegawaiOptions: async (params?: { search?: string; limit?: number }): Promise<ApiResponse<SuratMasukPegawaiOption[]>> => {
+    const { data } = await apiClient.get<ApiResponse<SuratMasukPegawaiOption[]>>('/arsip/surat-masuk/pegawai-options', { params });
+    return data;
+  },
+
+  createSuratMasuk: async (payload: SuratMasukPayload): Promise<ApiResponse<SuratMasuk>> => {
+    if (payload.file_surat instanceof File) {
+      const formData = new FormData();
+      formData.append('nomor_surat_asal', payload.nomor_surat_asal);
+      formData.append('asal_surat', payload.asal_surat);
+      formData.append('tanggal_surat', payload.tanggal_surat);
+      formData.append('tanggal_terima', payload.tanggal_terima);
+      formData.append('perihal', payload.perihal);
+      if (payload.sifat_surat) formData.append('sifat_surat', payload.sifat_surat);
+      if (payload.isi_ringkas) formData.append('isi_ringkas', payload.isi_ringkas);
+      if (payload.disposisi_pegawai_id) formData.append('disposisi_pegawai_id', String(payload.disposisi_pegawai_id));
+      if (payload.disposisi_catatan) formData.append('disposisi_catatan', payload.disposisi_catatan);
+      formData.append('file_surat', payload.file_surat);
+
+      const { data } = await apiClient.post<ApiResponse<SuratMasuk>>('/arsip/surat-masuk', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return data;
+    }
+
+    const { data } = await apiClient.post<ApiResponse<SuratMasuk>>('/arsip/surat-masuk', payload);
+    return data;
+  },
+
+  updateSuratMasuk: async (id: number, payload: Partial<SuratMasukPayload>): Promise<ApiResponse<SuratMasuk>> => {
+    if (payload.file_surat instanceof File) {
+      const formData = new FormData();
+      if (payload.nomor_surat_asal !== undefined) formData.append('nomor_surat_asal', payload.nomor_surat_asal);
+      if (payload.asal_surat !== undefined) formData.append('asal_surat', payload.asal_surat);
+      if (payload.tanggal_surat !== undefined) formData.append('tanggal_surat', payload.tanggal_surat);
+      if (payload.tanggal_terima !== undefined) formData.append('tanggal_terima', payload.tanggal_terima);
+      if (payload.perihal !== undefined) formData.append('perihal', payload.perihal);
+      if (payload.sifat_surat !== undefined) formData.append('sifat_surat', payload.sifat_surat);
+      if (payload.isi_ringkas !== undefined && payload.isi_ringkas !== null) formData.append('isi_ringkas', payload.isi_ringkas);
+      if (payload.disposisi_pegawai_id) formData.append('disposisi_pegawai_id', String(payload.disposisi_pegawai_id));
+      if (payload.disposisi_catatan !== undefined && payload.disposisi_catatan !== null) formData.append('disposisi_catatan', payload.disposisi_catatan);
+      formData.append('file_surat', payload.file_surat);
+
+      const { data } = await apiClient.post<ApiResponse<SuratMasuk>>(`/arsip/surat-masuk/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        params: { _method: 'PUT' },
+      });
+      return data;
+    }
+
+    const { data } = await apiClient.put<ApiResponse<SuratMasuk>>(`/arsip/surat-masuk/${id}`, payload);
+    return data;
+  },
+
+  assignDisposisiSuratMasuk: async (id: number, payload: DisposisiSuratMasukPayload): Promise<ApiResponse<SuratMasuk>> => {
+    const { data } = await apiClient.post<ApiResponse<SuratMasuk>>(`/arsip/surat-masuk/${id}/disposisi`, payload);
+    return data;
+  },
+
+  downloadSuratMasukFile: async (id: number): Promise<{ url?: string; blob?: Blob }> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<{ download_url?: string }>>(`/arsip/surat-masuk/${id}/download-file`);
+      if (data?.data?.download_url) {
+        return { url: data.data.download_url };
+      }
+    } catch {
+      const response = await apiClient.get(`/arsip/surat-masuk/${id}/download-file`, {
+        responseType: 'blob',
+      });
+      return { blob: response.data };
+    }
+    const response = await apiClient.get(`/arsip/surat-masuk/${id}/download-file`, {
+      responseType: 'blob',
+    });
+    return { blob: response.data };
+  },
+
+  deleteSuratMasuk: async (id: number): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(`/arsip/surat-masuk/${id}`);
     return data;
   },
 };

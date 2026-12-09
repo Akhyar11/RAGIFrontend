@@ -219,8 +219,8 @@ export default function RequestNomorSuratListPage() {
     <div className="animate-fade-in space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Permohonan Nomor Surat Masuk"
-        description="Daftar pengajuan nomor surat resmi dari berbagai modul kampus yang memerlukan verifikasi arsip"
+        title="Surat Keluar (Permohonan Nomor Surat)"
+        description="Daftar pengajuan nomor surat keluar resmi dari berbagai modul dan pegawai kampus yang memerlukan verifikasi arsip"
         action={
           <Button
             type="button"
@@ -246,14 +246,14 @@ export default function RequestNomorSuratListPage() {
           setLimit(l);
           setPage(1);
         }}
-        emptyMessage="Belum ada permohonan nomor surat yang masuk."
+        emptyMessage="Belum ada pengajuan surat keluar yang masuk."
       />
 
       {/* Filter Drawer */}
       <Drawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title="Filter Permohonan"
+        title="Filter Surat Keluar"
         width="400px"
       >
         <div className="flex flex-col gap-4 p-4">

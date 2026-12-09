@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   Upload, 
   Download, 
@@ -10,7 +10,9 @@ import {
   Clock, 
   Filter, 
   Plus, 
-  HelpCircle 
+  HelpCircle,
+  Send,
+  Inbox
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,6 +29,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { SimpegSuratMasukTab } from '@/components/simpeg/SimpegSuratMasukTab';
 import { simpegService } from '@/services/simpeg.service';
 import { arsipService } from '@/services/arsip.service';
 import { useAuth } from '@/hooks/useAuth';
@@ -62,8 +65,14 @@ const STATUS_PERMOHONAN_OPTIONS = [
   { value: 'ditolak', label: 'Ditolak' },
 ];
 
-export default function SimpegNomorSuratPage() {
+type PenomoranTab = 'surat_keluar' | 'surat_masuk';
+
+function SimpegNomorSuratContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab: PenomoranTab =
+    searchParams.get('tab') === 'surat_masuk' ? 'surat_masuk' : 'surat_keluar';
+
   const { hasPermission } = useAuth();
   const canRequest = 
     hasPermission('simpeg.nomor_surat.create') || 
@@ -75,7 +84,11 @@ export default function SimpegNomorSuratPage() {
     hasPermission('arsip.nomor_surat.update') || 
     hasPermission('simpeg.pegawai.manage');
 
-  // State Tabel Daftar Surat Pegawai
+  const [activeTab, setActiveTab] = useState<PenomoranTab>(initialTab);
+  const [suratMasukDrawerOpen, setSuratMasukDrawerOpen] = useState(false);
+  const [suratMasukTotal, setSuratMasukTotal] = useState<number | undefined>();
+
+  // State Tabel Daftar Surat Keluar Pegawai
   const [data, setData] = useState<NomorSurat[]>([]);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState<PaginationMeta | undefined>();
@@ -139,6 +152,31 @@ export default function SimpegNomorSuratPage() {
   useEffect(() => {
     fetchMyLetters();
   }, [page, limit, filterHasFile, filterStatus]);
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab === 'surat_masuk' || paramTab === 'surat_keluar') {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    simpegService
+      .getMySuratMasukList({ page: 1, per_page: 1 })
+      .then((res) => {
+        const raw: any = res;
+        const total = raw?.meta?.total ?? raw?.data?.meta?.total;
+        if (typeof total === 'number') {
+          setSuratMasukTotal(total);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleTabChange = (tab: PenomoranTab) => {
+    setActiveTab(tab);
+    router.replace(`/simpeg/nomor-surat?tab=${tab}`, { scroll: false });
+  };
 
   const handleApplyFilter = () => {
     setPage(1);
@@ -392,12 +430,27 @@ export default function SimpegNomorSuratPage() {
     },
   ];
 
+  const tabs: { key: PenomoranTab; label: string; icon: React.ReactNode; count?: number }[] = [
+    {
+      key: 'surat_keluar',
+      label: 'Surat Keluar',
+      icon: <Send size={15} />,
+      count: meta?.total,
+    },
+    {
+      key: 'surat_masuk',
+      label: 'Surat Masuk',
+      icon: <Inbox size={15} />,
+      count: suratMasukTotal,
+    },
+  ];
+
   return (
     <div className="animate-fade-in space-y-6">
       {/* Page Header */}
       <PageHeader
         title="Penomoran Surat Pegawai"
-        description="Layanan penerbitan nomor surat resmi kampus dan unggah scan dokumen surat penugasan / kedinasan"
+        description="Layanan pengajuan nomor surat keluar ke Admin Arsip serta pemantauan disposisi surat masuk untuk pegawai"
         action={
           <div className="flex items-center gap-2">
             <Button
@@ -405,12 +458,14 @@ export default function SimpegNomorSuratPage() {
               variant="outline"
               size="md"
               icon={<Filter size={16} />}
-              onClick={() => setDrawerOpen(true)}
+              onClick={() =>
+                activeTab === 'surat_masuk' ? setSuratMasukDrawerOpen(true) : setDrawerOpen(true)
+              }
               className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
             >
               Filter
             </Button>
-            {canRequest && (
+            {activeTab === 'surat_keluar' && canRequest && (
               <Button
                 type="button"
                 variant="primary"
@@ -426,32 +481,78 @@ export default function SimpegNomorSuratPage() {
         }
       />
 
-      <div className="space-y-4">
-        <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2">
-          <HelpCircle size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-semibold text-blue-950">
-              Kewajiban Pengarsipan Surat Resmi
-            </p>
-            <p className="text-2xs text-blue-800">
-              Nomor surat resmi yang telah diterbitkan oleh Admin ARSIP atas nama Anda wajib dilengkapi dengan unggahan scan berkas fisik (PDF) yang telah ditandatangani dan dicap resmi.
-            </p>
-          </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          data={data}
-          isLoading={loading}
-          meta={meta}
-          onPageChange={(p) => setPage(p)}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
-          emptyMessage="Belum ada nomor surat yang diterbitkan atas nama Anda."
-        />
+      {/* Tab Menu Standar (Surat Keluar vs Surat Masuk) */}
+      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-1 overflow-x-auto">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => handleTabChange(tab.key)}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+              activeTab === tab.key
+                ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+            {tab.count !== undefined && (
+              <Badge variant={activeTab === tab.key ? 'info' : 'gray'} className="text-2xs">
+                {tab.count}
+              </Badge>
+            )}
+          </button>
+        ))}
       </div>
+
+      {activeTab === 'surat_keluar' ? (
+        <div className="space-y-4">
+          <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2">
+            <HelpCircle size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold text-blue-950">
+                Pengajuan Nomor Surat Keluar &amp; Pengarsipan Scan Resmi
+              </p>
+              <p className="text-2xs text-blue-800">
+                Berisi pengajuan nomor surat resmi dari Anda ke Admin ARSIP. Nomor surat yang telah disetujui wajib dilengkapi unggahan scan berkas fisik (PDF/gambar) yang telah ditandatangani dan dicap resmi.
+              </p>
+            </div>
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={data}
+            isLoading={loading}
+            meta={meta}
+            onPageChange={(p) => setPage(p)}
+            onLimitChange={(l) => {
+              setLimit(l);
+              setPage(1);
+            }}
+            emptyMessage="Belum ada pengajuan atau nomor surat keluar atas nama Anda."
+          />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2">
+            <HelpCircle size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold text-blue-950">
+                Disposisi Surat Masuk Eksternal dari Admin ARSIP
+              </p>
+              <p className="text-2xs text-blue-800">
+                Daftar surat eksternal yang masuk ke kampus Indonusa dan didisposisikan/ditugaskan oleh Admin ARSIP kepada Anda. Buka detail surat untuk membaca berkas dan memperbarui status tindak lanjut.
+              </p>
+            </div>
+          </div>
+
+          <SimpegSuratMasukTab
+            drawerOpen={suratMasukDrawerOpen}
+            setDrawerOpen={setSuratMasukDrawerOpen}
+            onTotalChange={setSuratMasukTotal}
+          />
+        </div>
+      )}
 
       {/* Filter Drawer Slide Right-to-Left */}
       <Drawer
@@ -634,5 +735,19 @@ export default function SimpegNomorSuratPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function SimpegNomorSuratPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full flex items-center justify-center p-12 text-xs text-slate-500">
+          Memuat halaman penomoran surat pegawai...
+        </div>
+      }
+    >
+      <SimpegNomorSuratContent />
+    </Suspense>
   );
 }

@@ -19,8 +19,6 @@ import { SPMB_STATUS } from '@/lib/spmb/registration-options';
 import { spmbService } from '@/services/spmb.service';
 import { spmbCbtService } from '@/services/spmbCbt.service';
 import {
-  CBT_MODE_PESERTA_OPTIONS,
-  CBT_MODE_PESERTA_VALUES,
   CBT_STATUS_UJIAN_OPTIONS,
   CBT_STATUS_UJIAN_VALUES,
   type SpmbCbtUjian,
@@ -32,15 +30,11 @@ const ujianSchema = z.object({
   kode_ujian: z.string().trim().max(60, 'Maksimal 60 karakter.').optional().default(''),
   judul: z.string().trim().min(1, 'Judul ujian CBT wajib diisi.').max(255, 'Maksimal 255 karakter.'),
   deskripsi: z.string().optional().default(''),
-  gelombang_id: z.string().optional().default(''),
-  jalur_masuk_id: z.string().optional().default(''),
-  program_studi_id: z.string().optional().default(''),
   tahun_akademik_id: z.string().optional().default(''),
   dibuka_at: z.string().optional().default(''),
   ditutup_at: z.string().optional().default(''),
   durasi_menit: z.coerce.number().int().min(5, 'Minimal 5 menit.').max(600, 'Maksimal 600 menit.'),
   maks_percobaan: z.coerce.number().int().min(1, 'Minimal 1x.').max(10, 'Maksimal 10x.'),
-  mode_peserta: z.enum(CBT_MODE_PESERTA_VALUES),
   syarat_status_pendaftaran: z.string().optional().default(''),
   nilai_ambang_lulus: z.string().optional().default(''),
   nilai_ambang_beasiswa: z.string().optional().default(''),
@@ -94,15 +88,11 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
       kode_ujian: '',
       judul: '',
       deskripsi: '',
-      gelombang_id: '',
-      jalur_masuk_id: '',
-      program_studi_id: '',
       tahun_akademik_id: '',
       dibuka_at: '',
       ditutup_at: '',
       durasi_menit: 60,
       maks_percobaan: 1,
-      mode_peserta: 'semua_pendaftar',
       syarat_status_pendaftaran: '',
       nilai_ambang_lulus: '',
       nilai_ambang_beasiswa: '',
@@ -127,15 +117,11 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
             kode_ujian: u.kode_ujian || '',
             judul: u.judul,
             deskripsi: u.deskripsi || '',
-            gelombang_id: u.gelombang_id ? String(u.gelombang_id) : '',
-            jalur_masuk_id: u.jalur_masuk_id ? String(u.jalur_masuk_id) : '',
-            program_studi_id: u.program_studi_id ? String(u.program_studi_id) : '',
             tahun_akademik_id: u.tahun_akademik_id ? String(u.tahun_akademik_id) : '',
             dibuka_at: toDatetimeLocal(u.dibuka_at),
             ditutup_at: toDatetimeLocal(u.ditutup_at),
             durasi_menit: u.durasi_menit,
             maks_percobaan: u.maks_percobaan,
-            mode_peserta: u.mode_peserta,
             syarat_status_pendaftaran: u.syarat_status_pendaftaran || '',
             nilai_ambang_lulus:
               u.nilai_ambang_lulus !== null && u.nilai_ambang_lulus !== undefined
@@ -164,30 +150,6 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
     };
   }, [ujianId, form]);
 
-  const loadGelombangOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getGelombang({ nama: q, per_page: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; nama: string }) => ({ value: String(r.id), label: r.nama }));
-  }, []);
-
-  const loadJalurOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getJalurMasuk({ name: q, limit: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; kode?: string; nama: string }) => ({
-      value: String(r.id),
-      label: r.kode ? `${r.kode} — ${r.nama}` : r.nama,
-    }));
-  }, []);
-
-  const loadProdiOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getProgramStudi({ search: q, limit: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; kode_prodi?: string; nama: string }) => ({
-      value: String(r.id),
-      label: r.kode_prodi ? `${r.kode_prodi} — ${r.nama}` : r.nama,
-    }));
-  }, []);
-
   const loadTahunAkademikOptions = useCallback(async () => {
     const res = await spmbService.getTahunAkademikList();
     const rows = Array.isArray(res?.data) ? res.data : [];
@@ -204,15 +166,11 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
         kode_ujian: values.kode_ujian || null,
         judul: values.judul,
         deskripsi: values.deskripsi || null,
-        gelombang_id: values.gelombang_id ? Number(values.gelombang_id) : null,
-        jalur_masuk_id: values.jalur_masuk_id ? Number(values.jalur_masuk_id) : null,
-        program_studi_id: values.program_studi_id ? Number(values.program_studi_id) : null,
         tahun_akademik_id: values.tahun_akademik_id ? Number(values.tahun_akademik_id) : null,
         dibuka_at: values.dibuka_at ? new Date(values.dibuka_at).toISOString() : null,
         ditutup_at: values.ditutup_at ? new Date(values.ditutup_at).toISOString() : null,
         durasi_menit: Number(values.durasi_menit),
         maks_percobaan: Number(values.maks_percobaan),
-        mode_peserta: values.mode_peserta,
         syarat_status_pendaftaran: values.syarat_status_pendaftaran || null,
         nilai_ambang_lulus: values.nilai_ambang_lulus !== '' ? Number(values.nilai_ambang_lulus) : null,
         nilai_ambang_beasiswa:
@@ -237,11 +195,8 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
           await spmbCbtService.setUjianBatch(createdId, batchIds);
         }
         toast.success('Periode ujian CBT berhasil dibuat.');
-        if (createdId && values.mode_peserta === 'terpilih') {
-          router.push(`/spmb/cbt/kelola/${createdId}`);
-        } else {
-          router.push('/spmb/cbt/kelola');
-        }
+        // Halaman detail menampilkan kode ujian yang perlu dibagikan.
+        router.push(createdId ? `/spmb/cbt/kelola/${createdId}` : '/spmb/cbt/kelola');
       }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Gagal menyimpan periode ujian CBT.'));
@@ -254,7 +209,7 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
     <div className="space-y-6">
       <PageHeader
         title={isEdit ? 'Edit Periode Ujian CBT' : 'Buat Periode Ujian CBT'}
-        description="Atur jadwal, target gelombang/jalur/prodi, ambang kelayakan beasiswa, serta pilih batch soal yang dipakai."
+        description="Atur jadwal, ambang kelayakan beasiswa, dan batch soal. Kode ujian untuk peserta dibuat otomatis."
         backUrl="/spmb/cbt/kelola"
         breadcrumbs={[
           { label: 'SPMB', href: '/spmb' },
@@ -300,61 +255,6 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
                   rows={2}
                   {...form.register('deskripsi')}
                   placeholder="Instruksi pengerjaan ujian CBT untuk calon mahasiswa..."
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Gelombang Pendaftaran (Kosong = Semua)
-                </label>
-                <Controller
-                  name="gelombang_id"
-                  control={form.control}
-                  render={({ field }) => (
-                    <AsyncSelect
-                      value={field.value}
-                      onChange={(v) => field.onChange(extractVal(v))}
-                      loadOptions={loadGelombangOptions}
-                      placeholder="Semua gelombang..."
-                      isClearable
-                    />
-                  )}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Jalur Masuk (Kosong = Semua)
-                </label>
-                <Controller
-                  name="jalur_masuk_id"
-                  control={form.control}
-                  render={({ field }) => (
-                    <AsyncSelect
-                      value={field.value}
-                      onChange={(v) => field.onChange(extractVal(v))}
-                      loadOptions={loadJalurOptions}
-                      placeholder="Semua jalur masuk..."
-                      isClearable
-                    />
-                  )}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Program Studi (Kosong = Semua)
-                </label>
-                <Controller
-                  name="program_studi_id"
-                  control={form.control}
-                  render={({ field }) => (
-                    <AsyncSelect
-                      value={field.value}
-                      onChange={(v) => field.onChange(extractVal(v))}
-                      loadOptions={loadProdiOptions}
-                      placeholder="Semua program studi..."
-                      isClearable
-                    />
-                  )}
                 />
               </div>
 
@@ -434,22 +334,6 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Mode Target Peserta
-                </label>
-                <Controller
-                  name="mode_peserta"
-                  control={form.control}
-                  render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onChange={(v) => field.onChange(extractVal(v))}
-                      options={CBT_MODE_PESERTA_OPTIONS}
-                    />
-                  )}
-                />
-              </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Syarat Status Pendaftaran

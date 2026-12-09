@@ -5,8 +5,6 @@ import type {
   SpmbCbtAttemptEvaluasi,
   SpmbCbtAutosaveResult,
   SpmbCbtBatch,
-  SpmbCbtCalonPeserta,
-  CbtCalonPesertaSortBy,
   SpmbCbtKategori,
   SpmbCbtPeserta,
   SpmbCbtPendaftaranSummary,
@@ -187,6 +185,15 @@ export const spmbCbtService = {
     return response.data;
   },
 
+  anulirSoal: async (
+    ujianId: number,
+    ujianSoalId: number,
+    alasan: string
+  ): Promise<ApiResponse<{ dinilai_ulang: number }>> => {
+    const response = await apiClient.post(`/spmb/cbt/ujian/${ujianId}/soal/${ujianSoalId}/anulir`, { alasan });
+    return response.data;
+  },
+
   syncUjianSoal: async (
     ujianId: number,
     payload: {
@@ -205,39 +212,12 @@ export const spmbCbtService = {
     return response.data;
   },
 
-  getUjianCalonPeserta: async (
-    ujianId: number,
-    params?: {
-      page?: number;
-      per_page?: number;
-      search?: string;
-      has_attempt?: string;
-      is_invited?: string;
-      status?: string;
-      gelombang_id?: string | number;
-      program_studi_id?: string | number;
-      sort_by?: CbtCalonPesertaSortBy;
-      sort_order?: 'asc' | 'desc';
-    }
-  ): Promise<ApiResponse<SpmbCbtCalonPeserta[]>> => {
-    const response = await apiClient.get(`/spmb/cbt/ujian/${ujianId}/calon-peserta`, { params });
-    return response.data;
-  },
-
-  assignUjianPeserta: async (
-    ujianId: number,
-    payload: { pendaftaran_ids: number[]; catatan?: string | null }
-  ): Promise<ApiResponse<{ attached_count: number }>> => {
-    const response = await apiClient.post(`/spmb/cbt/ujian/${ujianId}/peserta`, payload);
-    return response.data;
-  },
-
-  removeUjianPeserta: async (ujianId: number, pendaftaranId: number): Promise<ApiResponse<null>> => {
-    const response = await apiClient.delete(`/spmb/cbt/ujian/${ujianId}/peserta/${pendaftaranId}`);
-    return response.data;
-  },
-
   // --- Portal & Runner Calon Mahasiswa ---
+  gabungUjian: async (kode_akses: string): Promise<ApiResponse<{ id: number; judul: string }>> => {
+    const response = await apiClient.post('/spmb/cbt/saya/gabung', { kode_akses });
+    return response.data;
+  },
+
   listUjianSaya: async (): Promise<
     ApiResponse<{ pendaftaran: SpmbCbtPendaftaranSummary | null; ujian_list: SpmbCbtPortalUjian[] }>
   > => {
@@ -265,7 +245,9 @@ export const spmbCbtService = {
   ): Promise<ApiResponse<SpmbCbtAutosaveResult>> => {
     const response = await apiClient.put<ApiResponse<SpmbCbtAutosaveResult>>(
       `/spmb/cbt/attempt/${attemptId}/autosave`,
-      { jawaban }
+      { jawaban },
+      // Permintaan yang menggantung tidak boleh menahan antrean kirim ulang.
+      { timeout: 10000 }
     );
     return response.data;
   },

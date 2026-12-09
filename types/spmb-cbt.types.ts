@@ -3,9 +3,7 @@ import type { SelectOption } from '@/components/ui/Select';
 export type CbtTipeSoal = 'pilihan_ganda' | 'isian_singkat' | 'uraian';
 export type CbtTingkatKesulitan = 'mudah' | 'sedang' | 'sukar';
 export type CbtStatusUjian = 'draft' | 'aktif' | 'ditutup';
-export type CbtModePeserta = 'semua_pendaftar' | 'terpilih';
 export type CbtStatusAttempt = 'berlangsung' | 'selesai' | 'kadaluarsa';
-export type CbtCalonPesertaSortBy = 'no_pendaftaran' | 'nama_lengkap' | 'status' | 'created_at';
 export type CbtRekomendasiHasil =
   | 'layak_beasiswa'
   | 'memenuhi_standar'
@@ -66,25 +64,6 @@ export const CBT_STATUS_PERIODE_FILTER_OPTIONS: SelectOption[] = [
   { value: 'belum_dipilih', label: 'Belum ditambahkan' },
 ];
 
-export const CBT_CALON_PESERTA_SORT_OPTIONS: SelectOption[] = [
-  { value: 'nama_lengkap', label: 'Nama Lengkap' },
-  { value: 'no_pendaftaran', label: 'No. Pendaftaran' },
-  { value: 'status', label: 'Status Pendaftaran' },
-  { value: 'created_at', label: 'Tanggal Daftar' },
-];
-
-export const CBT_HAS_ATTEMPT_FILTER_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Semua status CBT' },
-  { value: '1', label: 'Pernah mengikuti CBT' },
-  { value: '0', label: 'Belum pernah mengikuti CBT' },
-];
-
-export const CBT_IS_INVITED_FILTER_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Semua status undangan' },
-  { value: '1', label: 'Sudah diundang' },
-  { value: '0', label: 'Belum diundang' },
-];
-
 export const CBT_PENDAFTARAN_STATUS_FILTER_OPTIONS: SelectOption[] = [
   { value: '', label: 'Semua status pendaftaran' },
   { value: 'draft', label: 'Draft' },
@@ -121,21 +100,6 @@ export const CBT_STATUS_UJIAN_LABEL: Record<CbtStatusUjian, string> = {
   draft: 'Draft',
   aktif: 'Aktif',
   ditutup: 'Ditutup',
-};
-
-export const CBT_MODE_PESERTA_OPTIONS: SelectOption[] = [
-  { value: 'semua_pendaftar', label: 'Semua Pendaftar Sesuai Kriteria' },
-  { value: 'terpilih', label: 'Peserta Terpilih / Undangan Panitia' },
-];
-
-export const CBT_MODE_PESERTA_VALUES = CBT_MODE_PESERTA_OPTIONS.map((o) => o.value) as [
-  CbtModePeserta,
-  ...CbtModePeserta[],
-];
-
-export const CBT_MODE_PESERTA_LABEL: Record<CbtModePeserta, string> = {
-  semua_pendaftar: 'Semua Pendaftar Eligible',
-  terpilih: 'Peserta Undangan',
 };
 
 export const CBT_REKOMENDASI_OPTIONS: SelectOption[] = [
@@ -241,6 +205,7 @@ export interface SpmbCbtSoal {
 export interface SpmbCbtUjian {
   batches?: Array<{ id: number; judul: string }>;
   id: number;
+  kode_akses: string;
   kode_ujian: string;
   judul: string;
   deskripsi?: string | null;
@@ -259,7 +224,6 @@ export interface SpmbCbtUjian {
   acak_soal: boolean;
   acak_opsi: boolean;
   tampilkan_hasil_ke_peserta: boolean;
-  mode_peserta: CbtModePeserta;
   syarat_status_pendaftaran?: string | null;
   wajib_lunas_pendaftaran: boolean;
   nilai_ambang_lulus?: number | null;
@@ -278,6 +242,8 @@ export interface SpmbCbtUjianSoal {
   urutan: number;
   bobot_override?: number | null;
   is_active: boolean;
+  dianulir_at?: string | null;
+  alasan_anulir?: string | null;
   soal?: SpmbCbtSoal | null;
 }
 
@@ -297,20 +263,6 @@ export interface SpmbCbtPeserta {
     program_studi?: { id: number; nama: string } | null;
     gelombang_penerimaan?: { id: number; nama: string } | null;
   } | null;
-}
-
-export interface SpmbCbtCalonPeserta {
-  id: number;
-  no_pendaftaran: string;
-  nama_lengkap: string;
-  status: string;
-  status_pembayaran: string;
-  asal_sekolah?: string | null;
-  gelombang_penerimaan?: { id: number; nama: string } | null;
-  jalur_masuk?: { id: number; kode: string; nama: string } | null;
-  program_studi?: { id: number; kode_prodi?: string; nama: string } | null;
-  has_attempt: boolean;
-  is_invited: boolean;
 }
 
 export interface SpmbCbtAttempt {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { useAutosaveJawaban, type JawabanDraf } from '@/hooks/useAutosaveJawaban';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -27,16 +28,10 @@ import {
   ChevronRight,
   Clock,
   Flag,
-  Save,
+  RefreshCw,
   Send,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-interface AnswerDraft {
-  opsi_dipilih_id: number | null;
-  jawaban_teks: string;
-  is_ragu: boolean;
-}
 
 function formatCountdown(sec: number): string {
   const s = Math.max(0, sec);
@@ -61,21 +56,33 @@ export default function SpmbCbtRunnerPage() {
   const [attempt, setAttempt] = useState<SpmbCbtAttempt | null>(null);
   const [ujian, setUjian] = useState<SpmbCbtUjian | null>(null);
   const [items, setItems] = useState<SpmbCbtRunnerItem[]>([]);
-  const [answers, setAnswers] = useState<Record<number, AnswerDraft>>({});
+  const [answers, setAnswers] = useState<Record<number, JawabanDraf>>({});
   const [currentIdx, setCurrentIdx] = useState(0);
   const [sisaDetik, setSisaDetik] = useState(0);
 
-  const [savingDraft, setSavingDraft] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedResult, setSubmittedResult] = useState<SpmbCbtAttempt | null>(null);
 
-  const dirtyRef = useRef(false);
-  const answersRef = useRef<Record<number, AnswerDraft>>({});
+  const answersRef = useRef<Record<number, JawabanDraf>>({});
+  const submittingRef = useRef(false);
+  const tenggatRef = useRef(0);
 
-  useEffect(() => {
-    answersRef.current = answers;
-  }, [answers]);
+  const aturSisaDetik = useCallback((detik: number) => {
+    tenggatRef.current = Date.now() + detik * 1000;
+    setSisaDetik(detik);
+  }, []);
+
+  const {
+    status: statusSimpan,
+    catat,
+    pulihkan,
+    kirimSekarang,
+    sudahDitutup,
+  } = useAutosaveJawaban(
+    attempt?.status === 'berlangsung' ? attempt.id : null,
+    aturSisaDetik
+  );
 
   useEffect(() => {
     let active = true;
@@ -115,12 +122,12 @@ export default function SpmbCbtRunnerPage() {
         }
         setAttempt(payload?.attempt || null);
         setUjian(payload?.ujian || null);
-        setSisaDetik(Number(payload?.sisa_detik || 0));
+        aturSisaDetik(Number(payload?.sisa_detik || 0));
 
         const loadedItems = Array.isArray(payload?.items) ? payload.items : [];
         setItems(loadedItems);
 
-        const initialAnswers: Record<number, AnswerDraft> = {};
+        const initialAnswers: Record<number, JawabanDraf> = {};
         loadedItems.forEach((it) => {
           initialAnswers[it.cbt_soal_id] = {
             opsi_dipilih_id: it.jawaban?.opsi_dipilih_id ?? null,
@@ -128,6 +135,10 @@ export default function SpmbCbtRunnerPage() {
             is_ragu: Boolean(it.jawaban?.is_ragu),
           };
         });
+        if (payload?.attempt?.status === 'berlangsung') {
+          Object.assign(initialAnswers, pulihkan(payload.attempt.id));
+        }
+        answersRef.current = initialAnswers;
         setAnswers(initialAnswers);
 
         if (payload?.attempt?.status && payload.attempt.status !== 'berlangsung') {
@@ -144,94 +155,72 @@ export default function SpmbCbtRunnerPage() {
     return () => {
       active = false;
     };
-  }, [authLoading, currentUserId, ujianId, queryAttemptId]);
+  }, [authLoading, currentUserId, ujianId, queryAttemptId, aturSisaDetik, pulihkan]);
 
   const currentAttemptId = attempt?.id;
-  const currentAttemptStatus = attempt?.status;
-
-  const flushAutosave = useCallback(
-    async (silent = true) => {
-      if (!currentAttemptId || currentAttemptStatus !== 'berlangsung') return;
-      const entries = Object.entries(answersRef.current).map(([soalId, ans]) => ({
-        cbt_soal_id: Number(soalId),
-        opsi_dipilih_id: ans.opsi_dipilih_id,
-        jawaban_teks: ans.jawaban_teks || null,
-        is_ragu: ans.is_ragu,
-      }));
-      if (entries.length === 0) return;
-
-      try {
-        if (!silent) setSavingDraft(true);
-        const res = await spmbCbtService.autosaveAttempt(currentAttemptId, entries);
-        dirtyRef.current = false;
-        if (typeof res?.data?.sisa_detik === 'number') {
-          setSisaDetik(res.data.sisa_detik);
-        }
-        if (!silent) toast.success('Jawaban berhasil disimpan sementara.');
-      } catch (err) {
-        if (!silent) toast.error(getApiErrorMessage(err, 'Gagal menyimpan jawaban sementara.'));
-      } finally {
-        if (!silent) setSavingDraft(false);
-      }
-    },
-    [currentAttemptId, currentAttemptStatus]
-  );
+  const waktuHabis = sisaDetik <= 0;
 
   const handleSubmit = useCallback(async () => {
-    if (!currentAttemptId || submitting) return;
+    if (!currentAttemptId || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
-      setSubmitting(true);
-      await flushAutosave(true);
+      const terkirim = await kirimSekarang();
+      // Jangan menutup sesi selama jawaban belum sampai, kecuali server sudah menutupnya.
+      if (!terkirim && !sudahDitutup()) {
+        toast.error('Jawaban belum terkirim, ujian belum dikumpulkan. Periksa koneksi Anda.', {
+          id: 'cbt-submit',
+        });
+        return;
+      }
       const res = await spmbCbtService.submitAttempt(currentAttemptId);
       setSubmittedResult(res?.data || null);
       setAttempt(res?.data || null);
       setConfirmOpen(false);
-      toast.success('Ujian CBT berhasil dikumpulkan.');
+      if (terkirim) toast.success('Ujian CBT berhasil dikumpulkan.');
+      else toast.error('Sesi sudah ditutup. Jawaban terakhir tidak diterima, hubungi panitia.');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Gagal mengumpulkan ujian CBT.'));
+      toast.error(getApiErrorMessage(err, 'Gagal mengumpulkan ujian CBT.'), { id: 'cbt-submit' });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [currentAttemptId, submitting, flushAutosave]);
+  }, [currentAttemptId, kirimSekarang, sudahDitutup]);
 
-  // Countdown timer + auto submit on 0
+  const berlangsung = attempt?.status === 'berlangsung' && !submittedResult;
+
+  // Hitung mundur dari tenggat, bukan dikurangi per tick, agar tab di latar belakang tidak meleset.
   useEffect(() => {
-    if (!attempt || attempt.status !== 'berlangsung' || submittedResult) return;
+    if (!berlangsung) return;
     const timer = setInterval(() => {
-      setSisaDetik((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSisaDetik(Math.max(0, Math.ceil((tenggatRef.current - Date.now()) / 1000)));
     }, 1000);
     return () => clearInterval(timer);
-  }, [attempt, submittedResult, handleSubmit]);
+  }, [berlangsung]);
 
-  // Periodic autosave every 25s when dirty
+  // Kumpulkan otomatis saat waktu habis, diulang selama masa tenggang bila koneksi gagal.
   useEffect(() => {
-    if (!attempt || attempt.status !== 'berlangsung' || submittedResult) return;
-    const interval = setInterval(() => {
-      if (dirtyRef.current) {
-        flushAutosave(true);
-      }
-    }, 25000);
-    return () => clearInterval(interval);
-  }, [attempt, submittedResult, flushAutosave]);
+    if (!berlangsung || !waktuHabis) return;
+    const pertama = setTimeout(handleSubmit, 0);
+    const ulang = setInterval(handleSubmit, 3000);
+    return () => {
+      clearTimeout(pertama);
+      clearInterval(ulang);
+    };
+  }, [berlangsung, waktuHabis, handleSubmit]);
 
-  const updateAnswer = (soalId: number, patch: Partial<AnswerDraft>) => {
-    dirtyRef.current = true;
-    setAnswers((prev) => ({
-      ...prev,
-      [soalId]: {
-        opsi_dipilih_id: prev[soalId]?.opsi_dipilih_id ?? null,
-        jawaban_teks: prev[soalId]?.jawaban_teks ?? '',
-        is_ragu: prev[soalId]?.is_ragu ?? false,
-        ...patch,
-      },
-    }));
+  const updateAnswer = (soalId: number, patch: Partial<JawabanDraf>) => {
+    if (waktuHabis || submittingRef.current) return;
+    const prev = answersRef.current[soalId];
+    const jawaban: JawabanDraf = {
+      opsi_dipilih_id: prev?.opsi_dipilih_id ?? null,
+      jawaban_teks: prev?.jawaban_teks ?? '',
+      is_ragu: prev?.is_ragu ?? false,
+      ...patch,
+    };
+    answersRef.current = { ...answersRef.current, [soalId]: jawaban };
+    setAnswers(answersRef.current);
+    catat(soalId, jawaban);
   };
 
   const stats = useMemo(() => {
@@ -369,15 +358,32 @@ export default function SpmbCbtRunnerPage() {
               <Clock className="h-4 w-4" />
               <span>{formatCountdown(sisaDetik)}</span>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={savingDraft}
-              onClick={() => flushAutosave(false)}
-            >
-              <Save className="mr-1.5 h-4 w-4" />
-              {savingDraft ? 'Menyimpan...' : 'Simpan'}
-            </Button>
+            <span role="status">
+              <Badge
+                variant={
+                  statusSimpan === 'tersimpan'
+                    ? 'green'
+                    : statusSimpan === 'menyimpan'
+                      ? 'gray'
+                      : 'red'
+                }
+              >
+                {
+                  {
+                    tersimpan: 'Tersimpan',
+                    menyimpan: 'Menyimpan...',
+                    gagal: 'Belum terkirim',
+                    ditutup: 'Sesi ditutup',
+                  }[statusSimpan]
+                }
+              </Badge>
+            </span>
+            {statusSimpan === 'gagal' && (
+              <Button variant="outline" size="sm" onClick={() => void kirimSekarang()}>
+                <RefreshCw className="mr-1.5 h-4 w-4" />
+                Coba Lagi
+              </Button>
+            )}
             <Button size="sm" onClick={() => setConfirmOpen(true)}>
               <Send className="mr-1.5 h-4 w-4" />
               Selesai & Kumpulkan
@@ -385,6 +391,19 @@ export default function SpmbCbtRunnerPage() {
           </div>
         }
       />
+
+      {statusSimpan === 'gagal' && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Jawaban belum terkirim ke server. Jawaban dicadangkan di browser ini dan dikirim ulang
+            otomatis. Periksa koneksi Anda dan jangan hapus data browser.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         {/* Soal Aktif */}

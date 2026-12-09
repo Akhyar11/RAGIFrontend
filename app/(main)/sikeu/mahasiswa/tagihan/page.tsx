@@ -170,9 +170,7 @@ export default function StudentTagihanPage() {
         setPayments([]);
       }
 
-      if (Array.isArray(resChannels.data) && resChannels.data.length > 0) {
-        setPaymentChannels(resChannels.data);
-      }
+      setPaymentChannels(Array.isArray(resChannels.data) ? resChannels.data : []);
     } catch (e) {
       console.error(e);
       toast.error('Gagal memuat data tagihan mahasiswa');
@@ -236,7 +234,7 @@ export default function StudentTagihanPage() {
     return true;
   });
 
-  const unpaidFilteredBills = filteredBills;
+  const unpaidFilteredBills = filteredBills.filter((bill) => bill.can_pay !== false);
 
   const handleApplyFilter = () => {
     setAppliedFilters({
@@ -332,67 +330,42 @@ export default function StudentTagihanPage() {
     });
   };
 
-  // Process Student Payment for selected bills via chosen Xendit Channel
-  const handleProcessXenditPayment = async (channel: PaymentChannel, vaNumber: string) => {
+  // Create a provider checkout for the selected official bills.
+  const handleProcessPayment = async (channel: PaymentChannel) => {
     if (selectedBillIds.length === 0) {
       toast.error('Pilih minimal 1 tagihan yang akan dibayarkan');
+      return;
+    }
+    if (channel.is_direct_gateway && channel.code === 'BSN' && selectedBillIds.length > 1) {
+      toast.error('Billing BTN Syariah hanya mendukung satu tagihan per transaksi. Pilih satu tagihan saja.');
       return;
     }
 
     setProcessingPay(true);
     try {
-      // Untuk kanal Payment Gateway langsung (seperti Midtrans Snap), buka Snap Popup asli
       if (channel.is_direct_gateway) {
-        const resSnap = await sikeuService.createMidtransSnapToken({
-          tagihan_id: selectedBillIds[0],
-        });
-        if (resSnap.status === 'success' && resSnap.data?.token) {
-          const { token, client_key, environment, redirect_url } = resSnap.data;
-          const snapUrl =
-            environment === 'production'
-              ? 'https://app.midtrans.com/snap/snap.js'
-              : 'https://app.sandbox.midtrans.com/snap/snap.js';
-
-          const openSnap = () => {
-            const win = window as any;
-            if (win.snap) {
-              setShowPayModal(false);
-              win.snap.pay(token, {
-                onSuccess: async () => {
-                  toast.success('Pembayaran berhasil diverifikasi!');
-                  await fetchStudentData();
-                },
-                onPending: async () => {
-                  toast('Pembayaran sedang diproses / menunggu penyelesaian.');
-                  await fetchStudentData();
-                },
-                onError: () => {
-                  toast.error('Pembayaran gagal diproses oleh Midtrans.');
-                },
-                onClose: async () => {
-                  await fetchStudentData();
-                },
-              });
-            } else if (redirect_url) {
-              window.open(redirect_url, '_blank');
-            }
-          };
-
-          if ((window as any).snap) {
-            openSnap();
-          } else {
-            const script = document.createElement('script');
-            script.src = snapUrl;
-            script.setAttribute('data-client-key', client_key);
-            script.onload = openSnap;
-            script.onerror = () => {
-              if (redirect_url) window.open(redirect_url, '_blank');
-              else toast.error('Gagal memuat Midtrans Snap.');
-            };
-            document.body.appendChild(script);
-          }
+        const checkout = await sikeuService.checkoutStudentBills(selectedBillIds);
+        if (checkout.status !== 'success') {
+          throw new Error(checkout.message || 'Checkout payment gateway gagal dibuat.');
+        }
+        if (checkout.data?.gateway_name === 'bsn_h2h') {
+          const custid = checkout.data.h2h?.hasil?.custid;
+          const billing = checkout.data.h2h?.hasil;
+          const billingSummary = typeof billing?.total_bridge === 'number'
+            ? ` Nominal tagihan ${formatRupiah(billing.nominal || 0)}, biaya admin ${formatRupiah(billing.va_fee || 0)}, total pembayaran ${formatRupiah(billing.total_bridge)}.`
+            : '';
+          toast.success(
+            `${custid ? `Billing BTN Syariah terbit. CUSTID: ${custid}.` : 'Billing BTN Syariah berhasil diterbitkan.'}${billingSummary}`,
+          );
+          setShowPayModal(false);
+          await fetchStudentData();
           return;
         }
+        if (!checkout.data?.redirect_url) {
+          throw new Error('URL pembayaran tidak diterima dari payment gateway.');
+        }
+        window.location.assign(checkout.data.redirect_url);
+        return;
       }
 
       const channelBayar = channel.code === 'QRIS' ? 'QRIS' : `VA_${channel.code}`;
@@ -625,6 +598,10 @@ export default function StudentTagihanPage() {
                 const isLunas = b.status === 'lunas';
                 const isDispensasi = b.status === 'dispensasi';
                 const isSelected = selectedBillIds.includes(b.id);
+                const canPay = b.can_pay ?? b.status !== 'pending_approval';
+                const h2hFee = Number(b.h2h_admin_fee ?? paymentChannels.find((channel) => channel.code === 'BSN')?.fee ?? 0);
+                const h2hBaseAmount = Number(b.h2h_base_amount ?? b.sisa_bayar ?? 0);
+                const h2hTotal = Number(b.h2h_total_bridge ?? (h2hBaseAmount + h2hFee));
 
                 return (
                   <div
@@ -641,13 +618,19 @@ export default function StudentTagihanPage() {
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
                       <div className="flex items-start gap-3">
                         {!isLunas ? (
-                          <button
-                            type="button"
-                            onClick={() => toggleSelectBill(b.id)}
-                            className="mt-1 text-primary-600 hover:text-primary-800 cursor-pointer"
-                          >
-                            {isSelected ? <CheckSquare size={20} className="text-primary-600" /> : <Square size={20} className="text-slate-400" />}
-                          </button>
+                          canPay ? (
+                            <button
+                              type="button"
+                              onClick={() => toggleSelectBill(b.id)}
+                              className="mt-1 text-primary-600 hover:text-primary-800 cursor-pointer"
+                            >
+                              {isSelected ? <CheckSquare size={20} className="text-primary-600" /> : <Square size={20} className="text-slate-400" />}
+                            </button>
+                          ) : (
+                            <div className="mt-1 text-amber-600">
+                              <Clock size={20} />
+                            </div>
+                          )
                         ) : (
                           <div className="mt-1 text-emerald-600">
                             <CheckCircle2 size={20} />
@@ -688,7 +671,7 @@ export default function StudentTagihanPage() {
                             Dispensasi disetujui
                           </span>
                         )}
-                        {!isLunas && !b.pending_verification && !isSelected && (
+                        {!isLunas && canPay && !b.pending_verification && !isSelected && (
                           <button
                             type="button"
                             onClick={() => {
@@ -700,9 +683,14 @@ export default function StudentTagihanPage() {
                             <CreditCard size={14} /> Bayar Sekarang ({formatRupiah(b.sisa_bayar)})
                           </button>
                         )}
-                        {!isLunas && !b.pending_verification && isSelected && (
+                        {!isLunas && canPay && !b.pending_verification && isSelected && (
                           <span className="text-2xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
                             Dipilih untuk dibayar ↓
+                          </span>
+                        )}
+                        {!isLunas && !canPay && !b.pending_verification && (
+                          <span className="text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                            Menunggu persetujuan keuangan
                           </span>
                         )}
                       </div>
@@ -739,7 +727,8 @@ export default function StudentTagihanPage() {
                         </p>
                         <p className="text-teal-800">
                           Masukkan <strong>CUSTID</strong> <span className="font-mono font-bold text-teal-950 bg-white px-1.5 py-0.5 rounded border border-teal-200">{b.h2h_custid || String(b.h2h_billing_id).slice(0, -10) || b.h2h_billing_id}</span> di
-                          ATM / m-banking BTN Syariah, lalu pilih tagihan <strong className="font-mono">{b.h2h_id_tagihan}</strong>. Tambah <strong>Rp1.500</strong> biaya layanan VA. Lunas otomatis setelah bank memproses.
+                          ATM / m-banking BTN Syariah, lalu pilih tagihan <strong className="font-mono">{b.h2h_id_tagihan}</strong>.
+                          {' '}Pokok tagihan <strong>{formatRupiah(h2hBaseAmount)}</strong>, biaya admin <strong>{formatRupiah(h2hFee)}</strong>, total pembayaran <strong>{formatRupiah(h2hTotal)}</strong>. Lunas otomatis setelah bank memproses.
                         </p>
                       </div>
                     )}
@@ -993,7 +982,7 @@ export default function StudentTagihanPage() {
         studentNim={studentProfile.nim}
         studentName={studentProfile.nama}
         channels={paymentChannels}
-        onConfirmPayment={handleProcessXenditPayment}
+        onConfirmPayment={handleProcessPayment}
         onPrintInvoice={(bankCode) => {
           if (selectedBills.length === 1) {
             handleOpenInvoice(selectedBills[0].id, bankCode);

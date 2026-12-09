@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AsyncSelect } from '@/components/ui/AsyncSelect';
+import CbtKodeAkses from '@/components/spmb/cbt/CbtKodeAkses';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -13,14 +15,12 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { SORT_ORDER_OPTIONS } from '@/lib/constants';
 import { getApiErrorMessage } from '@/lib/utils';
-import { spmbService } from '@/services/spmb.service';
 import { spmbCbtService } from '@/services/spmbCbt.service';
 import type { PaginationMeta } from '@/types/api.types';
 import {
-  CBT_MODE_PESERTA_LABEL,
-  CBT_MODE_PESERTA_OPTIONS,
   CBT_STATUS_UJIAN_LABEL,
   CBT_STATUS_UJIAN_OPTIONS,
+  CBT_UJIAN_SORT_BY_OPTIONS,
   type CbtStatusUjian,
   type SpmbCbtUjian,
 } from '@/types/spmb-cbt.types';
@@ -35,23 +35,6 @@ import {
   Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-const SORT_BY_OPTIONS = [
-  { value: 'id', label: 'Terbaru' },
-  { value: 'kode_ujian', label: 'Kode Ujian' },
-  { value: 'judul', label: 'Judul Ujian' },
-  { value: 'dibuka_at', label: 'Jadwal Buka' },
-  { value: 'status', label: 'Status' },
-];
-
-function extractVal(val: unknown): string {
-  if (val === null || val === undefined || val === '') return '';
-  if (typeof val === 'object' && val !== null && 'value' in (val as Record<string, unknown>)) {
-    const v = (val as { value: unknown }).value;
-    return v === null || v === undefined ? '' : String(v);
-  }
-  return String(val);
-}
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return '-';
@@ -72,58 +55,33 @@ function badgeVariantStatus(status: CbtStatusUjian): 'gray' | 'success' | 'warni
   return 'gray';
 }
 
-export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
+export default function CbtPeriodeTab({
+  canManage,
+  actionSlot,
+}: {
+  canManage: boolean;
+  actionSlot: HTMLElement | null;
+}) {
   const router = useRouter();
   const [ujianList, setUjianList] = useState<SpmbCbtUjian[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(15);
-  const [gelombangId, setGelombangId] = useState('');
-  const [jalurId, setJalurId] = useState('');
-  const [prodiId, setProdiId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [modeFilter, setModeFilter] = useState('');
   const [sortBy, setSortBy] = useState('id');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [draftGelombang, setDraftGelombang] = useState('');
-  const [draftJalur, setDraftJalur] = useState('');
-  const [draftProdi, setDraftProdi] = useState('');
   const [draftStatus, setDraftStatus] = useState('');
-  const [draftMode, setDraftMode] = useState('');
   const [draftSortBy, setDraftSortBy] = useState('id');
   const [draftSortOrder, setDraftSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const [deleteTarget, setDeleteTarget] = useState<SpmbCbtUjian | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const loadGelombangOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getGelombang({ nama: q, per_page: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; nama: string }) => ({ value: String(r.id), label: r.nama }));
-  }, []);
-
-  const loadJalurOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getJalurMasuk({ name: q, limit: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; kode?: string; nama: string }) => ({
-      value: String(r.id),
-      label: r.kode ? `${r.kode} — ${r.nama}` : r.nama,
-    }));
-  }, []);
-
-  const loadProdiOptions = useCallback(async (q: string) => {
-    const res = await spmbService.getProgramStudi({ search: q, limit: 30 });
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    return rows.map((r: { id: number; kode_prodi?: string; nama: string }) => ({
-      value: String(r.id),
-      label: r.kode_prodi ? `${r.kode_prodi} — ${r.nama}` : r.nama,
-    }));
-  }, []);
 
   const fetchUjian = useCallback(async () => {
     try {
@@ -132,11 +90,7 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
         page,
         per_page: perPage,
         search: search || undefined,
-        gelombang_id: gelombangId || undefined,
-        jalur_masuk_id: jalurId || undefined,
-        program_studi_id: prodiId || undefined,
         status: statusFilter || undefined,
-        mode_peserta: modeFilter || undefined,
         sort_by: sortBy,
         sort_order: sortOrder,
       });
@@ -147,36 +101,23 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, [page, perPage, search, gelombangId, jalurId, prodiId, statusFilter, modeFilter, sortBy, sortOrder]);
+  }, [page, perPage, search, statusFilter, sortBy, sortOrder]);
 
   useEffect(() => {
     void Promise.resolve().then(fetchUjian);
   }, [fetchUjian]);
 
-  const activeFilterCount =
-    (gelombangId ? 1 : 0) +
-    (jalurId ? 1 : 0) +
-    (prodiId ? 1 : 0) +
-    (statusFilter ? 1 : 0) +
-    (modeFilter ? 1 : 0);
-
   const openFilterDrawer = () => {
-    setDraftGelombang(gelombangId);
-    setDraftJalur(jalurId);
-    setDraftProdi(prodiId);
+    setDraftSearch(search);
     setDraftStatus(statusFilter);
-    setDraftMode(modeFilter);
     setDraftSortBy(sortBy);
     setDraftSortOrder(sortOrder);
     setIsDrawerOpen(true);
   };
 
   const applyDrawerFilters = () => {
-    setGelombangId(draftGelombang);
-    setJalurId(draftJalur);
-    setProdiId(draftProdi);
+    setSearch(draftSearch);
     setStatusFilter(draftStatus);
-    setModeFilter(draftMode);
     setSortBy(draftSortBy);
     setSortOrder(draftSortOrder);
     setPage(1);
@@ -185,18 +126,11 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
 
   const resetAllFilters = () => {
     setSearch('');
-    setGelombangId('');
-    setJalurId('');
-    setProdiId('');
+    setDraftSearch('');
     setStatusFilter('');
-    setModeFilter('');
     setSortBy('id');
     setSortOrder('desc');
-    setDraftGelombang('');
-    setDraftJalur('');
-    setDraftProdi('');
     setDraftStatus('');
-    setDraftMode('');
     setDraftSortBy('id');
     setDraftSortOrder('desc');
     setPage(1);
@@ -229,38 +163,19 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
               {row.kode_ujian}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => router.push(`/spmb/cbt/kelola/${row.id}`)}
-            className="text-left font-semibold text-slate-900 hover:underline"
+          <Link
+            href={`/spmb/cbt/kelola/${row.id}`}
+            className="block text-xs font-semibold text-slate-900 hover:underline"
           >
             {row.judul}
-          </button>
-          <p className="text-xs text-slate-500">
-            {CBT_MODE_PESERTA_LABEL[row.mode_peserta] || row.mode_peserta}
-          </p>
+          </Link>
         </div>
       ),
     },
     {
-      key: 'scope',
-      label: 'TARGET SCOPE PENDAFTARAN',
-      render: (row) => (
-        <div className="space-y-0.5 text-xs text-slate-600">
-          <div>
-            Gelombang:{' '}
-            <span className="font-medium text-slate-800">{row.gelombang?.nama || 'Semua'}</span>
-          </div>
-          <div>
-            Jalur:{' '}
-            <span className="font-medium text-slate-800">{row.jalur_masuk?.nama || 'Semua'}</span>
-          </div>
-          <div>
-            Prodi:{' '}
-            <span className="font-medium text-slate-800">{row.program_studi?.nama || 'Semua'}</span>
-          </div>
-        </div>
-      ),
+      key: 'kode_akses',
+      label: 'KODE PESERTA',
+      render: (row) => <CbtKodeAkses kode={row.kode_akses} />,
     },
     {
       key: 'jadwal',
@@ -290,9 +205,7 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
           <div className="flex items-center gap-1.5 text-slate-500">
             <Users className="h-3.5 w-3.5" />
             <span>
-              {row.mode_peserta === 'terpilih'
-                ? `${row.peserta_count ?? 0} undangan`
-                : 'Semua eligible'}{' '}
+              {row.peserta_count ?? 0} peserta{' '}
               • {row.attempts_count ?? 0} ujian
             </span>
           </div>
@@ -340,7 +253,7 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
       render: (row) => {
         const items = [
           {
-            label: 'Atur Soal & Peserta',
+            label: 'Atur Soal & Lihat Kode',
             icon: <ListChecks className="h-4 w-4" />,
             onClick: () => router.push(`/spmb/cbt/kelola/${row.id}`),
           },
@@ -367,40 +280,25 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="w-full sm:max-w-xs">
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari judul atau kode ujian CBT..."
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+      {actionSlot &&
+        createPortal(
+          <>
           <Button
             variant="outline"
-            size="sm"
+            icon={<Filter size={16} />}
             style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             onClick={openFilterDrawer}
           >
-            <Filter className="mr-1.5 h-4 w-4" />
             Filter
-            {activeFilterCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-800">
-                {activeFilterCount}
-              </span>
-            )}
           </Button>
           {canManage && (
-            <Button size="sm" onClick={() => router.push('/spmb/cbt/kelola/periode/create')}>
-              <Plus className="mr-1.5 h-4 w-4" />
+            <Button icon={<Plus size={16} />} onClick={() => router.push('/spmb/cbt/kelola/periode/create')}>
               Buat Periode CBT
             </Button>
           )}
-        </div>
-      </div>
+          </>,
+          actionSlot
+        )}
 
       <DataTable
         data={ujianList}
@@ -421,83 +319,31 @@ export default function CbtPeriodeTab({ canManage }: { canManage: boolean }) {
         title="Filter Periode Ujian CBT"
       >
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Gelombang
-            </label>
-            <AsyncSelect
-              value={draftGelombang}
-              onChange={(val) => setDraftGelombang(extractVal(val))}
-              loadOptions={loadGelombangOptions}
-              placeholder="Semua gelombang..."
-              isClearable
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Jalur Masuk
-            </label>
-            <AsyncSelect
-              value={draftJalur}
-              onChange={(val) => setDraftJalur(extractVal(val))}
-              loadOptions={loadJalurOptions}
-              placeholder="Semua jalur masuk..."
-              isClearable
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Program Studi
-            </label>
-            <AsyncSelect
-              value={draftProdi}
-              onChange={(val) => setDraftProdi(extractVal(val))}
-              loadOptions={loadProdiOptions}
-              placeholder="Semua program studi..."
-              isClearable
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Status Ujian
-            </label>
-            <Select
+          <Input
+            label="Pencarian"
+            placeholder="Judul atau kode ujian..."
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
+          />
+          <Select
+ label="Status Ujian"
               value={draftStatus}
-              onChange={(e) => setDraftStatus(e.target.value)}
+              onChange={(v) => setDraftStatus(String(v))}
               options={[{ value: '', label: 'Semua Status' }, ...CBT_STATUS_UJIAN_OPTIONS]}
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Mode Peserta
-            </label>
-            <Select
-              value={draftMode}
-              onChange={(e) => setDraftMode(e.target.value)}
-              options={[{ value: '', label: 'Semua Mode' }, ...CBT_MODE_PESERTA_OPTIONS]}
-            />
-          </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Urutkan Berdasarkan
-              </label>
-              <Select
+            <Select
+ label="Urutkan Berdasarkan"
                 value={draftSortBy}
-                onChange={(e) => setDraftSortBy(e.target.value)}
-                options={SORT_BY_OPTIONS}
+                onChange={(v) => setDraftSortBy(String(v))}
+                options={CBT_UJIAN_SORT_BY_OPTIONS}
               />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Arah
-              </label>
-              <Select
+            <Select
+ label="Arah"
                 value={draftSortOrder}
-                onChange={(e) => setDraftSortOrder(e.target.value === 'asc' ? 'asc' : 'desc')}
+                onChange={(v) => setDraftSortOrder(v === 'asc' ? 'asc' : 'desc')}
                 options={SORT_ORDER_OPTIONS}
               />
-            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-slate-200 pt-4">

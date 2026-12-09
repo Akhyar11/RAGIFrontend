@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Drawer';
+import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
-import { Textarea } from '@/components/ui/Textarea';
 import { SORT_ORDER_OPTIONS } from '@/lib/constants';
 import { downloadBlobFile } from '@/lib/download';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -20,9 +21,9 @@ import type { PaginationMeta } from '@/types/api.types';
 import {
   CBT_REKOMENDASI_LABEL,
   CBT_REKOMENDASI_OPTIONS,
+  CBT_REKAP_SORT_BY_OPTIONS,
+  CBT_STATUS_ATTEMPT_OPTIONS,
   type SpmbCbtAttempt,
-  type SpmbCbtAttemptEvaluasi,
-  type SpmbCbtJawabanEvaluasi,
   type SpmbCbtRekapSummary,
 } from '@/types/spmb-cbt.types';
 import {
@@ -32,24 +33,9 @@ import {
   FileDown,
   Filter,
   RotateCcw,
-  Save,
   Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-const STATUS_ATTEMPT_OPTIONS = [
-  { value: '', label: 'Semua Status Attempt' },
-  { value: 'selesai', label: 'Selesai' },
-  { value: 'kadaluarsa', label: 'Waktu Habis (Kadaluarsa)' },
-  { value: 'berlangsung', label: 'Sedang Berlangsung' },
-];
-
-const SORT_BY_OPTIONS = [
-  { value: 'id', label: 'Terbaru' },
-  { value: 'nilai_akhir', label: 'Nilai Akhir' },
-  { value: 'submitted_at', label: 'Waktu Submit' },
-  { value: 'rekomendasi_hasil', label: 'Rekomendasi' },
-];
 
 function extractVal(val: unknown): string {
   if (val === null || val === undefined || val === '') return '';
@@ -70,10 +56,13 @@ function rekomendasiBadgeVariant(rek?: string | null): 'green' | 'blue' | 'yello
 export default function CbtRekapTab({
   canManage,
   canReview,
+  actionSlot,
 }: {
   canManage: boolean;
   canReview: boolean;
+  actionSlot: HTMLElement | null;
 }) {
+  const router = useRouter();
   const [rows, setRows] = useState<SpmbCbtAttempt[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [summary, setSummary] = useState<SpmbCbtRekapSummary | null>(null);
@@ -81,6 +70,7 @@ export default function CbtRekapTab({
   const [exporting, setExporting] = useState(false);
 
   const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(15);
   const [ujianId, setUjianId] = useState('');
@@ -101,17 +91,6 @@ export default function CbtRekapTab({
   const [draftStatusAttempt, setDraftStatusAttempt] = useState('');
   const [draftSortBy, setDraftSortBy] = useState('id');
   const [draftSortOrder, setDraftSortOrder] = useState<'asc' | 'desc'>('desc');
-
-  // Evaluasi Modal
-  const [evalModalOpen, setEvalModalOpen] = useState(false);
-  const [evalLoading, setEvalLoading] = useState(false);
-  const [evalAttempt, setEvalAttempt] = useState<SpmbCbtAttemptEvaluasi | null>(null);
-  const [koreksiDraft, setKoreksiDraft] = useState<
-    Record<number, { skor_diperoleh: string; catatan_koreksi: string }>
-  >({});
-  const [rekomendasiOverride, setRekomendasiOverride] = useState('');
-  const [catatanPanitia, setCatatanPanitia] = useState('');
-  const [savingEval, setSavingEval] = useState(false);
 
   const loadUjianOptions = useCallback(async (q: string) => {
     const res = await spmbCbtService.getUjianList({ search: q, per_page: 50 });
@@ -185,15 +164,8 @@ export default function CbtRekapTab({
     void Promise.resolve().then(fetchRekap);
   }, [fetchRekap]);
 
-  const activeFilterCount =
-    (ujianId ? 1 : 0) +
-    (gelombangId ? 1 : 0) +
-    (jalurId ? 1 : 0) +
-    (prodiId ? 1 : 0) +
-    (rekomendasiFilter ? 1 : 0) +
-    (statusAttemptFilter ? 1 : 0);
-
   const openFilterDrawer = () => {
+    setDraftSearch(search);
     setDraftUjian(ujianId);
     setDraftGelombang(gelombangId);
     setDraftJalur(jalurId);
@@ -206,6 +178,7 @@ export default function CbtRekapTab({
   };
 
   const applyDrawerFilters = () => {
+    setSearch(draftSearch);
     setUjianId(draftUjian);
     setGelombangId(draftGelombang);
     setJalurId(draftJalur);
@@ -220,6 +193,7 @@ export default function CbtRekapTab({
 
   const resetAllFilters = () => {
     setSearch('');
+    setDraftSearch('');
     setUjianId('');
     setGelombangId('');
     setJalurId('');
@@ -262,75 +236,19 @@ export default function CbtRekapTab({
     }
   };
 
-  const openEvaluasiModal = async (attemptId: number) => {
-    try {
-      setEvalModalOpen(true);
-      setEvalLoading(true);
-      const res = await spmbCbtService.getAttemptDetailPanitia(attemptId);
-      const detail = res?.data;
-      setEvalAttempt(detail || null);
-      setRekomendasiOverride(detail?.rekomendasi_hasil || '');
-      setCatatanPanitia(detail?.catatan_panitia || '');
-
-      const map: Record<number, { skor_diperoleh: string; catatan_koreksi: string }> = {};
-      if (Array.isArray(detail?.jawaban)) {
-        detail.jawaban.forEach((j: SpmbCbtJawabanEvaluasi) => {
-          map[j.id] = {
-            skor_diperoleh:
-              j.skor_diperoleh !== null && j.skor_diperoleh !== undefined
-                ? String(j.skor_diperoleh)
-                : '0',
-            catatan_koreksi: j.catatan_koreksi || '',
-          };
-        });
-      }
-      setKoreksiDraft(map);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Gagal memuat detail jawaban peserta.'));
-      setEvalModalOpen(false);
-    } finally {
-      setEvalLoading(false);
-    }
-  };
-
-  const handleSaveEvaluasi = async () => {
-    if (!evalAttempt?.id) return;
-    try {
-      setSavingEval(true);
-      const koreksi = Object.entries(koreksiDraft).map(([jawabanId, val]) => ({
-        jawaban_id: Number(jawabanId),
-        skor_diperoleh: Number(val.skor_diperoleh) || 0,
-        catatan_koreksi: val.catatan_koreksi || null,
-      }));
-
-      await spmbCbtService.saveEvaluasiAttempt(evalAttempt.id, {
-        koreksi,
-        rekomendasi_hasil: rekomendasiOverride || null,
-        catatan_panitia: catatanPanitia || null,
-      });
-      toast.success('Evaluasi dan rekomendasi hasil CBT berhasil disimpan.');
-      setEvalModalOpen(false);
-      await fetchRekap();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Gagal menyimpan evaluasi hasil CBT.'));
-    } finally {
-      setSavingEval(false);
-    }
-  };
-
   const columns: ColumnDef<SpmbCbtAttempt>[] = [
     {
       key: 'pendaftaran',
       label: 'CALON MAHASISWA',
       render: (row) => (
         <div className="space-y-0.5">
-          <div className="font-mono text-xs text-slate-500">
+          <div className="font-mono text-2xs text-slate-500">
             {row.pendaftaran?.no_pendaftaran || '-'}
           </div>
-          <div className="font-semibold text-slate-900">
+          <div className="text-xs font-semibold text-slate-900">
             {row.pendaftaran?.nama_lengkap || '-'}
           </div>
-          <div className="text-xs text-slate-500">{row.pendaftaran?.asal_sekolah || '-'}</div>
+          <div className="text-2xs text-slate-500">{row.pendaftaran?.asal_sekolah || '-'}</div>
         </div>
       ),
     },
@@ -353,10 +271,10 @@ export default function CbtRekapTab({
       align: 'center',
       render: (row) => (
         <div className="space-y-0.5">
-          <div className="text-base font-bold text-slate-900">
+          <div className="text-xs font-bold text-slate-900">
             {row.nilai_akhir !== null && row.nilai_akhir !== undefined ? row.nilai_akhir : '-'}
           </div>
-          <div className="text-xs text-slate-500">
+          <div className="text-2xs text-slate-500">
             {row.jumlah_benar}B / {row.jumlah_salah}S
           </div>
         </div>
@@ -378,7 +296,7 @@ export default function CbtRekapTab({
             ))}
           </div>
         ) : (
-          <span className="text-xs text-slate-400">-</span>
+          <span className="text-2xs text-slate-400">-</span>
         ),
     },
     {
@@ -405,10 +323,15 @@ export default function CbtRekapTab({
             label: 'AKSI',
             align: 'right' as const,
             render: (row: SpmbCbtAttempt) => (
-              <Button variant="outline" size="sm" onClick={() => openEvaluasiModal(row.id)}>
-                <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
-                {canManage ? 'Evaluasi' : 'Detail'}
-              </Button>
+              <DropdownMenu
+                items={[
+                  {
+                    label: canManage ? 'Evaluasi' : 'Detail',
+                    icon: <ClipboardCheck size={15} />,
+                    onClick: () => router.push(`/spmb/cbt/kelola/rekap/${row.id}`),
+                  },
+                ]}
+              />
             ),
           },
         ]
@@ -490,39 +413,23 @@ export default function CbtRekapTab({
         </Card>
       )}
 
-      {/* Toolbar & DataTable */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="w-full sm:max-w-xs">
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari nama, no. pendaftaran, atau sekolah..."
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+      {actionSlot &&
+        createPortal(
+          <>
+          <Button variant="outline" icon={<FileDown size={16} />} onClick={handleExport} disabled={exporting}>
+            {exporting ? 'Mengekspor...' : 'Ekspor Excel'}
+          </Button>
           <Button
             variant="outline"
-            size="sm"
+            icon={<Filter size={16} />}
             style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             onClick={openFilterDrawer}
           >
-            <Filter className="mr-1.5 h-4 w-4" />
             Filter
-            {activeFilterCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-800">
-                {activeFilterCount}
-              </span>
-            )}
           </Button>
-          <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting}>
-            <FileDown className="mr-1.5 h-4 w-4" />
-            {exporting ? 'Mengekspor...' : 'Ekspor Excel'}
-          </Button>
-        </div>
-      </div>
+          </>,
+          actionSlot
+        )}
 
       <DataTable
         data={rows}
@@ -544,95 +451,69 @@ export default function CbtRekapTab({
         title="Filter Rekap Hasil CBT"
       >
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Periode Ujian CBT
-            </label>
-            <AsyncSelect
+          <Input
+            label="Pencarian"
+            placeholder="Nama, no. pendaftaran, atau sekolah..."
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
+          />
+          <AsyncSelect
+ label="Periode Ujian CBT"
               value={draftUjian}
               onChange={(v) => setDraftUjian(extractVal(v))}
               loadOptions={loadUjianOptions}
               placeholder="Semua periode ujian CBT..."
               isClearable
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Gelombang
-            </label>
-            <AsyncSelect
+          <AsyncSelect
+ label="Gelombang"
               value={draftGelombang}
               onChange={(v) => setDraftGelombang(extractVal(v))}
               loadOptions={loadGelombangOptions}
               placeholder="Semua gelombang..."
               isClearable
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Jalur Masuk
-            </label>
-            <AsyncSelect
+          <AsyncSelect
+ label="Jalur Masuk"
               value={draftJalur}
               onChange={(v) => setDraftJalur(extractVal(v))}
               loadOptions={loadJalurOptions}
               placeholder="Semua jalur masuk..."
               isClearable
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Program Studi
-            </label>
-            <AsyncSelect
+          <AsyncSelect
+ label="Program Studi"
               value={draftProdi}
               onChange={(v) => setDraftProdi(extractVal(v))}
               loadOptions={loadProdiOptions}
               placeholder="Semua program studi..."
               isClearable
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Rekomendasi Kelayakan
-            </label>
-            <Select
+          <Select
+ label="Rekomendasi Kelayakan"
               value={draftRekomendasi}
-              onChange={(e) => setDraftRekomendasi(e.target.value)}
+              onChange={(v) => setDraftRekomendasi(String(v))}
               options={[{ value: '', label: 'Semua Rekomendasi' }, ...CBT_REKOMENDASI_OPTIONS]}
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Status Attempt
-            </label>
-            <Select
+          <Select
+ label="Status Attempt"
               value={draftStatusAttempt}
-              onChange={(e) => setDraftStatusAttempt(e.target.value)}
-              options={STATUS_ATTEMPT_OPTIONS}
+              onChange={(v) => setDraftStatusAttempt(String(v))}
+              options={CBT_STATUS_ATTEMPT_OPTIONS}
             />
-          </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Urutkan
-              </label>
-              <Select
+            <Select
+ label="Urutkan"
                 value={draftSortBy}
-                onChange={(e) => setDraftSortBy(e.target.value)}
-                options={SORT_BY_OPTIONS}
+                onChange={(v) => setDraftSortBy(String(v))}
+                options={CBT_REKAP_SORT_BY_OPTIONS}
               />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Arah
-              </label>
-              <Select
+            <Select
+ label="Arah"
                 value={draftSortOrder}
-                onChange={(e) => setDraftSortOrder(e.target.value === 'asc' ? 'asc' : 'desc')}
+                onChange={(v) => setDraftSortOrder(v === 'asc' ? 'asc' : 'desc')}
                 options={SORT_ORDER_OPTIONS}
               />
-            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-slate-200 pt-4">
@@ -647,144 +528,6 @@ export default function CbtRekapTab({
         </div>
       </Drawer>
 
-      {/* Modal Evaluasi & Koreksi Manual */}
-      <Modal
-        isOpen={evalModalOpen}
-        onClose={() => setEvalModalOpen(false)}
-        title="Evaluasi & Koreksi Hasil CBT Peserta"
-        size="xl"
-      >
-        {evalLoading ? (
-          <div className="py-10 text-center text-sm text-slate-500">
-            Memuat detail jawaban peserta...
-          </div>
-        ) : evalAttempt ? (
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-3">
-              <div>
-                <div className="text-slate-500">Peserta</div>
-                <div className="font-semibold text-slate-900">
-                  {evalAttempt.pendaftaran?.no_pendaftaran} — {evalAttempt.pendaftaran?.nama_lengkap}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Periode CBT</div>
-                <div className="font-semibold text-slate-900">{evalAttempt.ujian?.judul}</div>
-              </div>
-              <div>
-                <div className="text-slate-500">Nilai Akhir Saat Ini</div>
-                <div className="text-base font-bold text-slate-900">
-                  {evalAttempt.nilai_akhir ?? '-'}
-                </div>
-              </div>
-            </div>
-
-            <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
-              {(evalAttempt.jawaban || []).map((j: SpmbCbtJawabanEvaluasi, idx: number) => {
-                const soal = j.soal;
-                const draft = koreksiDraft[j.id] || {
-                  skor_diperoleh: String(j.skor_diperoleh ?? 0),
-                  catatan_koreksi: j.catatan_koreksi || '',
-                };
-                return (
-                  <div key={j.id} className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-800">
-                        #{idx + 1} • {soal?.kategori?.nama || 'Umum'} ({soal?.tipe_soal})
-                      </span>
-                      <Badge variant={j.is_benar ? 'green' : j.is_benar === false ? 'red' : 'yellow'}>
-                        {j.is_benar ? 'Benar' : j.is_benar === false ? 'Salah' : 'Perlu Koreksi'}
-                      </Badge>
-                    </div>
-                    <p className="font-medium text-slate-900 whitespace-pre-wrap">
-                      {soal?.pertanyaan}
-                    </p>
-                    <div className="rounded bg-slate-50 p-2 text-slate-700">
-                      <span className="font-semibold">Jawaban Peserta:</span>{' '}
-                      {j.opsi_dipilih?.teks || j.jawaban_teks || '(Tidak dijawab)'}
-                    </div>
-                    {canManage && (
-                      <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
-                        <div>
-                          <label className="mb-0.5 block text-2xs font-semibold text-slate-600">
-                            Skor Diperoleh
-                          </label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min={0}
-                            max={100}
-                            value={draft.skor_diperoleh}
-                            onChange={(e) =>
-                              setKoreksiDraft((prev) => ({
-                                ...prev,
-                                [j.id]: { ...draft, skor_diperoleh: e.target.value },
-                              }))
-                            }
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="mb-0.5 block text-2xs font-semibold text-slate-600">
-                            Catatan Koreksi
-                          </label>
-                          <Input
-                            value={draft.catatan_koreksi}
-                            onChange={(e) =>
-                              setKoreksiDraft((prev) => ({
-                                ...prev,
-                                [j.id]: { ...draft, catatan_koreksi: e.target.value },
-                              }))
-                            }
-                            placeholder="Opsional..."
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Rekomendasi Kelayakan / Pengelompokan
-                </label>
-                <Select
-                  disabled={!canManage}
-                  value={rekomendasiOverride}
-                  onChange={(e) => setRekomendasiOverride(e.target.value)}
-                  options={CBT_REKOMENDASI_OPTIONS}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Catatan Panitia PMB
-                </label>
-                <Textarea
-                  disabled={!canManage}
-                  rows={2}
-                  value={catatanPanitia}
-                  onChange={(e) => setCatatanPanitia(e.target.value)}
-                  placeholder="Catatan rekomendasi beasiswa / matrikulasi..."
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
-              <Button variant="outline" onClick={() => setEvalModalOpen(false)}>
-                Tutup
-              </Button>
-              {canManage && (
-                <Button onClick={handleSaveEvaluasi} disabled={savingEval}>
-                  <Save className="mr-1.5 h-4 w-4" />
-                  {savingEval ? 'Menyimpan...' : 'Simpan Evaluasi'}
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </Modal>
     </div>
   );
 }

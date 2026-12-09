@@ -4,8 +4,7 @@ import type {
   SpmbCbtAttempt,
   SpmbCbtAttemptEvaluasi,
   SpmbCbtAutosaveResult,
-  SpmbCbtCalonPeserta,
-  CbtCalonPesertaSortBy,
+  SpmbCbtBatch,
   SpmbCbtKategori,
   SpmbCbtPeserta,
   SpmbCbtPendaftaranSummary,
@@ -19,6 +18,41 @@ import type {
 } from '@/types/spmb-cbt.types';
 
 export const spmbCbtService = {
+  // --- Batch Soal CBT ---
+  getBatchList: async (params?: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    is_active?: string | boolean;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+  }): Promise<ApiResponse<SpmbCbtBatch[]>> => {
+    const response = await apiClient.get('/spmb/cbt/batch', { params });
+    return response.data;
+  },
+
+  getBatchDetail: async (id: number): Promise<ApiResponse<SpmbCbtBatch>> => {
+    const response = await apiClient.get(`/spmb/cbt/batch/${id}`);
+    return response.data;
+  },
+
+  saveBatch: async (id: number | undefined, payload: Record<string, unknown>): Promise<ApiResponse<SpmbCbtBatch>> => {
+    const response = id
+      ? await apiClient.put(`/spmb/cbt/batch/${id}`, payload)
+      : await apiClient.post('/spmb/cbt/batch', payload);
+    return response.data;
+  },
+
+  deleteBatch: async (id: number): Promise<ApiResponse<null>> => {
+    const response = await apiClient.delete(`/spmb/cbt/batch/${id}`);
+    return response.data;
+  },
+
+  setUjianBatch: async (ujianId: number, batchIds: number[]): Promise<ApiResponse<null>> => {
+    const response = await apiClient.put(`/spmb/cbt/ujian/${ujianId}/batch`, { batch_ids: batchIds });
+    return response.data;
+  },
+
   // --- Kategori CBT ---
   getKategoriList: async (params?: {
     page?: number;
@@ -151,6 +185,15 @@ export const spmbCbtService = {
     return response.data;
   },
 
+  anulirSoal: async (
+    ujianId: number,
+    ujianSoalId: number,
+    alasan: string
+  ): Promise<ApiResponse<{ dinilai_ulang: number }>> => {
+    const response = await apiClient.post(`/spmb/cbt/ujian/${ujianId}/soal/${ujianSoalId}/anulir`, { alasan });
+    return response.data;
+  },
+
   syncUjianSoal: async (
     ujianId: number,
     payload: {
@@ -169,39 +212,12 @@ export const spmbCbtService = {
     return response.data;
   },
 
-  getUjianCalonPeserta: async (
-    ujianId: number,
-    params?: {
-      page?: number;
-      per_page?: number;
-      search?: string;
-      has_attempt?: string;
-      is_invited?: string;
-      status?: string;
-      gelombang_id?: string | number;
-      program_studi_id?: string | number;
-      sort_by?: CbtCalonPesertaSortBy;
-      sort_order?: 'asc' | 'desc';
-    }
-  ): Promise<ApiResponse<SpmbCbtCalonPeserta[]>> => {
-    const response = await apiClient.get(`/spmb/cbt/ujian/${ujianId}/calon-peserta`, { params });
-    return response.data;
-  },
-
-  assignUjianPeserta: async (
-    ujianId: number,
-    payload: { pendaftaran_ids: number[]; catatan?: string | null }
-  ): Promise<ApiResponse<{ attached_count: number }>> => {
-    const response = await apiClient.post(`/spmb/cbt/ujian/${ujianId}/peserta`, payload);
-    return response.data;
-  },
-
-  removeUjianPeserta: async (ujianId: number, pendaftaranId: number): Promise<ApiResponse<null>> => {
-    const response = await apiClient.delete(`/spmb/cbt/ujian/${ujianId}/peserta/${pendaftaranId}`);
-    return response.data;
-  },
-
   // --- Portal & Runner Calon Mahasiswa ---
+  gabungUjian: async (kode_akses: string): Promise<ApiResponse<{ id: number; judul: string }>> => {
+    const response = await apiClient.post('/spmb/cbt/saya/gabung', { kode_akses });
+    return response.data;
+  },
+
   listUjianSaya: async (): Promise<
     ApiResponse<{ pendaftaran: SpmbCbtPendaftaranSummary | null; ujian_list: SpmbCbtPortalUjian[] }>
   > => {
@@ -229,7 +245,9 @@ export const spmbCbtService = {
   ): Promise<ApiResponse<SpmbCbtAutosaveResult>> => {
     const response = await apiClient.put<ApiResponse<SpmbCbtAutosaveResult>>(
       `/spmb/cbt/attempt/${attemptId}/autosave`,
-      { jawaban }
+      { jawaban },
+      // Permintaan yang menggantung tidak boleh menahan antrean kirim ulang.
+      { timeout: 10000 }
     );
     return response.data;
   },

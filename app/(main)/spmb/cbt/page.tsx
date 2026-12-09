@@ -1,6 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Input } from '@/components/ui/Input';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -27,6 +31,12 @@ import {
   Timer,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const kodeSchema = z.object({
+  kode_akses: z.string().trim().min(1, 'Kode ujian wajib diisi.').max(12, 'Kode terlalu panjang.'),
+});
+
+type KodeValues = z.infer<typeof kodeSchema>;
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return 'Fleksibel';
@@ -61,27 +71,37 @@ export default function SpmbCbtPortalPage() {
   const [ujianList, setUjianList] = useState<SpmbCbtPortalUjian[]>([]);
   const [startingId, setStartingId] = useState<number | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const kodeForm = useForm<KodeValues>({
+    resolver: zodResolver(kodeSchema),
+    defaultValues: { kode_akses: '' },
+  });
 
-    spmbCbtService
-      .listUjianSaya()
-      .then((res) => {
-        if (!active) return;
-        setPendaftaran(res?.data?.pendaftaran || null);
-        setUjianList(Array.isArray(res?.data?.ujian_list) ? res.data.ujian_list : []);
-      })
-      .catch((err) => {
-        if (active) toast.error(getApiErrorMessage(err, 'Gagal memuat daftar ujian CBT Anda.'));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+  const muatUjian = useCallback(async () => {
+    try {
+      const res = await spmbCbtService.listUjianSaya();
+      setPendaftaran(res?.data?.pendaftaran || null);
+      setUjianList(Array.isArray(res?.data?.ujian_list) ? res.data.ujian_list : []);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Gagal memuat daftar ujian CBT Anda.'));
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(muatUjian);
+  }, [muatUjian]);
+
+  const handleGabung = async ({ kode_akses }: KodeValues) => {
+    try {
+      const res = await spmbCbtService.gabungUjian(kode_akses);
+      toast.success(res?.message || 'Ujian berhasil ditambahkan.');
+      kodeForm.reset();
+      await muatUjian();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Kode ujian tidak dapat digunakan.'));
+    }
+  };
 
   const handleMulai = async (ujianId: number) => {
     try {
@@ -100,7 +120,7 @@ export default function SpmbCbtPortalPage() {
     <div className="space-y-6">
       <PageHeader
         title="Ujian CBT Seleksi & Pemetaan"
-        description="Ikuti ujian Computer-Based Test (CBT) sesuai gelombang dan jadwal pendaftaran Anda."
+        description="Ikuti ujian Computer-Based Test (CBT) dengan kode ujian dari panitia."
         breadcrumbs={[
           { label: 'SPMB', href: '/spmb' },
           { label: 'Ujian CBT' },
@@ -174,12 +194,33 @@ export default function SpmbCbtPortalPage() {
             </div>
           </Card>
 
+          <Card className="p-5">
+            <form
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={kodeForm.handleSubmit(handleGabung)}
+            >
+              <div className="flex-1">
+                <Input
+                  label="Kode Ujian"
+                  placeholder="Masukkan kode dari panitia"
+                  autoComplete="off"
+                  className="uppercase"
+                  {...kodeForm.register('kode_akses')}
+                  error={kodeForm.formState.errors.kode_akses?.message}
+                />
+              </div>
+              <Button type="submit" disabled={kodeForm.formState.isSubmitting}>
+                {kodeForm.formState.isSubmitting ? 'Memeriksa...' : 'Masuk Ujian'}
+              </Button>
+            </form>
+          </Card>
+
           {ujianList.length === 0 ? (
             <Card className="p-4 md:p-6">
               <EmptyState
                 icon={<CalendarClock className="h-10 w-10 text-slate-400" />}
-                title="Belum Ada Jadwal CBT Aktif"
-                description="Saat ini belum ada periode ujian CBT yang dijadwalkan untuk gelombang, jalur, atau program studi Anda."
+                title="Belum Ada Ujian"
+                description="Masukkan kode ujian dari panitia untuk menampilkan ujian Anda."
               />
             </Card>
           ) : (

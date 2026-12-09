@@ -26,7 +26,6 @@ import { LmsQrScanner } from '@/components/lms/LmsQrScanner';
 import TranslatableText from '@/components/lms/TranslatableText';
 import { lmsService } from '@/services/lms.service';
 import { siakadService } from '@/services/siakad.service';
-import { referensiService, MasterReferensiItem } from '@/services/referensi.service';
 import {
   LmsPertemuanDetail,
   LmsMateriItem,
@@ -109,12 +108,6 @@ const inputTokenSchema = z.object({
 });
 
 type InputTokenFormValues = z.infer<typeof inputTokenSchema>;
-
-const qrScanSchema = z.object({
-  payload: z.string().min(1, 'Kode QR atau payload scanner wajib diisi'),
-});
-
-type QrScanFormValues = z.infer<typeof qrScanSchema>;
 
 const kumpulTugasSchema = z.object({
   catatan_mahasiswa: z.string().optional().default(''),
@@ -250,7 +243,6 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
   const [isGeneratingToken, setIsGeneratingToken] = useState<boolean>(false);
   const [tutupConfirm, setTutupConfirm] = useState<boolean>(false);
   const [presensiInputMode, setPresensiInputMode] = useState<'scanner' | 'token'>('scanner');
-  const [qrScanInput, setQrScanInput] = useState<string>('');
   const [isScanningQr, setIsScanningQr] = useState<boolean>(false);
 
   // File Upload State untuk Materi
@@ -344,13 +336,6 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
     },
   });
 
-  const qrScanFormHook = useForm<QrScanFormValues>({
-    resolver: zodResolver(qrScanSchema) as any,
-    defaultValues: {
-      payload: '',
-    },
-  });
-
   const kumpulFormHook = useForm<KumpulTugasFormValues>({
     resolver: zodResolver(kumpulTugasSchema) as any,
     defaultValues: {
@@ -393,47 +378,7 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
   const [jurnalData, setJurnalData] = useState<LmsJurnalResponse | null>(null);
   const [buktiFile, setBuktiFile] = useState<File | null>(null);
 
-  // Fetch Data Master Referensi
-  const fetchMasterReferensi = useCallback(async () => {
-    try {
-      const res = await referensiService.getPaginated({ modul: 'siakad', per_page: 100 });
-      if (res.data) {
-        const kontenList = res.data
-          .filter((r: MasterReferensiItem) => r.tipe === 'tipe_konten_lms')
-          .map((r: MasterReferensiItem) => ({ value: r.id, label: r.nama }));
-        setTipeKontenOptions(kontenList);
-
-        const absensiList = res.data
-          .filter((r: MasterReferensiItem) => r.tipe === 'status_absensi' && r.is_active)
-          .map((r: MasterReferensiItem) => ({ value: r.id, label: r.nama }));
-        setStatusAbsensiOptions(absensiList);
-        setStatusAbsensiLabels(
-          Object.fromEntries(
-            res.data
-              .filter((r: MasterReferensiItem) => r.tipe === 'status_absensi' && r.kode)
-              .map((r: MasterReferensiItem) => [r.kode as string, r.nama])
-          )
-        );
-
-        const izinList = res.data
-          .filter((r: MasterReferensiItem) => r.tipe === 'tipe_izin_absensi')
-          .map((r: MasterReferensiItem) => ({ value: r.id, label: r.nama }));
-        setTipeIzinOptions(izinList);
-
-        const persetujuanObj: Record<string, number> = {};
-        res.data
-          .filter((r: MasterReferensiItem) => r.tipe === 'status_persetujuan_izin')
-          .forEach((r: MasterReferensiItem) => {
-            persetujuanObj[(r.kode || r.nama).toLowerCase()] = r.id;
-          });
-        setStatusPersetujuanMap(persetujuanObj);
-      }
-    } catch {
-      toast.error('Gagal memuat master referensi LMS.');
-    }
-  }, []);
-
-  // Fetch Detail Sesi Pertemuan
+  // Fetch Detail Sesi Pertemuan (beserta master referensi LMS untuk semua peran)
   const fetchDetail = useCallback(async () => {
     try {
       const res = await lmsService.getPertemuanDetail(pertemuanId);
@@ -456,6 +401,33 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
           });
         } else {
           setTokenInfo(null);
+        }
+
+        const refs = res.data.master_referensi || [];
+        if (refs.length > 0) {
+          setTipeKontenOptions(
+            refs.filter((r) => r.tipe === 'tipe_konten_lms').map((r) => ({ value: r.id, label: r.nama }))
+          );
+          setStatusAbsensiOptions(
+            refs.filter((r) => r.tipe === 'status_absensi' && r.is_active).map((r) => ({ value: r.id, label: r.nama }))
+          );
+          setStatusAbsensiLabels(
+            Object.fromEntries(
+              refs.filter((r) => r.tipe === 'status_absensi' && r.kode).map((r) => [r.kode as string, r.nama])
+            )
+          );
+          setTipeIzinOptions(
+            refs
+              .filter((r) => r.tipe === 'tipe_izin' || r.tipe === 'tipe_izin_absensi')
+              .map((r) => ({ value: r.id, label: r.nama }))
+          );
+          const persetujuanObj: Record<string, number> = {};
+          refs
+            .filter((r) => r.tipe === 'status_persetujuan_izin')
+            .forEach((r) => {
+              persetujuanObj[(r.kode || r.nama).toLowerCase()] = r.id;
+            });
+          setStatusPersetujuanMap(persetujuanObj);
         }
       }
 
@@ -493,9 +465,8 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
   }, [pertemuanId]);
 
   useEffect(() => {
-    fetchMasterReferensi();
     fetchDetail();
-  }, [fetchMasterReferensi, fetchDetail]);
+  }, [fetchDetail]);
 
   // Render QR beresolusi tinggi agar tetap tajam pada layar fullscreen.
   useEffect(() => {
@@ -601,12 +572,14 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
       : undefined;
     const resolvedDosenId = savedDosenId ?? myTeamOption?.value ?? null;
 
+    const normalizeTime = (t?: string | null) => (t ? String(t).trim().slice(0, 5) : '');
+
     return {
       materi: pertemuan?.materi || jurnal?.materi || '',
       catatan_pertemuan: pertemuan?.catatan_pertemuan || jurnal?.catatan_pertemuan || '',
       tanggal: pertemuan?.tanggal || jurnal?.tanggal || plotting?.tanggal_default || '',
-      jam_mulai: pertemuan?.jam_mulai || jurnal?.jam_mulai || plotting?.jam_mulai || '',
-      jam_selesai: pertemuan?.jam_selesai || jurnal?.jam_selesai || plotting?.jam_selesai || '',
+      jam_mulai: normalizeTime(pertemuan?.jam_mulai || jurnal?.jam_mulai || plotting?.jam_mulai),
+      jam_selesai: normalizeTime(pertemuan?.jam_selesai || jurnal?.jam_selesai || plotting?.jam_selesai),
       status_pertemuan: pertemuan?.status_pertemuan || jurnal?.status_pertemuan || null,
       jenis_kegiatan:
         jurnal?.jenis_kegiatan ||
@@ -1006,7 +979,6 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
         if (res.status === 'success') {
           toast.success(res.message || 'Presensi via QR Scanner berhasil dicatat!');
           setShowTokenModal(false);
-          setQrScanInput('');
           fetchDetail();
         }
       } catch (err: any) {
@@ -1302,58 +1274,129 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
     return map;
   })();
 
-  // Panel Capaian OBE (modul OBE-SIAKAD) — dipakai dosen (Isian) & mahasiswa (Pembelajaran)
-  const renderObePanel = () => (
-    <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-4">
-      <div>
-        <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-          <Award size={16} style={{ color: 'var(--module-primary)' }} />
-          Capaian OBE (modul OBE-SIAKAD)
-        </h4>
-        <p className="text-2xs text-slate-500">
-          Komponen penilaian OBE sesi pertemuan ini beserta status keterhubungan tugas/kuis.
-        </p>
-      </div>
+  // Panel Capaian OBE & Target RPS (modul OBE-SIAKAD) — dipakai dosen (Isian) & mahasiswa (Pembelajaran)
+  const renderObePanel = () => {
+    const rpsSesi = detail?.rps_mingguan;
 
-      {(detail?.komponen_obe_list || []).length === 0 ? (
-        <p className="text-2xs text-slate-400">
-          Belum ada komponen OBE yang terhubung ke sesi pertemuan ini.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {(detail?.komponen_obe_list || []).map((k) => {
-            const linked = obeLinkMap[k.id] || { tugas: [], kuis: [] };
-            const isLinked = linked.tugas.length > 0 || linked.kuis.length > 0;
-            return (
-              <div key={k.id} className="p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-slate-800 text-xs">{k.nama_komponen}</span>
-                  <Badge variant={isLinked ? 'green' : 'gray'}>
-                    {isLinked ? 'Terhubung' : 'Belum'}
-                  </Badge>
-                </div>
-                <span className="text-2xs text-slate-500">Bobot: {k.bobot}%</span>
-                {isLinked && (
-                  <div className="flex flex-col gap-2">
-                    {linked.tugas.map((nama) => (
-                      <span key={`t-${nama}`} className="text-2xs text-slate-600 flex items-center gap-2">
-                        <FileText size={16} className="text-slate-400" /> {nama}
-                      </span>
-                    ))}
-                    {linked.kuis.map((nama) => (
-                      <span key={`q-${nama}`} className="text-2xs text-slate-600 flex items-center gap-2">
-                        <ListChecks size={16} className="text-slate-400" /> {nama}
-                      </span>
-                    ))}
-                  </div>
+    return (
+      <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-4">
+        <div>
+          <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+            <Award size={16} style={{ color: 'var(--module-primary)' }} />
+            Target Capaian &amp; OBE Pertemuan
+          </h4>
+          <p className="text-2xs text-slate-500">
+            Rencana keterampilan yang ditargetkan dari RPS/OBE serta komponen penilaian pada sesi pertemuan ini.
+          </p>
+        </div>
+
+        {rpsSesi ? (
+          <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-bold text-slate-800">
+                {rpsSesi.topik_materi || `Rencana Pembelajaran Minggu ke-${rpsSesi.minggu_ke}`}
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {rpsSesi.sub_cpmk?.kode && (
+                  <Badge variant="blue">{rpsSesi.sub_cpmk.kode}</Badge>
+                )}
+                {rpsSesi.bobot_penilaian !== null && rpsSesi.bobot_penilaian !== undefined && (
+                  <Badge variant="gray">Bobot Pertemuan: {rpsSesi.bobot_penilaian}%</Badge>
                 )}
               </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+            </div>
+
+            {rpsSesi.kemampuan_akhir && (
+              <div className="text-2xs text-slate-700">
+                <span className="font-semibold text-slate-800">Target Keterampilan / Kemampuan Akhir: </span>
+                {rpsSesi.kemampuan_akhir}
+              </div>
+            )}
+
+            {rpsSesi.sub_cpmk?.deskripsi && (
+              <div className="text-2xs text-slate-600">
+                <span className="font-semibold text-slate-700">Sub-CPMK{rpsSesi.sub_cpmk.cpmk_kode ? ` (${rpsSesi.sub_cpmk.cpmk_kode})` : ''}: </span>
+                {rpsSesi.sub_cpmk.deskripsi}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 text-2xs text-slate-600">
+              {rpsSesi.bahan_kajian && (
+                <div>
+                  <span className="font-semibold text-slate-700">Bahan Kajian: </span>
+                  {rpsSesi.bahan_kajian}
+                </div>
+              )}
+              {rpsSesi.bentuk_metode && (
+                <div>
+                  <span className="font-semibold text-slate-700">Metode: </span>
+                  {rpsSesi.bentuk_metode}
+                  {rpsSesi.estimasi_waktu ? ` (${rpsSesi.estimasi_waktu})` : ''}
+                </div>
+              )}
+              {rpsSesi.pengalaman_belajar && (
+                <div>
+                  <span className="font-semibold text-slate-700">Pengalaman Belajar: </span>
+                  {rpsSesi.pengalaman_belajar}
+                </div>
+              )}
+              {rpsSesi.penugasan_mahasiswa && (
+                <div>
+                  <span className="font-semibold text-slate-700">Penugasan: </span>
+                  {rpsSesi.penugasan_mahasiswa}
+                </div>
+              )}
+            </div>
+
+            {rpsSesi.indikator_penilaian && (
+              <div className="text-2xs text-slate-600 pt-1 border-t border-slate-200/70">
+                <span className="font-semibold text-slate-700">Indikator Penilaian: </span>
+                {rpsSesi.indikator_penilaian}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-2xs text-slate-400">
+            Rencana capaian mingguan RPS untuk pertemuan ini belum diisi oleh prodi/dosen.
+          </p>
+        )}
+
+        {(detail?.komponen_obe_list || []).length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(detail?.komponen_obe_list || []).map((k) => {
+              const linked = obeLinkMap[k.id] || { tugas: [], kuis: [] };
+              const isLinked = linked.tugas.length > 0 || linked.kuis.length > 0;
+              return (
+                <div key={k.id} className="p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800 text-xs">{k.nama_komponen}</span>
+                    <Badge variant={isLinked ? 'green' : 'gray'}>
+                      {isLinked ? 'Terhubung' : 'Belum'}
+                    </Badge>
+                  </div>
+                  <span className="text-2xs text-slate-500">Bobot: {k.bobot}%</span>
+                  {isLinked && (
+                    <div className="flex flex-col gap-2">
+                      {linked.tugas.map((nama) => (
+                        <span key={`t-${nama}`} className="text-2xs text-slate-600 flex items-center gap-2">
+                          <FileText size={16} className="text-slate-400" /> {nama}
+                        </span>
+                      ))}
+                      {linked.kuis.map((nama) => (
+                        <span key={`q-${nama}`} className="text-2xs text-slate-600 flex items-center gap-2">
+                          <ListChecks size={16} className="text-slate-400" /> {nama}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Konfigurasi tab per peran
   const dosenTabs: Array<{ key: TabKey; label: string; icon: ReactNode }> = [
@@ -1469,9 +1512,6 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                       Rotasi kode otomatis dalam {rotateCountdown} detik
                     </span>
                   </div>
-                  <span className="text-2xs text-slate-400 font-mono">
-                    Payload Scanner: {tokenInfo.qr_payload || `RAG-PRESENSI:${pertemuanId}:${tokenInfo.token}`}
-                  </span>
                 </div>
               ) : detail?.presensi_ditutup ? (
                 <span className="text-xs font-semibold text-slate-300 bg-slate-700/60 p-2 rounded-lg border border-slate-500/30">
@@ -1545,9 +1585,20 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
               Mode Monitoring Pengelola — jurnal dan sesi presensi diisi oleh Dosen Pengampu atau Super Admin.
             </span>
           ) : detail?.presensi_ditutup ? (
-            <span className="text-2xs font-semibold text-slate-400">
-              Sesi presensi ditutup — input manual tetap bisa via tabel di bawah.
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-2xs font-semibold text-slate-400">
+                Sesi presensi ditutup — input manual tetap bisa via tabel di bawah.
+              </span>
+              <Button
+                size="sm"
+                loading={isGeneratingToken}
+                disabled={isGeneratingToken}
+                icon={<QrCode size={16} />}
+                onClick={() => setShowBukaSesiModal(true)}
+              >
+                Buka Kembali Sesi (QR 30d)
+              </Button>
+            </div>
           ) : (
             <>
               <Button
@@ -2948,17 +2999,7 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
             <Button variant="outline" icon={<X size={16} />} onClick={() => setShowTokenModal(false)}>
               Batal
             </Button>
-            {presensiInputMode === 'scanner' ? (
-              <Button
-                type="button"
-                loading={isScanningQr}
-                disabled={isScanningQr || !qrScanInput.trim()}
-                icon={<Check size={16} />}
-                onClick={() => submitQrPayload(qrScanInput)}
-              >
-                Proses Hasil Scan QR
-              </Button>
-            ) : (
+            {presensiInputMode === 'token' && (
               <Button
                 type="submit"
                 form="form-input-token"
@@ -2995,41 +3036,15 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
           {presensiInputMode === 'scanner' ? (
             <div className="space-y-3">
               <p className="text-xs text-slate-600">
-                Arahkan kamera ke QR Code di layar dosen atau tempel/scan kode QR (<code>RAG-PRESENSI:{pertemuanId}:XXXXXX</code>) yang berubah tiap 30 detik.
+                Arahkan kamera ke QR Code di layar dosen. Presensi akan otomatis tercatat saat QR terbaca.
               </p>
 
               <LmsQrScanner
-                buttonText="Buka Kamera QR Scanner"
+                buttonText={isScanningQr ? 'Memproses Presensi...' : 'Buka Kamera QR Scanner'}
                 onScan={async (payload) => {
-                  qrScanFormHook.setValue('payload', payload);
                   await submitQrPayload(payload);
                 }}
               />
-
-              <form
-                id="form-scan-qr"
-                onSubmit={qrScanFormHook.handleSubmit(async (vals) => {
-                  await submitQrPayload(vals.payload);
-                })}
-                className="space-y-3 pt-1"
-              >
-                <Input
-                  label="Kode QR / Payload Scanner"
-                  placeholder={`Contoh: RAG-PRESENSI:${pertemuanId}:849201 atau 849201`}
-                  error={qrScanFormHook.formState.errors.payload?.message}
-                  {...qrScanFormHook.register('payload')}
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="primary"
-                  icon={<Send size={16} />}
-                  loading={isScanningQr}
-                  disabled={isScanningQr}
-                >
-                  Kirim Presensi
-                </Button>
-              </form>
             </div>
           ) : (
             <form id="form-input-token" onSubmit={tokenFormHook.handleSubmit(onInputToken)} className="space-y-4">

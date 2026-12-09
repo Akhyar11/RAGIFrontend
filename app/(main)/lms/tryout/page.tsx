@@ -431,13 +431,34 @@ export default function LmsTryoutListPage() {
             const pesanTutup = !t.is_published
               ? 'Tryout belum dipublish oleh dosen.'
               : jendelaTertutupPesan(t.dibuka_at, t.ditutup_at);
+            const latest = t.my_latest_attempt;
+            const attemptCount = t.my_attempt_count ?? 0;
+            const sisaAttempt = t.sisa_attempt ?? Math.max(0, (t.max_attempt ?? 1) - attemptCount);
+            const sedangBerlangsung = latest?.status === 'berlangsung';
+            const sudahSelesai = Boolean(latest && latest.status !== 'berlangsung');
+            const habisAttempt = !sedangBerlangsung && attemptCount > 0 && sisaAttempt <= 0;
+
+            const statusBadge = sedangBerlangsung ? (
+              <Badge variant="amber">Sedang Dikerjakan</Badge>
+            ) : sudahSelesai ? (
+              latest?.butuh_penilaian_manual ? (
+                <Badge variant="blue">Menunggu Penilaian</Badge>
+              ) : (
+                <Badge variant="green">
+                  Selesai{latest?.nilai_akhir !== null && latest?.nilai_akhir !== undefined ? ` • ${latest.nilai_akhir}` : ''}
+                </Badge>
+              )
+            ) : (
+              <Badge variant={t.is_published ? 'gray' : 'amber'}>
+                {t.is_published ? 'Belum Dikerjakan' : 'Draft'}
+              </Badge>
+            );
+
             return (
               <div key={t.id} className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <h5 className="text-xs font-bold text-slate-900 line-clamp-2">{t.judul}</h5>
-                  <Badge variant={t.is_published ? 'green' : 'amber'}>
-                    {t.is_published ? 'Terbit' : 'Draft'}
-                  </Badge>
+                  {statusBadge}
                 </div>
                 <p className="text-2xs text-slate-500">
                   {t.kelas?.mata_kuliah?.nama || t.kelas?.nama_kelas || 'Ujian Khusus (Lintas Mata Kuliah)'}
@@ -462,15 +483,25 @@ export default function LmsTryoutListPage() {
                   </div>
                   {jendelaBadge(t.dibuka_at, t.ditutup_at)}
                 </div>
-                {!terbuka ? (
+                {!terbuka && !habisAttempt ? (
                   <p className="text-2xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-2">
                     {pesanTutup}
                   </p>
                 ) : null}
-                {terbuka ? (
+                {habisAttempt ? (
+                  <Link href={`/lms/${t.kelas_id || 0}/quiz/${t.id}`}>
+                    <Button size="sm" variant="outline" className="w-full" icon={<ClipboardCheck size={16} />}>
+                      Lihat Hasil
+                    </Button>
+                  </Link>
+                ) : terbuka ? (
                   <Link href={`/lms/${t.kelas_id || 0}/quiz/${t.id}`}>
                     <Button size="sm" className="w-full" icon={<Play size={16} />}>
-                      Mulai
+                      {sedangBerlangsung
+                        ? 'Lanjutkan Pengerjaan'
+                        : attemptCount > 0
+                        ? `Kerjakan Ulang (${attemptCount}/${t.max_attempt ?? 1})`
+                        : 'Mulai'}
                     </Button>
                   </Link>
                 ) : (

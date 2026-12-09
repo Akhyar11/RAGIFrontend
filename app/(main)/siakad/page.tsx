@@ -25,8 +25,9 @@ import {
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge, StatusBadge } from '@/components/ui/Badge';
+import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { siakadService } from '@/services/siakad.service';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 // ── Grafik SVG ringan (tanpa dependensi tambahan) ──
@@ -107,17 +108,19 @@ function HBar({ label, value, max = 100, color = 'var(--module-primary)', hint }
 }
 
 export default function SiakadDashboardPage() {
-  const { user } = useAuthStore();
+  const { user, isMahasiswa, isDosen, isSuperAdmin, isAdmin, hasPermission } = useAuth();
   const [loading, setLoading] = useState(true);
 
-  // Check roles
-  const userRoles = user?.roles?.map((r: any) => typeof r === 'string' ? r : r.slug) || [];
-  const isMahasiswa = userRoles.includes('mahasiswa');
-  const isDosen = userRoles.includes('dosen');
-  const isAdmin = userRoles.includes('superadmin') || userRoles.includes('admin');
+  const isAdminPortal =
+    isSuperAdmin ||
+    isAdmin ||
+    hasPermission('siakad.master.manage') ||
+    hasPermission('siakad.dosen.manage');
+  const isDosenPortal = isDosen && !isAdminPortal && !isMahasiswa;
 
   // Student specific data
   const [studentData, setStudentData] = useState<any | null>(null);
+  const [dosenSummary, setDosenSummary] = useState<any | null>(null);
 
   // Admin summary data
   const [summary, setSummary] = useState({
@@ -143,6 +146,11 @@ export default function SiakadDashboardPage() {
           if (res.data) {
             setStudentData(res.data);
           }
+        } else if (isDosenPortal) {
+          const dashRes = await siakadService.getDashboardSummary();
+          if (dashRes.data) {
+            setDosenSummary(dashRes.data);
+          }
         } else {
           const [dashRes, obeRes, auditRes, patuhRes] = await Promise.all([
             siakadService.getDashboardSummary(),
@@ -164,7 +172,7 @@ export default function SiakadDashboardPage() {
       }
     };
     fetchData();
-  }, [isMahasiswa]);
+  }, [isMahasiswa, isDosenPortal]);
 
   const activeSemesterName = summary.tahun_akademik_aktif?.nama || '2026/2027 Ganjil';
 
@@ -468,6 +476,200 @@ export default function SiakadDashboardPage() {
   }
 
   // ========================================================
+  // 1B. DASHBOARD DOSEN PENGAJAR (RBAC SCOPED)
+  // ========================================================
+  if (isDosenPortal) {
+    const dosen = dosenSummary?.dosen;
+    const kelasDiampu: any[] = Array.isArray(dosenSummary?.kelas_diampu) ? dosenSummary.kelas_diampu : [];
+    const semesterAktif = dosenSummary?.tahun_akademik_aktif?.nama || activeSemesterName;
+
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <PageHeader
+          title="Dashboard Akademik Dosen"
+          description="Ringkasan kelas yang diampu, mahasiswa bimbingan akademik, dan akses cepat perkuliahan."
+          breadcrumbs={[
+            { label: 'Portal SSO', href: '/dashboard' },
+            { label: 'SIAKAD' },
+            { label: 'Portal Dosen' },
+          ]}
+        />
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-md">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant="blue">Semester: {semesterAktif}</Badge>
+                <Badge variant="green">Dosen Pengajar</Badge>
+              </div>
+              <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white">
+                {dosen?.nama_lengkap || (user as any)?.nama_lengkap || user?.username || 'Dosen Pengajar'}
+              </h2>
+              <p className="text-xs text-slate-300 font-mono">
+                NIDN: {dosen?.nidn || '-'} {dosen?.program_studi ? `• Homebase ${dosen.program_studi}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link href="/lms">
+                <Button size="sm" variant="primary" icon={<BookOpen size={16} />}>
+                  Buka LMS Perkuliahan
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="card p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Kelas Diampu</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+                {loading ? '-' : dosenSummary?.total_kelas_diampu ?? 0}
+              </p>
+              <p className="text-2xs text-slate-400 mt-1">Semester {semesterAktif}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <BookOpen size={20} />
+            </div>
+          </div>
+
+          <div className="card p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Mahasiswa Kelas</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+                {loading ? '-' : dosenSummary?.total_mahasiswa_kelas ?? 0}
+              </p>
+              <p className="text-2xs text-slate-400 mt-1">Peserta KRS aktif</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Users size={20} />
+            </div>
+          </div>
+
+          <div className="card p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Bimbingan PA</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+                {loading ? '-' : dosenSummary?.total_mahasiswa_wali ?? 0}
+              </p>
+              <p className="text-2xs text-slate-400 mt-1">Mahasiswa perwalian</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <UserCheck size={20} />
+            </div>
+          </div>
+
+          <div className="card p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Pertemuan</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+                {loading ? '-' : dosenSummary?.total_pertemuan_terlaksana ?? 0}
+              </p>
+              <p className="text-2xs text-slate-400 mt-1">Berjalan / selesai</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <CalendarCheck size={20} />
+            </div>
+          </div>
+        </div>
+
+        {/* Menu Cepat Sesuai RBAC */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {hasPermission('siakad.kelas.read') && (
+            <Link href="/siakad/perkuliahan" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Jadwal &amp; Perkuliahan</span>
+              <ArrowRight size={14} className="text-slate-400" />
+            </Link>
+          )}
+          {hasPermission('siakad.nilai.manage') && (
+            <Link href="/siakad/nilai" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Input Nilai Mahasiswa</span>
+              <ArrowRight size={14} className="text-slate-400" />
+            </Link>
+          )}
+          {hasPermission('siakad.krs.approve') && (
+            <Link href="/siakad/krs" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Persetujuan KRS (PA)</span>
+              <ArrowRight size={14} className="text-slate-400" />
+            </Link>
+          )}
+          {hasPermission('siakad.kurikulum.read') && (
+            <Link href="/siakad/rps" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Dokumen RPS</span>
+              <ArrowRight size={14} className="text-slate-400" />
+            </Link>
+          )}
+        </div>
+
+        <div className="card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Kelas yang Diampu Semester Ini</h3>
+              <p className="text-2xs text-slate-500">Daftar mata kuliah yang ditugaskan kepada Anda pada periode aktif.</p>
+            </div>
+            <Link href="/lms" className="text-xs font-semibold text-indigo-600 hover:underline">
+              Kelola di LMS →
+            </Link>
+          </div>
+
+          <DataTable
+            columns={[
+              {
+                key: 'kelas',
+                label: 'KELAS & MATA KULIAH',
+                render: (k: any) => (
+                  <div>
+                    <span className="font-bold text-slate-900 block">
+                      {k.nama_kelas} — {k.mata_kuliah?.nama}
+                    </span>
+                    <span className="text-2xs text-slate-400 font-mono">
+                      {k.mata_kuliah?.kode_mk} • {k.mata_kuliah?.total_sks} SKS
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'prodi',
+                label: 'PROGRAM STUDI',
+                render: (k: any) => <span className="text-xs text-slate-600">{k.program_studi?.nama || '-'}</span>,
+              },
+              {
+                key: 'jadwal',
+                label: 'JADWAL',
+                render: (k: any) => (
+                  <span className="text-xs text-slate-600 capitalize">
+                    {k.hari ? `${k.hari}, ${(k.jam_mulai || '').slice(0, 5)} - ${(k.jam_selesai || '').slice(0, 5)}` : '-'}
+                  </span>
+                ),
+              },
+              {
+                key: 'peserta',
+                label: 'PESERTA',
+                align: 'center' as const,
+                render: (k: any) => (
+                  <span className="font-bold text-slate-800 text-xs">{k.krs_details_count ?? 0} Mhs</span>
+                ),
+              },
+              {
+                key: 'aksi',
+                label: 'AKSI',
+                align: 'right' as const,
+                render: (k: any) => (
+                  <Link href={`/lms/${k.id}`}>
+                    <Button size="sm" variant="outline">Buka LMS</Button>
+                  </Link>
+                ),
+              },
+            ] satisfies ColumnDef<any>[]}
+            data={kelasDiampu}
+            emptyMessage="Belum ada kelas yang diplot untuk Anda pada semester aktif."
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // ========================================================
   // 2. DASHBOARD ADMINISTRATOR BAAK & DOSEN
   // ========================================================
   const stats = [
@@ -508,7 +710,7 @@ export default function SiakadDashboardPage() {
       icon: <BookOpen size={20} className="text-blue-600" />,
       href: '/siakad/master/kurikulum',
       badge: 'Master Data',
-      roles: ['superadmin', 'admin'],
+      permission: 'siakad.master.manage',
     },
     {
       title: 'Data Mahasiswa & NIM',
@@ -516,7 +718,7 @@ export default function SiakadDashboardPage() {
       icon: <GraduationCap size={20} className="text-indigo-600" />,
       href: '/siakad/civitas/mahasiswa',
       badge: 'Civitas',
-      roles: ['superadmin', 'admin'],
+      permission: 'siakad.mahasiswa.manage',
     },
     {
       title: 'Konversi Nilai Transfer',
@@ -524,7 +726,7 @@ export default function SiakadDashboardPage() {
       icon: <FileSpreadsheet size={20} className="text-amber-600" />,
       href: '/siakad/civitas/konversi',
       badge: 'Civitas',
-      roles: ['superadmin', 'admin'],
+      permission: 'siakad.konversi.manage',
     },
     {
       title: 'Jadwal & Ruang Kelas',
@@ -532,7 +734,7 @@ export default function SiakadDashboardPage() {
       icon: <CalendarCheck size={20} className="text-emerald-600" />,
       href: '/siakad/perkuliahan/kelas',
       badge: 'Perkuliahan',
-      roles: ['superadmin', 'admin', 'dosen'],
+      permission: 'siakad.kelas.read',
     },
     {
       title: 'Presensi & Absensi Kuliah',
@@ -540,7 +742,7 @@ export default function SiakadDashboardPage() {
       icon: <CalendarCheck size={20} className="text-cyan-600" />,
       href: '/siakad/perkuliahan/absensi',
       badge: 'Presensi',
-      roles: ['superadmin', 'admin', 'dosen'],
+      permission: 'siakad.kelas.read',
     },
     {
       title: 'Kurikulum & RPS OBE',
@@ -548,7 +750,7 @@ export default function SiakadDashboardPage() {
       icon: <Layers size={20} className="text-sky-600" />,
       href: '/siakad/obe',
       badge: 'SN-DIKTI',
-      roles: ['superadmin', 'admin', 'dosen', 'kaprodi'],
+      permission: 'siakad.kurikulum.read',
     },
     {
       title: 'Integrasi Neo Feeder',
@@ -556,13 +758,13 @@ export default function SiakadDashboardPage() {
       icon: <Database size={20} className="text-purple-600" />,
       href: '/siakad/feeder-sync',
       badge: 'WS Dikti',
-      roles: ['superadmin', 'admin'],
+      permission: 'siakad.feeder.manage',
     },
   ];
 
-  const isFullAccess = userRoles.includes('superadmin') || userRoles.includes('admin');
+  const isFullAccess = isSuperAdmin || isAdmin;
   const visibleNavs = quickNavs.filter(
-    (n) => isFullAccess || (n.roles || []).some((r) => userRoles.includes(r))
+    (n) => isFullAccess || hasPermission(n.permission)
   );
 
   return (

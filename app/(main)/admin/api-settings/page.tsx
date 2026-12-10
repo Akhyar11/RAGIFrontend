@@ -1305,7 +1305,7 @@ Ketentuan:
                   <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
                     <div>
                       Akun SSO mahasiswa (username = NIM): dibuat {syncResult.sso_created ?? 0}; dihubungkan ke akun yang sudah ada {syncResult.sso_linked ?? 0};
-                      dilewati {syncResult.sso_skipped ?? 0}. Akun mahasiswa non-aktif dibuat dalam keadaan nonaktif ({syncResult.sso_inactive ?? 0}).
+                      dilewati {syncResult.sso_skipped ?? 0}. Akun SSO mahasiswa selalu aktif, apa pun status akademiknya.
                     </div>
                     {syncResult.sso_note && <div className="font-semibold text-amber-800">{syncResult.sso_note}</div>}
                     {(syncResult.sso_skipped_items?.length ?? 0) > 0 && (

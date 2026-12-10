@@ -832,6 +832,16 @@ export const siakadService = {
     return response.data;
   },
 
+  getRpsSaya: async (params?: { tahun_akademik_id?: number; search?: string; kurikulum?: string; dosen?: string; status_rps?: string; sort_by?: string; sort_order?: string; page?: number; per_page?: number }): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get('/v1/siakad/perkuliahan/rps-saya', { params });
+    return response.data;
+  },
+
+  getRpsSayaDetail: async (mataKuliahId: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get(`/v1/siakad/perkuliahan/rps-saya/${mataKuliahId}`);
+    return response.data;
+  },
+
   downloadTranskripPdf: async (params?: { mahasiswa_id?: number }): Promise<Blob> => {
     const response = await apiClient.get('/v1/siakad/perkuliahan/transkrip/pdf', { params, responseType: 'blob' });
     return response.data;

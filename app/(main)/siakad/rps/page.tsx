@@ -23,6 +23,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { RpsMahasiswaList } from './_components/RpsMahasiswaList';
 
 const SEMESTER_OPTIONS: SelectOption[] = [
   { value: '', label: 'Semua Semester' },
@@ -47,7 +48,7 @@ const SORT_DIR_OPTIONS: SelectOption[] = [
   { value: 'desc', label: 'Menurun (Z-A)' },
 ];
 
-export default function SiakadDosenRpsPage() {
+function SiakadDosenRpsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramMkId = searchParams.get('mata_kuliah_id');
@@ -615,4 +616,11 @@ export default function SiakadDosenRpsPage() {
       </Modal>
     </div>
   );
+}
+
+// Satu alamat, dua tampilan: mahasiswa membaca RPS mata kuliah KRS-nya; dosen/pengelola memakai portal RPS.
+export default function SiakadRpsPage() {
+  const { hasRole, isSuperAdmin, hasPermission } = useAuth();
+  const isMahasiswa = hasRole('mahasiswa') && !isSuperAdmin && !hasPermission('siakad.kurikulum.read');
+  return isMahasiswa ? <RpsMahasiswaList /> : <SiakadDosenRpsPage />;
 }

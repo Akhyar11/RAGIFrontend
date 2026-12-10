@@ -40,8 +40,9 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { NilaiMahasiswaView } from './_components/NilaiMahasiswaView';
 
-export default function SiakadNilaiPortalPage() {
+function SiakadNilaiPengelolaView() {
   const router = useRouter();
   const { user, isSuperAdmin, hasPermission } = useAuth();
   const isPrivileged = useMemo(
@@ -906,4 +907,12 @@ export default function SiakadNilaiPortalPage() {
       </Drawer>
     </div>
   );
+}
+
+// Satu alamat, dua tampilan: mahasiswa melihat nilainya sendiri per semester;
+// dosen pengampu dan pengelola memakai portal penilaian kelas/rekap.
+export default function SiakadNilaiPortalPage() {
+  const { hasRole, isSuperAdmin, hasPermission } = useAuth();
+  const isMahasiswa = hasRole('mahasiswa') && !isSuperAdmin && !hasPermission('siakad.nilai.koreksi.approve');
+  return isMahasiswa ? <NilaiMahasiswaView /> : <SiakadNilaiPengelolaView />;
 }

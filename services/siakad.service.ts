@@ -391,6 +391,11 @@ export const siakadService = {
     return response.data;
   },
 
+  getMahasiswaProfilReferensi: async (): Promise<ApiResponse<Record<string, { kode: string; nama: string; nilai: number | null }[]>>> => {
+    const response = await apiClient.get('/v1/siakad/mahasiswa/profil/referensi');
+    return response.data;
+  },
+
   updateMahasiswaProfil: async (payload: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.put('/v1/siakad/mahasiswa/profil', payload);
     return response.data;
@@ -824,6 +829,11 @@ export const siakadService = {
 
   updateNilai: async (id: number, payload: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.put(`/v1/siakad/perkuliahan/nilai/${id}`, payload);
+    return response.data;
+  },
+
+  downloadTranskripPdf: async (params?: { mahasiswa_id?: number }): Promise<Blob> => {
+    const response = await apiClient.get('/v1/siakad/perkuliahan/transkrip/pdf', { params, responseType: 'blob' });
     return response.data;
   },
 

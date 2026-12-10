@@ -1,137 +1,203 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import toast from 'react-hot-toast';
+import { User, MapPin, Users, UserCheck, Accessibility, School, CalendarDays, GraduationCap, Save, RefreshCw, Database } from 'lucide-react';
+
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/Textarea';
+import { Select, type SelectOption } from '@/components/ui/Select';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Badge } from '@/components/ui/Badge';
 import { siakadService } from '@/services/siakad.service';
 import { isMahasiswaAktif, mahasiswaStatusLabel } from '@/types/siakad.types';
 import { useAuthStore } from '@/store/authStore';
-import toast from 'react-hot-toast';
-import {
-  User,
-  MapPin,
-  Users,
-  GraduationCap,
-  Save,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
-  Database,
-  Building2,
-  Phone,
-  Mail,
-  ShieldCheck,
-  Calendar,
-} from 'lucide-react';
-
 import { formatDate } from '@/lib/utils';
+
+type TabKey = 'biodata' | 'alamat' | 'ortu' | 'wali' | 'khusus' | 'riwayat';
+type Anggota = 'ayah' | 'ibu' | 'wali';
+type ReferensiMap = Record<string, { kode: string; nama: string; nilai: number | null }[]>;
+
+/** Nilai tetap domain (closed-set), selaras kolom `jenis_kelamin` backend. */
+const JENIS_KELAMIN_OPTIONS: SelectOption[] = [
+  { value: 'L', label: 'Laki-laki' },
+  { value: 'P', label: 'Perempuan' },
+];
+
+const digitsOnly = (panjang: number | null, label: string) =>
+  z.string().refine((v) => v === '' || (panjang ? v.length === panjang : true) && /^\d+$/.test(v), {
+    message: panjang ? `${label} harus ${panjang} digit angka` : `${label} hanya boleh berisi angka`,
+  });
+const tanggalOpsional = (label: string) =>
+  z.string().refine((v) => v === '' || !Number.isNaN(Date.parse(v)), { message: `${label} tidak valid` });
+const teks = (maks: number, label: string) => z.string().max(maks, `${label} maksimal ${maks} karakter`);
+
+const profilSchema = z.object({
+  nik: digitsOnly(16, 'NIK'),
+  nomor_kk: digitsOnly(16, 'No. KK'),
+  nisn: digitsOnly(10, 'NISN'),
+  tempat_lahir: teks(100, 'Tempat lahir'),
+  tanggal_lahir: tanggalOpsional('Tanggal lahir'),
+  jenis_kelamin: z.enum(['L', 'P'], { message: 'Jenis kelamin wajib dipilih' }),
+  agama: teks(50, 'Agama'),
+  telepon: digitsOnly(null, 'Telepon'),
+  handphone: digitsOnly(null, 'No. handphone'),
+  email: z.string().refine((v) => v === '' || z.string().email().safeParse(v).success, { message: 'Format email tidak valid' }),
+  penerima_kps: z.boolean(),
+  nomor_kps: teks(50, 'No. KPS'),
+  alamat: z.string(),
+  rt: teks(10, 'RT'),
+  rw: teks(10, 'RW'),
+  dusun: teks(100, 'Dusun'),
+  kelurahan: teks(100, 'Kelurahan'),
+  kecamatan: teks(100, 'Kecamatan'),
+  kota: teks(100, 'Kota/Kabupaten'),
+  provinsi: teks(100, 'Provinsi'),
+  kode_pos: digitsOnly(null, 'Kode pos'),
+  jenis_tinggal: teks(50, 'Jenis tinggal'),
+  alat_transportasi: teks(50, 'Alat transportasi'),
+  nama_ibu_kandung: z.string().trim().min(1, 'Nama ibu kandung wajib diisi'),
+  nik_ibu: digitsOnly(16, 'NIK ibu'),
+  nama_ayah: teks(150, 'Nama ayah'),
+  nik_ayah: digitsOnly(16, 'NIK ayah'),
+  nama_wali: teks(150, 'Nama wali'),
+  tanggal_lahir_ayah: tanggalOpsional('Tanggal lahir'),
+  pendidikan_ayah: teks(100, 'Pendidikan'),
+  pekerjaan_ayah: teks(100, 'Pekerjaan'),
+  penghasilan_ayah: teks(100, 'Penghasilan'),
+  tanggal_lahir_ibu: tanggalOpsional('Tanggal lahir'),
+  pendidikan_ibu: teks(100, 'Pendidikan'),
+  pekerjaan_ibu: teks(100, 'Pekerjaan'),
+  penghasilan_ibu: teks(100, 'Penghasilan'),
+  tanggal_lahir_wali: tanggalOpsional('Tanggal lahir'),
+  pendidikan_wali: teks(100, 'Pendidikan'),
+  pekerjaan_wali: teks(100, 'Pekerjaan'),
+  penghasilan_wali: teks(100, 'Penghasilan'),
+  kebutuhan_khusus_mahasiswa: z.number().int().min(0),
+  kebutuhan_khusus_ayah: z.number().int().min(0),
+  kebutuhan_khusus_ibu: z.number().int().min(0),
+});
+type ProfilForm = z.infer<typeof profilSchema>;
+
+const TAB_FIELDS: Record<Exclude<TabKey, 'riwayat'>, (keyof ProfilForm)[]> = {
+  biodata: ['nik', 'nomor_kk', 'nisn', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'agama', 'telepon', 'handphone', 'email', 'penerima_kps', 'nomor_kps'],
+  alamat: ['alamat', 'rt', 'rw', 'dusun', 'kelurahan', 'kecamatan', 'kota', 'provinsi', 'kode_pos', 'jenis_tinggal', 'alat_transportasi'],
+  ortu: ['nama_ayah', 'nik_ayah', 'nama_ibu_kandung', 'nik_ibu', 'tanggal_lahir_ayah', 'pendidikan_ayah', 'pekerjaan_ayah', 'penghasilan_ayah', 'tanggal_lahir_ibu', 'pendidikan_ibu', 'pekerjaan_ibu', 'penghasilan_ibu'],
+  wali: ['nama_wali', 'tanggal_lahir_wali', 'pendidikan_wali', 'pekerjaan_wali', 'penghasilan_wali'],
+  khusus: ['kebutuhan_khusus_mahasiswa', 'kebutuhan_khusus_ayah', 'kebutuhan_khusus_ibu'],
+};
+
+const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'biodata', label: 'Biodata Pribadi', icon: <User size={16} /> },
+  { key: 'alamat', label: 'Alamat', icon: <MapPin size={16} /> },
+  { key: 'ortu', label: 'Orang Tua', icon: <Users size={16} /> },
+  { key: 'wali', label: 'Wali', icon: <UserCheck size={16} /> },
+  { key: 'khusus', label: 'Kebutuhan Khusus', icon: <Accessibility size={16} /> },
+  { key: 'riwayat', label: 'Riwayat & PDDikti', icon: <GraduationCap size={16} /> },
+];
+
+const EMPTY_FORM: ProfilForm = {
+  nik: '', nomor_kk: '', nisn: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: 'L', agama: '', telepon: '', handphone: '', email: '',
+  penerima_kps: false, nomor_kps: '', alamat: '', rt: '', rw: '', dusun: '', kelurahan: '', kecamatan: '', kota: '', provinsi: '', kode_pos: '',
+  jenis_tinggal: '', alat_transportasi: '', nama_ibu_kandung: '', nik_ibu: '', nama_ayah: '', nik_ayah: '', nama_wali: '',
+  tanggal_lahir_ayah: '', pendidikan_ayah: '', pekerjaan_ayah: '', penghasilan_ayah: '',
+  tanggal_lahir_ibu: '', pendidikan_ibu: '', pekerjaan_ibu: '', penghasilan_ibu: '',
+  tanggal_lahir_wali: '', pendidikan_wali: '', pekerjaan_wali: '', penghasilan_wali: '',
+  kebutuhan_khusus_mahasiswa: 0, kebutuhan_khusus_ayah: 0, kebutuhan_khusus_ibu: 0,
+};
+
+function toFormValues(detail: Record<string, unknown>, fallbackEmail: string): ProfilForm {
+  const next: Record<string, unknown> = { ...EMPTY_FORM };
+  for (const key of Object.keys(EMPTY_FORM) as (keyof ProfilForm)[]) {
+    const raw = detail[key];
+    if (typeof EMPTY_FORM[key] === 'boolean') next[key] = Boolean(raw);
+    else if (typeof EMPTY_FORM[key] === 'number') next[key] = Number(raw || 0);
+    else if (key.startsWith('tanggal_lahir')) next[key] = typeof raw === 'string' ? raw.slice(0, 10) : '';
+    else next[key] = raw == null ? '' : String(raw);
+  }
+  if (!next.email) next.email = fallbackEmail;
+  if (next.jenis_kelamin !== 'L' && next.jenis_kelamin !== 'P') next.jenis_kelamin = 'L';
+  return next as ProfilForm;
+}
 
 export default function MahasiswaProfilPage() {
   const { user } = useAuthStore();
-  const [activeTab, setActiveTab] = useState<'biodata' | 'alamat' | 'ortu' | 'riwayat'>('biodata');
+  const [activeTab, setActiveTab] = useState<TabKey>('biodata');
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [syncingFeeder, setSyncingFeeder] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [mahasiswa, setMahasiswa] = useState<any>(null);
-  // Form State
-  const [formData, setFormData] = useState({
-    // Biodata Pribadi
-    nik: '',
-    nisn: '',
-    tempat_lahir: '',
-    tanggal_lahir: '',
-    jenis_kelamin: 'L',
-    agama: 'Islam',
-    telepon: '',
-    email: '',
-    // Alamat & Domisili
-    alamat: '',
-    rt: '',
-    rw: '',
-    dusun: '',
-    kelurahan: '',
-    kecamatan: '',
-    kota: '',
-    provinsi: '',
-    kode_pos: '',
-    jenis_tinggal: 'Bersama Orang Tua',
-    alat_transportasi: 'Sepeda Motor',
-    // Data Orang Tua / Wali
-    nama_ibu_kandung: '',
-    nik_ibu: '',
-    nama_ayah: '',
-    nik_ayah: '',
-    nama_wali: '',
-  });
+  const [referensi, setReferensi] = useState<ReferensiMap>({});
 
-  const fetchProfil = async () => {
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<ProfilForm>({ resolver: zodResolver(profilSchema), defaultValues: EMPTY_FORM });
+  const nilaiKhusus = useWatch({ control, name: ['kebutuhan_khusus_mahasiswa', 'kebutuhan_khusus_ayah', 'kebutuhan_khusus_ibu'] });
+  const penerimaKps = useWatch({ control, name: 'penerima_kps' });
+
+  const fetchProfil = useCallback(async () => {
     try {
-      setLoading(true);
       const res = await siakadService.getMahasiswaProfil();
       if (res.data) {
-        const detail = res.data;
-        setMahasiswa(detail);
-        setFormData({
-          nik: detail.nik || '',
-          nisn: detail.nisn || '',
-          tempat_lahir: detail.tempat_lahir || '',
-          tanggal_lahir: detail.tanggal_lahir ? detail.tanggal_lahir.slice(0, 10) : '',
-          jenis_kelamin: detail.jenis_kelamin || 'L',
-          agama: detail.agama || 'Islam',
-          telepon: detail.telepon || '',
-          email: detail.email || detail.user?.email || '',
-          alamat: detail.alamat || '',
-          rt: detail.rt || '',
-          rw: detail.rw || '',
-          dusun: detail.dusun || '',
-          kelurahan: detail.kelurahan || '',
-          kecamatan: detail.kecamatan || '',
-          kota: detail.kota || '',
-          provinsi: detail.provinsi || '',
-          kode_pos: detail.kode_pos || '',
-          jenis_tinggal: detail.jenis_tinggal || 'Bersama Orang Tua',
-          alat_transportasi: detail.alat_transportasi || 'Sepeda Motor',
-          nama_ibu_kandung: detail.nama_ibu_kandung || '',
-          nik_ibu: detail.nik_ibu || '',
-          nama_ayah: detail.nama_ayah || '',
-          nik_ayah: detail.nik_ayah || '',
-          nama_wali: detail.nama_wali || '',
-        });
-
+        setMahasiswa(res.data);
+        reset(toFormValues(res.data, res.data.user?.email || ''));
       }
-    } catch (err: any) {
+    } catch {
       toast.error('Gagal memuat profil mahasiswa');
     } finally {
       setLoading(false);
     }
-  };
+  }, [reset]);
 
   useEffect(() => {
-    fetchProfil();
-  }, []);
+    let active = true;
+    siakadService
+      .getMahasiswaProfil()
+      .then((res) => {
+        if (active && res.data) {
+          setMahasiswa(res.data);
+          reset(toFormValues(res.data, res.data.user?.email || ''));
+        }
+      })
+      .catch(() => toast.error('Gagal memuat profil mahasiswa'))
+      .finally(() => active && setLoading(false));
+    siakadService
+      .getMahasiswaProfilReferensi()
+      .then((res) => setReferensi(res.data || {}))
+      .catch(() => toast.error('Gagal memuat daftar pilihan biodata'));
+    return () => {
+      active = false;
+    };
+  }, [reset]);
 
-
-
-  const handleChange = (field: string, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const onSubmit = async (values: ProfilForm) => {
+    try {
+      const res = await siakadService.updateMahasiswaProfil(values);
+      toast.success(res.message || 'Biodata berhasil diperbarui');
+      if (res.data) setMahasiswa(res.data);
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(e.response?.data?.message || e.message || 'Gagal menyimpan perubahan');
+    }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setSaving(true);
-      const res = await siakadService.updateMahasiswaProfil(formData);
-      toast.success(res.message || 'Biodata berhasil diperbarui');
-      if (res.data) {
-        setMahasiswa(res.data);
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || 'Gagal menyimpan perubahan');
-    } finally {
-      setSaving(false);
-    }
+  /** Validasi gagal: pindah ke tab yang memuat field error pertama agar pengguna melihatnya. */
+  const onInvalid = (formErrors: FieldErrors<ProfilForm>) => {
+    const firstTab = (Object.keys(TAB_FIELDS) as (keyof typeof TAB_FIELDS)[]).find((tab) =>
+      TAB_FIELDS[tab].some((field) => formErrors[field]),
+    );
+    if (firstTab) setActiveTab(firstTab);
+    toast.error('Periksa kembali isian yang belum valid');
   };
 
   const handleSyncFeeder = async () => {
@@ -140,18 +206,100 @@ export default function MahasiswaProfilPage() {
       const res = await siakadService.syncMahasiswaProfilToFeeder();
       toast.success(res.message || 'Biodata berhasil disinkronkan ke Neo Feeder PDDikti');
       await fetchProfil();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || 'Gagal sinkronisasi ke Neo Feeder');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(e.response?.data?.message || e.message || 'Gagal sinkronisasi ke Neo Feeder');
     } finally {
       setSyncingFeeder(false);
     }
   };
 
+  const opsi = (tipe: string): SelectOption[] => (referensi[tipe] || []).map((o) => ({ value: o.nama, label: o.nama }));
+
+  /** Dropdown dari master referensi; nilai tersimpan yang belum ada di master tetap tampil agar tidak hilang. */
+  const referensiSelect = (tipe: string, field: keyof ProfilForm, label: string) => (
+    <Controller
+      control={control}
+      name={field}
+      render={({ field: f }) => {
+        const options = opsi(tipe);
+        const current = String(f.value ?? '');
+        if (current !== '' && !options.some((o) => o.value === current)) options.unshift({ value: current, label: current });
+        return (
+          <Select
+            label={label}
+            options={options}
+            value={current}
+            onChange={f.onChange}
+            placeholder="-- Pilih --"
+            isClearable
+            error={errors[field]?.message as string | undefined}
+          />
+        );
+      }}
+    />
+  );
+
+  const kebutuhanKhusus = (field: 'kebutuhan_khusus_mahasiswa' | 'kebutuhan_khusus_ayah' | 'kebutuhan_khusus_ibu', title: string) => {
+    const nilai = Number(nilaiKhusus[['kebutuhan_khusus_mahasiswa', 'kebutuhan_khusus_ayah', 'kebutuhan_khusus_ibu'].indexOf(field)] || 0);
+    return (
+      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <span className="text-xs font-bold text-slate-800 uppercase">{title}</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {(referensi.kebutuhan_khusus || []).map((o) => {
+            const bit = Number(o.nilai || 0);
+            return (
+              <Checkbox
+                key={o.kode}
+                label={`${o.kode} - ${o.nama}`}
+                checked={(nilai & bit) !== 0}
+                onChange={(e) => setValue(field, e.target.checked ? nilai | bit : nilai & ~bit, { shouldDirty: true })}
+              />
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const kartuAnggota = (anggota: Anggota, title: string) => {
+    const namaField = (anggota === 'ibu' ? 'nama_ibu_kandung' : `nama_${anggota}`) as keyof ProfilForm;
+    return (
+      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+        <span className="text-xs font-bold text-slate-800 uppercase flex items-center gap-2">
+          <Users size={16} /> {title}
+        </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Input label={anggota === 'ibu' ? 'Nama Ibu Kandung *' : 'Nama Lengkap'} error={errors[namaField]?.message as string | undefined} {...register(namaField)} />
+          {anggota !== 'wali' && (
+            <Input
+              label="NIK"
+              maxLength={16}
+              error={errors[`nik_${anggota}` as keyof ProfilForm]?.message as string | undefined}
+              {...register(`nik_${anggota}` as keyof ProfilForm)}
+            />
+          )}
+          <Input label="Tanggal Lahir" type="date" error={errors[`tanggal_lahir_${anggota}` as keyof ProfilForm]?.message as string | undefined} {...register(`tanggal_lahir_${anggota}` as keyof ProfilForm)} />
+          {referensiSelect('pendidikan', `pendidikan_${anggota}` as keyof ProfilForm, 'Pendidikan')}
+          {referensiSelect('pekerjaan', `pekerjaan_${anggota}` as keyof ProfilForm, 'Pekerjaan')}
+          {referensiSelect('penghasilan', `penghasilan_${anggota}` as keyof ProfilForm, 'Penghasilan')}
+        </div>
+      </div>
+    );
+  };
+
+  const judulSeksi = (judul: string, deskripsi: string) => (
+    <div className="border-b border-slate-100 pb-3">
+      <h3 className="text-sm font-bold text-slate-900">{judul}</h3>
+      <p className="text-xs text-slate-500">{deskripsi}</p>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="space-y-6 animate-fade-in py-12 text-center text-slate-400">
-        <RefreshCw className="animate-spin mx-auto mb-3 text-primary-600" size={28} />
-        <p className="text-xs font-semibold">Memuat profil dan data Neo Feeder mahasiswa...</p>
+        <RefreshCw className="animate-spin mx-auto mb-3 text-[var(--module-primary)]" size={28} />
+        <p className="text-xs font-semibold">Memuat biodata mahasiswa...</p>
       </div>
     );
   }
@@ -161,600 +309,205 @@ export default function MahasiswaProfilPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        title="Profil & Biodata Mahasiswa"
-        description="Kelola informasi biodata mandiri, alamat domisili, data orang tua, dan status sinkronisasi PDDikti Neo Feeder."
+        title="Biodata Mahasiswa"
+        description="Kelola biodata pribadi, alamat, data orang tua/wali, dan kebutuhan khusus. Data bersumber dari Neo Feeder PDDikti dan SPMB."
         breadcrumbs={[
           { label: 'Portal SSO', href: '/dashboard' },
           { label: 'SIAKAD', href: '/siakad' },
           { label: 'Biodata Mahasiswa' },
         ]}
         action={
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Button
-              variant="outline"
-              icon={<RefreshCw size={14} className={syncingFeeder ? 'animate-spin' : ''} />}
-              className="font-bold text-xs"
-              onClick={handleSyncFeeder}
-              disabled={syncingFeeder}
-            >
-              {syncingFeeder ? 'Sinkronisasi Feeder...' : 'Sinkronkan ke Neo Feeder'}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button type="button" variant="outline" icon={<RefreshCw size={16} className={syncingFeeder ? 'animate-spin' : ''} />} onClick={handleSyncFeeder} disabled={syncingFeeder}>
+              {syncingFeeder ? 'Sinkronisasi...' : 'Sinkronkan ke Neo Feeder'}
             </Button>
-            <Button
-              variant="primary"
-              icon={<Save size={15} />}
-              className="font-bold text-xs shadow-xs"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? 'Menyimpan...' : 'Simpan Biodata'}
+            <Button type="submit" form="form-biodata-mahasiswa" variant="primary" icon={<Save size={16} />} loading={isSubmitting}>
+              Simpan Biodata
             </Button>
           </div>
         }
       />
 
-      {/* Profil Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-md">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant={isMahasiswaAktif(mahasiswa?.status) ? 'green' : mahasiswa?.status === 'C' ? 'amber' : 'gray'}>
-                {mahasiswaStatusLabel(mahasiswa?.status)}
-              </Badge>
-              <Badge variant="blue">
-                Program Studi: {mahasiswa?.program_studi?.nama || '-'} ({mahasiswa?.program_studi?.jenjang || 'S1'})
-              </Badge>
-              {isTransfer && (
-                <Badge variant="amber">
-                  Mahasiswa Transfer / Pindahan
-                </Badge>
-              )}
-              <Badge variant="purple">
-                Angkatan {mahasiswa?.angkatan || 2026}
-              </Badge>
-            </div>
-
-            <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white mt-1">
-              {mahasiswa?.nama_lengkap || user?.username}
-            </h2>
-            <p className="text-xs text-slate-300 font-mono">
-              NIM: <strong>{mahasiswa?.nim || user?.username}</strong> • NIK: <strong>{mahasiswa?.nik || 'Belum diisi'}</strong> • NISN: <strong>{mahasiswa?.nisn || '-'}</strong>
-            </p>
-            <p className="text-xs text-slate-300 flex items-center gap-1.5 font-medium pt-1">
-              <Users size={14} className="text-primary-400" />
-              Dosen Pembimbing Akademik: <strong className="text-white">{mahasiswa?.dosen_wali?.nama_lengkap || 'Dr. Budi Utomo, M.Kom'}</strong>
-            </p>
+      {/* Ringkasan identitas akademik */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-6">
+          <div
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--module-primary-subtle)] text-lg font-bold text-[var(--module-primary)]"
+            aria-hidden="true"
+          >
+            {(mahasiswa?.nama_lengkap || user?.username || '?')
+              .split(' ')
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((kata: string) => kata[0])
+              .join('')
+              .toUpperCase()}
           </div>
-
-          {/* Feeder Status Box */}
-          <div className="flex flex-col gap-2 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/10 shrink-0 text-xs">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Database size={13} className="text-amber-400" /> ID Feeder Biodata:
-              </span>
-              <span className="font-mono font-bold text-amber-300">
-                {mahasiswa?.id_feeder_biodata || mahasiswa?.id_feeder || 'Belum Disinkronkan'}
-              </span>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 truncate">{mahasiswa?.nama_lengkap || user?.username}</h2>
+              <p className="text-xs text-slate-500">
+                NIM <span className="font-mono font-semibold text-slate-700">{mahasiswa?.nim || user?.username}</span>
+              </p>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-2">
-              <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <GraduationCap size={13} className="text-emerald-400" /> ID Feeder Riwayat:
-              </span>
-              <span className="font-mono font-bold text-emerald-300">
-                {mahasiswa?.id_feeder_riwayat || 'Belum Disinkronkan'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-2">
-              <span className="text-slate-300 font-semibold">Status PDDikti:</span>
-              <Badge variant={mahasiswa?.id_feeder_biodata ? 'green' : 'amber'} className="text-3xs font-bold uppercase">
-                {mahasiswa?.id_feeder_biodata ? 'Tersinkronisasi' : 'Belum Sinkron'}
-              </Badge>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant={isMahasiswaAktif(mahasiswa?.status) ? 'green' : mahasiswa?.status === 'C' ? 'amber' : 'gray'}>{mahasiswaStatusLabel(mahasiswa?.status)}</Badge>
+              <Badge variant="blue">{mahasiswa?.program_studi?.nama || '-'} ({mahasiswa?.program_studi?.jenjang || '-'})</Badge>
+              {mahasiswa?.angkatan && <Badge variant="purple">Angkatan {mahasiswa.angkatan}</Badge>}
+              {isTransfer && <Badge variant="amber">Mahasiswa Pindahan</Badge>}
             </div>
           </div>
         </div>
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-100 bg-slate-50/60 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+          {[
+            { icon: <School size={16} />, label: 'Kelas', value: mahasiswa?.kelas },
+            { icon: <UserCheck size={16} />, label: 'Pembimbing Akademik', value: mahasiswa?.dosen_wali?.nama_lengkap },
+            { icon: <CalendarDays size={16} />, label: 'Mulai Masuk', value: mahasiswa?.tanggal_masuk ? formatDate(mahasiswa.tanggal_masuk) : null },
+          ].map((item) => (
+            <div key={item.label} className="flex items-start gap-3 p-4">
+              <span className="mt-0.5 text-slate-400">{item.icon}</span>
+              <div className="min-w-0">
+                <dt className="text-2xs uppercase tracking-wide text-slate-500">{item.label}</dt>
+                <dd className={`text-xs font-semibold truncate ${item.value ? 'text-slate-900' : 'text-slate-400'}`}>{item.value || 'Belum diisi'}</dd>
+              </div>
+            </div>
+          ))}
+          <div className="flex items-start gap-3 p-4">
+            <span className="mt-0.5 text-slate-400"><Database size={16} /></span>
+            <div className="min-w-0">
+              <dt className="text-2xs uppercase tracking-wide text-slate-500">Status PDDikti</dt>
+              <dd className="pt-0.5">
+                <Badge variant={mahasiswa?.id_feeder_biodata ? 'green' : 'amber'}>{mahasiswa?.id_feeder_biodata ? 'Tersinkronisasi' : 'Belum Sinkron'}</Badge>
+              </dd>
+            </div>
+          </div>
+        </dl>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('biodata')}
-          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition -mb-px cursor-pointer whitespace-nowrap ${
-            activeTab === 'biodata'
-              ? 'border-primary-600 text-primary-600 bg-primary-50/50 rounded-t-xl'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <User size={15} />
-          1. Biodata Pribadi
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('alamat')}
-          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition -mb-px cursor-pointer whitespace-nowrap ${
-            activeTab === 'alamat'
-              ? 'border-primary-600 text-primary-600 bg-primary-50/50 rounded-t-xl'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <MapPin size={15} />
-          2. Alamat & Domisili
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('ortu')}
-          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition -mb-px cursor-pointer whitespace-nowrap ${
-            activeTab === 'ortu'
-              ? 'border-primary-600 text-primary-600 bg-primary-50/50 rounded-t-xl'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Users size={15} />
-          3. Data Orang Tua / Wali
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('riwayat')}
-          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition -mb-px cursor-pointer whitespace-nowrap ${
-            activeTab === 'riwayat'
-              ? 'border-primary-600 text-primary-600 bg-primary-50/50 rounded-t-xl'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <GraduationCap size={15} />
-          4. Riwayat Pendidikan & PDDikti
-        </button>
+      {/* Tab navigasi */}
+      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
+        {TABS.map((tab) => (
+          <Button
+            key={tab.key}
+            type="button"
+            variant="tab"
+            onClick={() => setActiveTab(tab.key)}
+            className={`flex items-center gap-2 px-4 py-3 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+              activeTab === tab.key
+                ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {tab.icon} {tab.label}
+          </Button>
+        ))}
       </div>
 
-      {/* Tab Contents Form */}
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* TAB 1: BIODATA PRIBADI */}
+      <form id="form-biodata-mahasiswa" onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-6">
         {activeTab === 'biodata' && (
-          <div className="card p-6 space-y-6 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">Identitas Diri Mahasiswa</h3>
-                <p className="text-xs text-slate-500">
-                  Data identitas resmi sesuai KTP dan Ijazah Sekolah untuk sinkronisasi PDDikti.
-                </p>
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Identitas Diri', 'Sesuai KTP/KK dan ijazah. NIM dan nama dikunci; perubahan nama resmi melalui BAAK.')}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <Input label="NIM" value={mahasiswa?.nim || ''} disabled readOnly />
+              <Input label="Nama Lengkap" value={mahasiswa?.nama_lengkap || ''} disabled readOnly />
+              <Input label="NIK" maxLength={16} error={errors.nik?.message} {...register('nik')} />
+              <Input label="No. Kartu Keluarga (KK)" maxLength={16} error={errors.nomor_kk?.message} {...register('nomor_kk')} />
+              <Input label="NISN" maxLength={10} error={errors.nisn?.message} {...register('nisn')} />
+              <Input label="Tempat Lahir" error={errors.tempat_lahir?.message} {...register('tempat_lahir')} />
+              <Input label="Tanggal Lahir" type="date" error={errors.tanggal_lahir?.message} {...register('tanggal_lahir')} />
+              <Controller control={control} name="jenis_kelamin" render={({ field }) => (
+                <Select label="Jenis Kelamin" options={JENIS_KELAMIN_OPTIONS} value={field.value} onChange={field.onChange} error={errors.jenis_kelamin?.message} />
+              )} />
+              {referensiSelect('agama', 'agama', 'Agama')}
+              <Input label="Telepon" error={errors.telepon?.message} {...register('telepon')} />
+              <Input label="No. Handphone" error={errors.handphone?.message} {...register('handphone')} />
+              <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
+              <div className="flex items-end pb-2">
+                <Controller control={control} name="penerima_kps" render={({ field }) => (
+                  <Checkbox label="Penerima KPS" checked={field.value} onChange={(e) => field.onChange(e.target.checked)} />
+                )} />
               </div>
-              <span className="badge badge-blue text-2xs font-mono font-bold">Standard PDDIKTI WS</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="label font-bold text-slate-700">Nomor Induk Mahasiswa (NIM)</label>
-                <input
-                  type="text"
-                  value={mahasiswa?.nim || ''}
-                  disabled
-                  className="input w-full bg-slate-100 font-mono font-bold text-slate-500 cursor-not-allowed"
-                />
-                <p className="text-2xs text-slate-400 mt-1">NIM terdaftar resmi dan dikunci oleh bagian Akademik.</p>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Nama Lengkap Sesuai KTP / Ijazah</label>
-                <input
-                  type="text"
-                  value={mahasiswa?.nama_lengkap || ''}
-                  disabled
-                  className="input w-full bg-slate-100 font-bold text-slate-700 cursor-not-allowed"
-                />
-                <p className="text-2xs text-slate-400 mt-1">Perubahan nama resmi wajib melalui Biro Administrasi Akademik (BAAK).</p>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Nomor Induk Kependudukan (NIK)</label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  placeholder="16 digit NIK sesuai KTP/KK..."
-                  value={formData.nik}
-                  onChange={(e) => handleChange('nik', e.target.value)}
-                  className="input w-full font-mono text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Nomor Induk Siswa Nasional (NISN)</label>
-                <input
-                  type="text"
-                  maxLength={10}
-                  placeholder="10 digit NISN..."
-                  value={formData.nisn}
-                  onChange={(e) => handleChange('nisn', e.target.value)}
-                  className="input w-full font-mono text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Tempat Lahir</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Jakarta, Surabaya..."
-                  value={formData.tempat_lahir}
-                  onChange={(e) => handleChange('tempat_lahir', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Tanggal Lahir</label>
-                <input
-                  type="date"
-                  value={formData.tanggal_lahir}
-                  onChange={(e) => handleChange('tanggal_lahir', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Jenis Kelamin</label>
-                <select
-                  value={formData.jenis_kelamin}
-                  onChange={(e) => handleChange('jenis_kelamin', e.target.value)}
-                  className="select w-full text-xs font-bold"
-                >
-                  <option value="L">Laki-laki</option>
-                  <option value="P">Perempuan</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Agama</label>
-                <select
-                  value={formData.agama}
-                  onChange={(e) => handleChange('agama', e.target.value)}
-                  className="select w-full text-xs font-bold"
-                >
-                  <option value="Islam">Islam</option>
-                  <option value="Kristen">Kristen Protestan</option>
-                  <option value="Katolik">Katolik</option>
-                  <option value="Hindu">Hindu</option>
-                  <option value="Buddha">Buddha</option>
-                  <option value="Konghucu">Konghucu</option>
-                  <option value="Lainnya">Lainnya</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Nomor Telepon / WhatsApp</label>
-                <input
-                  type="text"
-                  placeholder="081234567890"
-                  value={formData.telepon}
-                  onChange={(e) => handleChange('telepon', e.target.value)}
-                  className="input w-full font-mono text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Alamat Email Mahasiswa</label>
-                <input
-                  type="email"
-                  placeholder="nama@email.com"
-                  value={formData.email}
-                  onChange={(e) => handleChange('email', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
+              {penerimaKps && <Input label="No. KPS" error={errors.nomor_kps?.message} {...register('nomor_kps')} />}
             </div>
           </div>
         )}
 
-        {/* TAB 2: ALAMAT & DOMISILI */}
         {activeTab === 'alamat' && (
-          <div className="card p-6 space-y-6 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">Alamat & Tempat Tinggal</h3>
-                <p className="text-xs text-slate-500">
-                  Rincian alamat domisili lengkap untuk keperluan surat menyurat dan sensus PDDikti.
-                </p>
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Alamat & Tempat Tinggal', 'Alamat domisili untuk surat-menyurat dan pelaporan PDDikti.')}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="md:col-span-2 lg:col-span-3">
+                <Textarea label="Alamat (Jalan / Kompleks / No. Rumah)" rows={2} error={errors.alamat?.message} {...register('alamat')} />
               </div>
-              <span className="badge badge-purple text-2xs font-bold">Domisili</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="md:col-span-2">
-                <label className="label font-bold text-slate-700">Alamat Jalan / Kompleks / No. Rumah</label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Jl. Anggrek No. 12 RT 01 RW 04..."
-                  value={formData.alamat}
-                  onChange={(e) => handleChange('alamat', e.target.value)}
-                  className="textarea w-full text-xs font-bold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label font-bold text-slate-700">RT</label>
-                  <input
-                    type="text"
-                    maxLength={5}
-                    placeholder="001"
-                    value={formData.rt}
-                    onChange={(e) => handleChange('rt', e.target.value)}
-                    className="input w-full font-mono text-xs font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="label font-bold text-slate-700">RW</label>
-                  <input
-                    type="text"
-                    maxLength={5}
-                    placeholder="002"
-                    value={formData.rw}
-                    onChange={(e) => handleChange('rw', e.target.value)}
-                    className="input w-full font-mono text-xs font-bold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Dusun / Kampung</label>
-                <input
-                  type="text"
-                  placeholder="Dusun Krajan..."
-                  value={formData.dusun}
-                  onChange={(e) => handleChange('dusun', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Kelurahan / Desa</label>
-                <input
-                  type="text"
-                  placeholder="Kelurahan..."
-                  value={formData.kelurahan}
-                  onChange={(e) => handleChange('kelurahan', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Kecamatan</label>
-                <input
-                  type="text"
-                  placeholder="Kecamatan..."
-                  value={formData.kecamatan}
-                  onChange={(e) => handleChange('kecamatan', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Kota / Kabupaten</label>
-                <input
-                  type="text"
-                  placeholder="Kota / Kabupaten..."
-                  value={formData.kota}
-                  onChange={(e) => handleChange('kota', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Provinsi</label>
-                <input
-                  type="text"
-                  placeholder="Provinsi..."
-                  value={formData.provinsi}
-                  onChange={(e) => handleChange('provinsi', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Kode Pos</label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  placeholder="12345"
-                  value={formData.kode_pos}
-                  onChange={(e) => handleChange('kode_pos', e.target.value)}
-                  className="input w-full font-mono text-xs font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Jenis Tempat Tinggal</label>
-                <select
-                  value={formData.jenis_tinggal}
-                  onChange={(e) => handleChange('jenis_tinggal', e.target.value)}
-                  className="select w-full text-xs font-bold"
-                >
-                  <option value="Bersama Orang Tua">Bersama Orang Tua</option>
-                  <option value="Wali">Bersama Wali</option>
-                  <option value="Kost">Kost</option>
-                  <option value="Asrama">Asrama Mahasiswa</option>
-                  <option value="Panti Asuhan">Panti Asuhan</option>
-                  <option value="Lainnya">Lainnya</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="label font-bold text-slate-700">Alat Transportasi ke Kampus</label>
-                <select
-                  value={formData.alat_transportasi}
-                  onChange={(e) => handleChange('alat_transportasi', e.target.value)}
-                  className="select w-full text-xs font-bold"
-                >
-                  <option value="Sepeda Motor">Sepeda Motor</option>
-                  <option value="Mobil Pribadi">Mobil Pribadi</option>
-                  <option value="Angkutan Umum">Angkutan Umum / Bus</option>
-                  <option value="Jalan Kaki">Jalan Kaki</option>
-                  <option value="Sepeda">Sepeda</option>
-                  <option value="Lainnya">Lainnya</option>
-                </select>
-              </div>
+              <Input label="RT" error={errors.rt?.message} {...register('rt')} />
+              <Input label="RW" error={errors.rw?.message} {...register('rw')} />
+              <Input label="Dusun" error={errors.dusun?.message} {...register('dusun')} />
+              <Input label="Kelurahan / Desa" error={errors.kelurahan?.message} {...register('kelurahan')} />
+              <Input label="Kecamatan" error={errors.kecamatan?.message} {...register('kecamatan')} />
+              <Input label="Kota / Kabupaten" error={errors.kota?.message} {...register('kota')} />
+              <Input label="Provinsi" error={errors.provinsi?.message} {...register('provinsi')} />
+              <Input label="Kode Pos" error={errors.kode_pos?.message} {...register('kode_pos')} />
+              {referensiSelect('jenis_tinggal', 'jenis_tinggal', 'Jenis Tinggal')}
+              {referensiSelect('alat_transportasi', 'alat_transportasi', 'Alat Transportasi')}
             </div>
           </div>
         )}
 
-        {/* TAB 3: DATA ORANG TUA / WALI */}
         {activeTab === 'ortu' && (
-          <div className="card p-6 space-y-6 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">Data Orang Tua / Wali</h3>
-                <p className="text-xs text-slate-500">
-                  Nama Ibu Kandung bersifat <strong>Wajib Valid</strong> sesuai ketentuan data pokok PDDIKTI.
-                </p>
-              </div>
-              <span className="badge badge-amber text-2xs font-bold">Wajib PDDIKTI</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="bg-primary-50/50 p-4 rounded-xl border border-primary-100 space-y-4 md:col-span-2">
-                <span className="text-xs font-extrabold text-primary-900 uppercase flex items-center gap-1.5">
-                  <Users size={14} className="text-primary-600" /> Data Ibu Kandung
-                </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label font-bold text-slate-700">Nama Lengkap Ibu Kandung *</label>
-                    <input
-                      type="text"
-                      placeholder="Nama Ibu Kandung sesuai Akta Lahir..."
-                      value={formData.nama_ibu_kandung}
-                      onChange={(e) => handleChange('nama_ibu_kandung', e.target.value)}
-                      className="input w-full text-xs font-bold"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="label font-bold text-slate-700">NIK Ibu Kandung</label>
-                    <input
-                      type="text"
-                      maxLength={16}
-                      placeholder="16 digit NIK Ibu..."
-                      value={formData.nik_ibu}
-                      onChange={(e) => handleChange('nik_ibu', e.target.value)}
-                      className="input w-full font-mono text-xs font-bold"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4 md:col-span-2">
-                <span className="text-xs font-extrabold text-slate-800 uppercase flex items-center gap-1.5">
-                  <Users size={14} className="text-slate-600" /> Data Ayah Kandung
-                </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label font-bold text-slate-700">Nama Lengkap Ayah</label>
-                    <input
-                      type="text"
-                      placeholder="Nama Ayah Kandung..."
-                      value={formData.nama_ayah}
-                      onChange={(e) => handleChange('nama_ayah', e.target.value)}
-                      className="input w-full text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="label font-bold text-slate-700">NIK Ayah</label>
-                    <input
-                      type="text"
-                      maxLength={16}
-                      placeholder="16 digit NIK Ayah..."
-                      value={formData.nik_ayah}
-                      onChange={(e) => handleChange('nik_ayah', e.target.value)}
-                      className="input w-full font-mono text-xs font-bold"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="label font-bold text-slate-700">Nama Lengkap Wali (Opsional)</label>
-                <input
-                  type="text"
-                  placeholder="Diisi jika tinggal bersama wali..."
-                  value={formData.nama_wali}
-                  onChange={(e) => handleChange('nama_wali', e.target.value)}
-                  className="input w-full text-xs font-bold"
-                />
-              </div>
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Data Orang Tua', 'Nama Ibu Kandung wajib valid sesuai ketentuan data pokok PDDikti.')}
+            <div className="space-y-4">
+              {kartuAnggota('ayah', 'Ayah Kandung')}
+              {kartuAnggota('ibu', 'Ibu Kandung')}
             </div>
           </div>
         )}
 
-        {/* TAB 4: RIWAYAT PENDIDIKAN & STATUS FEEDER */}
-        {activeTab === 'riwayat' && (
-          <div className="card p-6 space-y-6 animate-fade-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">Riwayat Akademik & Status Neo Feeder</h3>
-                <p className="text-xs text-slate-500">
-                  Struktur rekaman registrasi mahasiswa yang dilaporkan ke database nasional PDDIKTI.
-                </p>
-              </div>
-              <span className="badge badge-green text-2xs font-bold">Neo Feeder WS</span>
-            </div>
+        {activeTab === 'wali' && (
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Data Wali', 'Opsional; diisi jika mahasiswa tinggal atau dibiayai oleh wali.')}
+            {kartuAnggota('wali', 'Wali')}
+          </div>
+        )}
 
+        {activeTab === 'khusus' && (
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Kebutuhan Khusus', 'Centang kebutuhan khusus yang berlaku; kosongkan bila tidak ada.')}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {kebutuhanKhusus('kebutuhan_khusus_mahasiswa', 'Mahasiswa')}
+              {kebutuhanKhusus('kebutuhan_khusus_ayah', 'Ayah')}
+              {kebutuhanKhusus('kebutuhan_khusus_ibu', 'Ibu')}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'riwayat' && (
+          <div className="card p-6 space-y-4 animate-fade-in">
+            {judulSeksi('Riwayat Akademik & Status Neo Feeder', 'Rekaman registrasi mahasiswa yang dilaporkan ke PDDikti.')}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-slate-500 font-bold block">Program Studi Terdaftar</span>
-                <strong className="text-sm text-slate-900 block font-bold">
-                  {mahasiswa?.program_studi?.nama} ({mahasiswa?.program_studi?.jenjang})
-                </strong>
-                <span className="font-mono text-2xs text-slate-500 block">
-                  Kode Dikti: {mahasiswa?.program_studi?.kode_prodi_dikti || '55201'} • Fakultas {mahasiswa?.program_studi?.fakultas?.nama || 'Teknologi Informasi'}
-                </span>
+                <span className="text-slate-500 block">Program Studi</span>
+                <strong className="text-slate-900 block">{mahasiswa?.program_studi?.nama || '-'} ({mahasiswa?.program_studi?.jenjang || '-'})</strong>
+                <span className="text-2xs text-slate-500 block">Fakultas {mahasiswa?.program_studi?.fakultas?.nama || '-'}</span>
               </div>
-
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-slate-500 font-bold block">Jalur Masuk & Status Pendaftaran</span>
-                <strong className="text-sm text-slate-900 block font-bold">
-                  {mahasiswa?.jalur_masuk || (isTransfer ? 'Jalur Transfer / Pindahan' : 'Seleksi Mandiri')}
-                </strong>
-                <span className="text-2xs text-emerald-600 font-bold block">
-                  Tipe: {isTransfer ? 'Peserta Didik Pindahan (Transfer SKS)' : 'Peserta Didik Baru'}
-                </span>
+                <span className="text-slate-500 block">Jalur Masuk</span>
+                <strong className="text-slate-900 block">{mahasiswa?.jalur_masuk || '-'}</strong>
+                <span className="text-2xs text-slate-500 block">{isTransfer ? 'Peserta Didik Pindahan' : 'Peserta Didik Baru'}</span>
               </div>
-
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-slate-500 font-bold block">Periode Masuk & Tahun Angkatan</span>
-                <strong className="text-sm font-mono text-slate-900 block font-bold">
-                  {mahasiswa?.angkatan}1 ({mahasiswa?.angkatan}/{Number(mahasiswa?.angkatan || 2026) + 1} Ganjil)
-                </strong>
-                <span className="text-2xs text-slate-500 block">
-                  Terdaftar sejak: {formatDate(mahasiswa?.tanggal_masuk || '2026-08-01')}
-                </span>
+                <span className="text-slate-500 block">Angkatan & Tanggal Masuk</span>
+                <strong className="text-slate-900 block">{mahasiswa?.angkatan || '-'}</strong>
+                <span className="text-2xs text-slate-500 block">Terdaftar sejak {mahasiswa?.tanggal_masuk ? formatDate(mahasiswa.tanggal_masuk) : '-'}</span>
               </div>
-
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-slate-500 font-bold block">Dosen Pembimbing Akademik</span>
-                <strong className="text-sm text-slate-900 block font-bold">
-                  {mahasiswa?.dosen_wali?.nama_lengkap || 'Dr. Budi Utomo, M.Kom'}
-                </strong>
-                <span className="font-mono text-2xs text-slate-500 block">
-                  NIDN: {mahasiswa?.dosen_wali?.nidn || '0012058501'}
-                </span>
+                <span className="text-slate-500 block">ID Neo Feeder</span>
+                <span className="font-mono text-2xs text-slate-700 block">Biodata: {mahasiswa?.id_feeder_biodata || mahasiswa?.id_feeder || 'Belum disinkronkan'}</span>
+                <span className="font-mono text-2xs text-slate-700 block">Riwayat: {mahasiswa?.id_feeder_riwayat || 'Belum disinkronkan'}</span>
               </div>
             </div>
-
-
           </div>
         )}
-
-        {/* Bottom Save Action Button */}
-        <div className="flex justify-end gap-3 pt-2">
-          <Button
-            type="submit"
-            variant="primary"
-            icon={<Save size={15} />}
-            className="font-bold min-w-[160px] shadow-xs"
-            disabled={saving}
-          >
-            {saving ? 'Menyimpan...' : 'Simpan Biodata'}
-          </Button>
-        </div>
       </form>
     </div>
   );

@@ -30,6 +30,7 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { siakadService } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
 import { KrsAdminList } from './_components/KrsAdminList';
+import { KrsRiwayatMahasiswa } from './_components/KrsRiwayatMahasiswa';
 import toast from 'react-hot-toast';
 import type { PaginationMeta } from '@/types/api.types';
 import {
@@ -102,8 +103,16 @@ function KrsMandiriPortal() {
       ]);
 
       if (krsRes.status === 'fulfilled' && krsRes.value?.data) {
+        // Respons backend: { mahasiswa, krs, max_sks, ... } — KRS semester aktif ada di `krs`.
         const kData = krsRes.value.data;
-        setActiveKrs(kData);
+        setActiveKrs(kData.krs ?? kData);
+        setPlafonData((prev) => ({
+          ...prev,
+          plafon_sks: kData.max_sks ?? prev.plafon_sks,
+          total_sks_diambil: kData.krs?.total_sks_diambil ?? prev.total_sks_diambil,
+          sisa_sks: (kData.max_sks ?? prev.plafon_sks) - (kData.krs?.total_sks_diambil ?? prev.total_sks_diambil),
+          ips_sebelumnya: Number(kData.akademik_summary?.ips ?? prev.ips_sebelumnya),
+        }));
       }
 
       if (availRes.status === 'fulfilled' && availRes.value?.data) {
@@ -115,12 +124,14 @@ function KrsMandiriPortal() {
           list = aData;
         }
         setAvailableClasses(list);
-        setPlafonData({
-          plafon_sks: aData.plafon_sks ?? 24,
-          total_sks_diambil: aData.total_sks_diambil ?? 0,
-          sisa_sks: aData.sisa_sks ?? (aData.plafon_sks ?? 24) - (aData.total_sks_diambil ?? 0),
-          ips_sebelumnya: aData.ips_sebelumnya ?? 0,
-        });
+        if (aData.plafon_sks !== undefined) {
+          setPlafonData({
+            plafon_sks: aData.plafon_sks,
+            total_sks_diambil: aData.total_sks_diambil ?? 0,
+            sisa_sks: aData.sisa_sks ?? aData.plafon_sks - (aData.total_sks_diambil ?? 0),
+            ips_sebelumnya: aData.ips_sebelumnya ?? 0,
+          });
+        }
       }
     } catch {
       toast.error('Gagal memuat rencana studi KRS');
@@ -264,7 +275,7 @@ function KrsMandiriPortal() {
       render: (row) => (
         <div>
           <span className="font-bold text-slate-900 block text-xs">
-            {row.kelas?.mata_kuliah?.nama || row.nama_mata_kuliah || row.kelas?.nama_kelas || '-'}
+            {row.kelas?.mata_kuliah?.nama || row.mata_kuliah?.nama || row.nama_mata_kuliah || row.kelas?.nama_kelas || '-'}
           </span>
           <span className="font-mono text-2xs text-slate-500">
             {row.kelas?.kode_kelas || row.kode_mk || '-'} • {row.kelas?.dosen_pengampu || row.dosen || 'Dosen Pengampu'}
@@ -288,7 +299,7 @@ function KrsMandiriPortal() {
       align: 'center',
       render: (row) => (
         <span className="font-mono font-bold text-xs">
-          {row.sks || row.kelas?.mata_kuliah?.sks || row.kelas?.sks || 0}
+          {row.sks || row.kelas?.mata_kuliah?.sks || row.mata_kuliah?.total_sks || row.mata_kuliah?.sks || row.kelas?.sks || 0}
         </span>
       ),
     },
@@ -578,6 +589,9 @@ function KrsMandiriPortal() {
           </CardBody>
         </Card>
       )}
+
+      {/* Bagian 3: Riwayat KRS semester lampau & berjalan */}
+      <KrsRiwayatMahasiswa />
 
       {/* Filter Drawer */}
       <Drawer

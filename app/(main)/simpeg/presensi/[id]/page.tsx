@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, use, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Filter, DollarSign, Layers, Calendar, Users, FileText, UserCheck, Copy, Info, Edit3, ShieldAlert, Lock, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, Filter, DollarSign, Layers, Calendar, Users, FileText, UserCheck, Copy, Info, Edit3, ShieldAlert, Lock, CheckCircle2, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -627,14 +627,6 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
             >
               Kembali
             </Button>
-            <Button
-              variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              disabled={isExporting}
-            >
-              Cetak Laporan Excel
-            </Button>
             <Button variant="outline" icon={<Filter size={16} />} onClick={() => setShowFilter(true)}>
               Filter
             </Button>
@@ -790,13 +782,45 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
       />
 
       {/* Drawer Filter */}
-      <Drawer open={showFilter} onClose={() => setShowFilter(false)} title="Filter Pegawai Bundle">
-        <div className="space-y-4">
+      <Drawer
+        open={showFilter}
+        onClose={() => setShowFilter(false)}
+        title="Filter Pegawai Bundle"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearchKeyword('');
+                setFilterOrderBy('nama_lengkap');
+                setFilterOrderDir('asc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilter(false);
+                fetchBundleMatrix();
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Pegawai (Nama / NIP)"
             placeholder="Ketik nama atau NIP..."
             value={searchKeyword}
-            onChange={(e) => setSearchKeyword(e.target.value)}
+            onChange={(e) => {
+              setSearchKeyword(e.target.value);
+              setPage(1);
+            }}
           />
 
           <hr className="border-t border-slate-200 my-2" />
@@ -823,27 +847,22 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
             />
           </div>
 
-          <div className="pt-4 flex gap-2">
-            <Button
-              className="w-full"
-              onClick={() => {
-                setPage(1);
-                setShowFilter(false);
-                fetchBundleMatrix();
-              }}
-            >
-              Terapkan Filter
-            </Button>
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              disabled={isExporting}
               onClick={() => {
-                setSearchKeyword('');
-                setFilterOrderBy('nama_lengkap');
-                setFilterOrderDir('asc');
-                setPage(1);
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
               }}
             >
-              Reset
+              {isExporting ? 'Mengekspor...' : 'Cetak Laporan Excel'}
             </Button>
           </div>
         </div>

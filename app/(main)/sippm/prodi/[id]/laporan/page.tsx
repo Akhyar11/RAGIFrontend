@@ -354,6 +354,13 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
   }, [prodiId]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     fetchDetail();
   }, [fetchDetail]);
 
@@ -738,22 +745,14 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
 
       {/* FILTER DRAWER SLIDE RIGHT-TO-LEFT */}
       <Drawer
-        isOpen={showFilter}
+        open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Laporan Kinerja Riset Prodi"
-      >
-        <div className="space-y-4">
-          <Input
-            label="Cari Judul / Nama Dosen"
-            placeholder="Ketik judul riset atau nama dosen..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+        footer={
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setAppliedSearch('');
@@ -763,8 +762,6 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
               Reset
             </Button>
             <Button
-              variant="primary"
-              icon={<Filter size={14} />}
               onClick={() => {
                 setAppliedSearch(search);
                 setShowFilter(false);
@@ -773,6 +770,15 @@ export default function LaporanProdiDetailPage({ params }: { params: Promise<{ i
               Terapkan Filter
             </Button>
           </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Cari Judul / Nama Dosen"
+            placeholder="Ketik judul riset atau nama dosen..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
       </Drawer>
 

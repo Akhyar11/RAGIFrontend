@@ -39,6 +39,7 @@ import {
   Save,
   Check,
   ArrowRight,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -757,6 +758,8 @@ export default function AuditMutasiPage() {
     setOpnameStatus('');
     setOpnameOrderBy('created_at');
     setOpnameOrderDir('desc');
+    setOpnamePage(1);
+    setShowOpnameFilter(false);
   };
 
   const handleOpnameApply = () => {
@@ -778,6 +781,8 @@ export default function AuditMutasiPage() {
     setMutasiStatus('');
     setMutasiOrderBy('created_at');
     setMutasiOrderDir('desc');
+    setMutasiPage(1);
+    setShowMutasiFilter(false);
   };
 
   const handleMutasiApply = () => {
@@ -796,6 +801,8 @@ export default function AuditMutasiPage() {
     setDisposalStatus('');
     setDisposalOrderBy('created_at');
     setDisposalOrderDir('desc');
+    setDisposalPage(1);
+    setShowDisposalFilter(false);
   };
 
   const handleDisposalApply = () => {
@@ -993,13 +1000,30 @@ export default function AuditMutasiPage() {
         isOpen={showOpnameFilter}
         onClose={() => setShowOpnameFilter(false)}
         title="Filter Stock Opname"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleOpnameReset}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleOpnameApply}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Kata Kunci"
             placeholder="Kode opname, catatan..."
             value={opnameSearch}
-            onChange={(e) => setOpnameSearch(e.target.value)}
+            onChange={(e) => {
+              setOpnameSearch(e.target.value);
+              setOpnamePage(1);
+            }}
           />
 
           <AsyncSelect
@@ -1009,36 +1033,49 @@ export default function AuditMutasiPage() {
             onChange={(val) => {
               setSelectedRuanganFilterForOpname(val);
               setOpnameRuanganId(val?.value || '');
+              setOpnamePage(1);
             }}
             placeholder="Semua Ruangan / Lab..."
+            isClearable
           />
 
-          <Input
-            label="Tanggal Mulai Pelaksanaan"
-            type="date"
-            value={opnameTanggalMulai}
-            onChange={(e) => setOpnameTanggalMulai(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Tanggal Mulai"
+              type="date"
+              value={opnameTanggalMulai}
+              onChange={(e) => {
+                setOpnameTanggalMulai(e.target.value);
+                setOpnamePage(1);
+              }}
+            />
 
-          <Input
-            label="Petugas Auditor"
-            placeholder="Ketik nama petugas auditor..."
-            value={opnamePetugas}
-            onChange={(e) => setOpnamePetugas(e.target.value)}
-          />
+            <Input
+              label="Petugas Auditor"
+              placeholder="Nama petugas..."
+              value={opnamePetugas}
+              onChange={(e) => {
+                setOpnamePetugas(e.target.value);
+                setOpnamePage(1);
+              }}
+            />
+          </div>
 
           <Select
             label="Status Sesi Audit"
             options={statusOpnameOptions}
             value={opnameStatus}
-            onChange={(e) => setOpnameStatus(e.target.value)}
+            onChange={(val) => {
+              setOpnameStatus(String(val));
+              setOpnamePage(1);
+            }}
           />
 
-          <hr className="border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Urut Berdasarkan"
               options={[
                 { value: 'created_at', label: 'Waktu Dibuat' },
                 { value: 'kode_opname', label: 'Kode Opname' },
@@ -1048,35 +1085,17 @@ export default function AuditMutasiPage() {
                 { value: 'status', label: 'Status Audit' },
               ]}
               value={opnameOrderBy}
-              onChange={(e) => setOpnameOrderBy(e.target.value)}
+              onChange={(val) => setOpnameOrderBy(String(val))}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               options={[
                 { value: 'desc', label: 'Terbaru / Z-A' },
                 { value: 'asc', label: 'Terlama / A-Z' },
               ]}
               value={opnameOrderDir}
-              onChange={(e) => setOpnameOrderDir(e.target.value as any)}
+              onChange={(val) => setOpnameOrderDir(val as any)}
             />
-          </div>
-
-          <hr className="border-slate-200" />
-
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={handleOpnameReset}
-            >
-              Reset
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleOpnameApply}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>
@@ -1086,13 +1105,30 @@ export default function AuditMutasiPage() {
         isOpen={showMutasiFilter}
         onClose={() => setShowMutasiFilter(false)}
         title="Filter Mutasi Aset"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleMutasiReset}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleMutasiApply}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Kata Kunci"
             placeholder="Nama/kode aset, alasan pemindahan..."
             value={mutasiSearch}
-            onChange={(e) => setMutasiSearch(e.target.value)}
+            onChange={(e) => {
+              setMutasiSearch(e.target.value);
+              setMutasiPage(1);
+            }}
           />
 
           <AsyncSelect
@@ -1102,59 +1138,77 @@ export default function AuditMutasiPage() {
             onChange={(val) => {
               setSelectedAsetMutasiFilter(val);
               setMutasiAsetId(val?.value || '');
+              setMutasiPage(1);
             }}
             placeholder="Semua Barang / Aset..."
             isClearable
           />
 
-          <AsyncSelect
-            label="Lokasi Ruangan Asal"
-            loadOptions={loadRuanganOptions}
-            value={selectedRuanganAsalFilter}
-            onChange={(val) => {
-              setSelectedRuanganAsalFilter(val);
-              setMutasiRuanganAsalId(val?.value || '');
-            }}
-            placeholder="Semua Ruangan Asal..."
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <AsyncSelect
+              label="Ruangan Asal"
+              loadOptions={loadRuanganOptions}
+              value={selectedRuanganAsalFilter}
+              onChange={(val) => {
+                setSelectedRuanganAsalFilter(val);
+                setMutasiRuanganAsalId(val?.value || '');
+                setMutasiPage(1);
+              }}
+              placeholder="Semua asal..."
+              isClearable
+            />
 
-          <AsyncSelect
-            label="Lokasi Ruangan Tujuan"
-            loadOptions={loadRuanganOptions}
-            value={selectedRuanganTujuanFilter}
-            onChange={(val) => {
-              setSelectedRuanganTujuanFilter(val);
-              setMutasiRuanganTujuanId(val?.value || '');
-            }}
-            placeholder="Semua Ruangan Tujuan..."
-          />
+            <AsyncSelect
+              label="Ruangan Tujuan"
+              loadOptions={loadRuanganOptions}
+              value={selectedRuanganTujuanFilter}
+              onChange={(val) => {
+                setSelectedRuanganTujuanFilter(val);
+                setMutasiRuanganTujuanId(val?.value || '');
+                setMutasiPage(1);
+              }}
+              placeholder="Semua tujuan..."
+              isClearable
+            />
+          </div>
 
-          <Input
-            label="Nama Pemohon"
-            placeholder="Ketik nama pemohon mutasi..."
-            value={mutasiPemohon}
-            onChange={(e) => setMutasiPemohon(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Nama Pemohon"
+              placeholder="Nama pemohon..."
+              value={mutasiPemohon}
+              onChange={(e) => {
+                setMutasiPemohon(e.target.value);
+                setMutasiPage(1);
+              }}
+            />
 
-          <Input
-            label="Tanggal Pengajuan"
-            type="date"
-            value={mutasiTanggalPengajuan}
-            onChange={(e) => setMutasiTanggalPengajuan(e.target.value)}
-          />
+            <Input
+              label="Tanggal Pengajuan"
+              type="date"
+              value={mutasiTanggalPengajuan}
+              onChange={(e) => {
+                setMutasiTanggalPengajuan(e.target.value);
+                setMutasiPage(1);
+              }}
+            />
+          </div>
 
           <Select
             label="Status Permohonan"
             options={statusMutasiOptions}
             value={mutasiStatus}
-            onChange={(e) => setMutasiStatus(e.target.value)}
+            onChange={(val) => {
+              setMutasiStatus(String(val));
+              setMutasiPage(1);
+            }}
           />
 
-          <hr className="border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Urut Berdasarkan"
               options={[
                 { value: 'created_at', label: 'Waktu Pengajuan' },
                 { value: 'aset_id', label: 'Barang / Aset' },
@@ -1165,35 +1219,17 @@ export default function AuditMutasiPage() {
                 { value: 'status', label: 'Status Mutasi' },
               ]}
               value={mutasiOrderBy}
-              onChange={(e) => setMutasiOrderBy(e.target.value)}
+              onChange={(val) => setMutasiOrderBy(String(val))}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               options={[
                 { value: 'desc', label: 'Terbaru' },
                 { value: 'asc', label: 'Terlama' },
               ]}
               value={mutasiOrderDir}
-              onChange={(e) => setMutasiOrderDir(e.target.value as any)}
+              onChange={(val) => setMutasiOrderDir(val as any)}
             />
-          </div>
-
-          <hr className="border-slate-200" />
-
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={handleMutasiReset}
-            >
-              Reset
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleMutasiApply}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>
@@ -1203,21 +1239,43 @@ export default function AuditMutasiPage() {
         isOpen={showDisposalFilter}
         onClose={() => setShowDisposalFilter(false)}
         title="Filter Pemutihan / Penghapusan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleDisposalReset}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleDisposalApply}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
-          <Input
-            label="Pencarian Kata Kunci"
-            placeholder="Nomor BAP, alasan, nama aset..."
-            value={disposalSearch}
-            onChange={(e) => setDisposalSearch(e.target.value)}
-          />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Pencarian"
+              placeholder="Alasan, nama aset..."
+              value={disposalSearch}
+              onChange={(e) => {
+                setDisposalSearch(e.target.value);
+                setDisposalPage(1);
+              }}
+            />
 
-          <Input
-            label="Nomor Dokumen BAP"
-            placeholder="Ketik nomor dokumen BAP..."
-            value={disposalNomorBap}
-            onChange={(e) => setDisposalNomorBap(e.target.value)}
-          />
+            <Input
+              label="Nomor BAP"
+              placeholder="Nomor dokumen..."
+              value={disposalNomorBap}
+              onChange={(e) => {
+                setDisposalNomorBap(e.target.value);
+                setDisposalPage(1);
+              }}
+            />
+          </div>
 
           <AsyncSelect
             label="Pilih Barang / Aset"
@@ -1226,6 +1284,7 @@ export default function AuditMutasiPage() {
             onChange={(val) => {
               setSelectedAsetDisposalFilter(val);
               setDisposalAsetId(val?.value || '');
+              setDisposalPage(1);
             }}
             placeholder="Semua Barang / Aset..."
             isClearable
@@ -1235,28 +1294,39 @@ export default function AuditMutasiPage() {
             label="Tanggal Usulan BAP"
             type="date"
             value={disposalTanggal}
-            onChange={(e) => setDisposalTanggal(e.target.value)}
+            onChange={(e) => {
+              setDisposalTanggal(e.target.value);
+              setDisposalPage(1);
+            }}
           />
 
-          <Select
-            label="Metode Pemutihan"
-            options={metodeOptions}
-            value={disposalMetode}
-            onChange={(e) => setDisposalMetode(e.target.value)}
-          />
-
-          <Select
-            label="Status Persetujuan BAP"
-            options={statusDisposalOptions}
-            value={disposalStatus}
-            onChange={(e) => setDisposalStatus(e.target.value)}
-          />
-
-          <hr className="border-slate-200" />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Metode Pemutihan"
+              options={metodeOptions}
+              value={disposalMetode}
+              onChange={(val) => {
+                setDisposalMetode(String(val));
+                setDisposalPage(1);
+              }}
+            />
+
+            <Select
+              label="Status BAP"
+              options={statusDisposalOptions}
+              value={disposalStatus}
+              onChange={(val) => {
+                setDisposalStatus(String(val));
+                setDisposalPage(1);
+              }}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urut Berdasarkan"
               options={[
                 { value: 'created_at', label: 'Waktu Pengajuan' },
                 { value: 'nomor_bap', label: 'Nomor Dokumen BAP' },
@@ -1267,35 +1337,17 @@ export default function AuditMutasiPage() {
                 { value: 'status', label: 'Status BAP' },
               ]}
               value={disposalOrderBy}
-              onChange={(e) => setDisposalOrderBy(e.target.value)}
+              onChange={(val) => setDisposalOrderBy(String(val))}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               options={[
                 { value: 'desc', label: 'Terbaru' },
                 { value: 'asc', label: 'Terlama' },
               ]}
               value={disposalOrderDir}
-              onChange={(e) => setDisposalOrderDir(e.target.value as any)}
+              onChange={(val) => setDisposalOrderDir(val as any)}
             />
-          </div>
-
-          <hr className="border-slate-200" />
-
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={handleDisposalReset}
-            >
-              Reset
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleDisposalApply}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

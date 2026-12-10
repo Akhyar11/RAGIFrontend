@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { TrendingUp, Plus, Filter, ShieldAlert, FileText, CheckCircle2, Clock, AlertCircle, Trash2, Eye, Edit3 } from 'lucide-react';
+import { TrendingUp, Plus, Filter, ShieldAlert, FileText, CheckCircle2, Clock, AlertCircle, Trash2, Eye, Edit3, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Drawer } from '@/components/ui/Drawer';
@@ -345,8 +345,35 @@ export default function KinerjaPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Sasaran Kinerja"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterSemester('');
+                setFilterStatus('');
+                setFilterPredikat('');
+                setFilterOrderBy('tahun');
+                setFilterOrderDir('desc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Pegawai"
             placeholder="Cari nama, NIP, atau NIDN..."
@@ -405,7 +432,7 @@ export default function KinerjaPage() {
             ]}
           />
 
-          <hr className="my-2" />
+          <hr className="border-t border-slate-200 my-2" />
 
           {/* Grid 2 Kolom Sorting */}
           <div className="grid grid-cols-2 gap-4">

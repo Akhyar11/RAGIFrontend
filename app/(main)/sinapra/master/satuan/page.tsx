@@ -11,6 +11,7 @@ import {
   Edit2,
   Trash2,
   FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -246,13 +247,6 @@ export default function MasterSatuanPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Import Excel
-            </Button>
-            <Button
-              variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               icon={<Filter size={16} />}
               onClick={() => setIsFilterOpen(true)}
@@ -289,49 +283,97 @@ export default function MasterSatuanPage() {
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Filter Master Satuan Barang"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setKodeFilter('');
+                setNamaFilter('');
+                setKeteranganFilter('');
+                setUrutanFilter('');
+                setActiveFilter('');
+                setSortBy('urutan');
+                setSortDir('asc');
+                setPage(1);
+                setIsFilterOpen(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setIsFilterOpen(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
-          <Input
-            label="Kode Satuan"
-            placeholder="Cari kode satuan..."
-            value={kodeFilter}
-            onChange={(e) => setKodeFilter(e.target.value)}
-          />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Kode Satuan"
+              placeholder="Cari kode..."
+              value={kodeFilter}
+              onChange={(e) => {
+                setKodeFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Input
-            label="Nama Satuan"
-            placeholder="Cari nama satuan..."
-            value={namaFilter}
-            onChange={(e) => setNamaFilter(e.target.value)}
-          />
+            <Input
+              label="Nama Satuan"
+              placeholder="Cari nama..."
+              value={namaFilter}
+              onChange={(e) => {
+                setNamaFilter(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
 
           <Input
             label="Keterangan Penggunaan"
             placeholder="Cari keterangan..."
             value={keteranganFilter}
-            onChange={(e) => setKeteranganFilter(e.target.value)}
+            onChange={(e) => {
+              setKeteranganFilter(e.target.value);
+              setPage(1);
+            }}
           />
 
-          <Input
-            label="Urutan"
-            type="number"
-            placeholder="Filter nomor urutan..."
-            value={urutanFilter}
-            onChange={(e) => setUrutanFilter(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Urutan"
+              type="number"
+              placeholder="Nomor urutan..."
+              value={urutanFilter}
+              onChange={(e) => {
+                setUrutanFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Select
-            label="Status Keaktifan"
-            value={activeFilter}
-            onChange={(val) => setActiveFilter(val)}
-            options={[
-              { value: '', label: 'Semua Status' },
-              { value: 'true', label: 'Aktif Saja' },
-              { value: 'false', label: 'Non-aktif Saja' },
-            ]}
-          />
+            <Select
+              label="Status Keaktifan"
+              value={activeFilter}
+              onChange={(val) => {
+                setActiveFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'true', label: 'Aktif Saja' },
+                { value: 'false', label: 'Non-aktif Saja' },
+              ]}
+            />
+          </div>
 
-          <hr className="border-t border-slate-200 my-4" />
+          <hr className="border-t border-slate-200 my-2" />
 
           {/* Grid 2 Kolom Sorting Wajib (Paritas 1:1) */}
           <div className="grid grid-cols-2 gap-4">
@@ -358,32 +400,17 @@ export default function MasterSatuanPage() {
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
               onClick={() => {
-                setKodeFilter('');
-                setNamaFilter('');
-                setKeteranganFilter('');
-                setUrutanFilter('');
-                setActiveFilter('');
-                setSortBy('urutan');
-                setSortDir('asc');
-                setPage(1);
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={() => {
-                setPage(1);
                 setIsFilterOpen(false);
+                setIsImportOpen(true);
               }}
             >
-              Terapkan
+              Import Excel
             </Button>
           </div>
         </div>

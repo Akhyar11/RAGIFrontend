@@ -12,7 +12,8 @@ import {
   Plus, 
   HelpCircle,
   Send,
-  Inbox
+  Inbox,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -98,6 +99,7 @@ function SimpegNomorSuratContent() {
   // Filter Drawer State
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [filterUnit, setFilterUnit] = useState('');
   const [filterKlasifikasi, setFilterKlasifikasi] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -121,14 +123,15 @@ function SimpegNomorSuratContent() {
     },
   });
 
-  const fetchMyLetters = async () => {
+  const fetchMyLetters = async (searchOverride?: string) => {
     try {
       setLoading(true);
       const params: Record<string, any> = {
         page,
         per_page: limit,
       };
-      if (search) params.search = search;
+      const activeSearch = searchOverride !== undefined ? searchOverride : appliedSearch;
+      if (activeSearch) params.search = activeSearch;
       if (filterUnit) params.kode_unit = filterUnit;
       if (filterKlasifikasi) params.kode_klasifikasi = filterKlasifikasi;
       if (filterStatus) params.status = filterStatus;
@@ -150,8 +153,19 @@ function SimpegNomorSuratContent() {
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch((prev) => {
+        if (prev === search) return prev;
+        setPage(1);
+        return search;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     fetchMyLetters();
-  }, [page, limit, filterHasFile, filterStatus]);
+  }, [page, limit, appliedSearch, filterHasFile, filterStatus]);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -179,13 +193,15 @@ function SimpegNomorSuratContent() {
   };
 
   const handleApplyFilter = () => {
+    setAppliedSearch(search);
     setPage(1);
     setDrawerOpen(false);
-    fetchMyLetters();
+    fetchMyLetters(search);
   };
 
   const handleResetFilter = () => {
     setSearch('');
+    setAppliedSearch('');
     setFilterUnit('');
     setFilterKlasifikasi('');
     setFilterStatus('');
@@ -195,7 +211,7 @@ function SimpegNomorSuratContent() {
     setPage(1);
     setDrawerOpen(false);
     setTimeout(() => {
-      fetchMyLetters();
+      fetchMyLetters('');
     }, 50);
   };
 
@@ -559,8 +575,22 @@ function SimpegNomorSuratContent() {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title="Filter Nomor Surat Saya"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Bebas"
             placeholder="Cari nomor, perihal, tujuan..."
@@ -622,7 +652,9 @@ function SimpegNomorSuratContent() {
             options={STATUS_FILTER_OPTIONS}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={sortBy}
@@ -643,20 +675,6 @@ function SimpegNomorSuratContent() {
                 { value: 'asc', label: 'A-Z / Terlama' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 mt-2">
-            <Button variant="outline" size="md" onClick={handleResetFilter}>
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="bg-[var(--module-primary)] hover:opacity-90 text-white"
-              onClick={handleApplyFilter}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

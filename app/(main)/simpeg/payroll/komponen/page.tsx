@@ -14,7 +14,8 @@ import {
   UserX, 
   Sliders, 
   Users, 
-  Clock 
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -252,6 +253,27 @@ export default function MasterKomponenGajiPage() {
       setLoadingAbsensi(false);
     }
   }, [searchAbsensi, filterStatusAbsensi, sortByAbsensi, sortDirAbsensi, absensiMeta.per_page]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchMatriks((prev) => (prev === tempSearchMatriks ? prev : tempSearchMatriks));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [tempSearchMatriks]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchKomponen((prev) => (prev === tempSearchKomponen ? prev : tempSearchKomponen));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [tempSearchKomponen]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchAbsensi((prev) => (prev === tempSearchAbsensi ? prev : tempSearchAbsensi));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [tempSearchAbsensi]);
 
   useEffect(() => {
     if (activeTab === 'matriks') {
@@ -911,17 +933,17 @@ export default function MasterKomponenGajiPage() {
         onClose={() => setShowFilterMatriks(false)}
         title="Filter Matriks Pegawai"
         footer={
-          <div className="flex gap-2 w-full">
-            <Button variant="outline" className="flex-1" onClick={handleResetFilterMatriks}>
+          <div className="flex justify-between gap-3">
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={handleResetFilterMatriks}>
               Reset
             </Button>
-            <Button className="flex-1" onClick={handleApplyFilterMatriks}>
-              Terapkan
+            <Button onClick={handleApplyFilterMatriks}>
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Pegawai (Nama / NIP)"
             placeholder="Ketik kata kunci..."
@@ -939,20 +961,21 @@ export default function MasterKomponenGajiPage() {
           <Select
             label="Jenis Pegawai"
             value={tempFilterJenisPegawai}
-            onChange={(e) => setTempFilterJenisPegawai(e.target.value)}
+            onChange={(val) => setTempFilterJenisPegawai(String(val || ''))}
             options={JENIS_PEGAWAI_OPTIONS}
           />
+          <hr className="border-t border-slate-200 my-2" />
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={tempSortByMatriks}
-              onChange={(e) => setTempSortByMatriks(e.target.value)}
+              onChange={(val) => setTempSortByMatriks(String(val || 'nama_lengkap'))}
               options={SORT_BY_PEGAWAI_OPTIONS}
             />
             <Select
               label="Arah Urutan"
               value={tempSortDirMatriks}
-              onChange={(e) => setTempSortDirMatriks(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setTempSortDirMatriks((val as 'asc' | 'desc') || 'asc')}
               options={SORT_ORDER_OPTIONS}
             />
           </div>
@@ -965,17 +988,17 @@ export default function MasterKomponenGajiPage() {
         onClose={() => setShowFilterKomponen(false)}
         title="Filter Komponen Gaji"
         footer={
-          <div className="flex gap-2 w-full">
-            <Button variant="outline" className="flex-1" onClick={handleResetFilterKomponen}>
+          <div className="flex justify-between gap-3">
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={handleResetFilterKomponen}>
               Reset
             </Button>
-            <Button className="flex-1" onClick={handleApplyFilterKomponen}>
-              Terapkan
+            <Button onClick={handleApplyFilterKomponen}>
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Komponen (Nama / Kode)"
             placeholder="Ketik nama atau kode..."
@@ -985,32 +1008,33 @@ export default function MasterKomponenGajiPage() {
           <Select
             label="Jenis Komponen"
             value={tempFilterJenisKomponen}
-            onChange={(e) => setTempFilterJenisKomponen(e.target.value)}
+            onChange={(val) => setTempFilterJenisKomponen(String(val || ''))}
             options={JENIS_KOMPONEN_OPTIONS}
           />
           <Select
             label="Tipe Nilai Perhitungan"
             value={tempFilterTipeNilaiKomponen}
-            onChange={(e) => setTempFilterTipeNilaiKomponen(e.target.value)}
+            onChange={(val) => setTempFilterTipeNilaiKomponen(String(val || ''))}
             options={TIPE_NILAI_FILTER_OPTIONS}
           />
           <Select
             label="Status Visibilitas Kolom"
             value={tempFilterKolomAktif}
-            onChange={(e) => setTempFilterKolomAktif(e.target.value)}
+            onChange={(val) => setTempFilterKolomAktif(String(val || ''))}
             options={STATUS_VISIBILITAS_KOLOM_OPTIONS}
           />
+          <hr className="border-t border-slate-200 my-2" />
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={tempSortByKomponen}
-              onChange={(e) => setTempSortByKomponen(e.target.value)}
+              onChange={(val) => setTempSortByKomponen(String(val || 'urutan'))}
               options={SORT_BY_KOMPONEN_OPTIONS}
             />
             <Select
               label="Arah Urutan"
               value={tempSortDirKomponen}
-              onChange={(e) => setTempSortDirKomponen(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setTempSortDirKomponen((val as 'asc' | 'desc') || 'asc')}
               options={SORT_ORDER_OPTIONS}
             />
           </div>
@@ -1023,17 +1047,17 @@ export default function MasterKomponenGajiPage() {
         onClose={() => setShowFilterAbsensi(false)}
         title="Filter Ploting Absensi"
         footer={
-          <div className="flex gap-2 w-full">
-            <Button variant="outline" className="flex-1" onClick={handleResetFilterAbsensi}>
+          <div className="flex justify-between gap-3">
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={handleResetFilterAbsensi}>
               Reset
             </Button>
-            <Button className="flex-1" onClick={handleApplyFilterAbsensi}>
-              Terapkan
+            <Button onClick={handleApplyFilterAbsensi}>
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Pegawai (Nama / NIP)"
             placeholder="Ketik kata kunci..."
@@ -1043,20 +1067,21 @@ export default function MasterKomponenGajiPage() {
           <Select
             label="Status Dampak Absensi"
             value={tempFilterStatusAbsensi}
-            onChange={(e) => setTempFilterStatusAbsensi(e.target.value)}
+            onChange={(val) => setTempFilterStatusAbsensi(String(val || ''))}
             options={STATUS_ABSENSI_OPTIONS}
           />
+          <hr className="border-t border-slate-200 my-2" />
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={tempSortByAbsensi}
-              onChange={(e) => setTempSortByAbsensi(e.target.value)}
+              onChange={(val) => setTempSortByAbsensi(String(val || 'nama_lengkap'))}
               options={SORT_BY_PEGAWAI_OPTIONS}
             />
             <Select
               label="Arah Urutan"
               value={tempSortDirAbsensi}
-              onChange={(e) => setTempSortDirAbsensi(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setTempSortDirAbsensi((val as 'asc' | 'desc') || 'asc')}
               options={SORT_ORDER_OPTIONS}
             />
           </div>

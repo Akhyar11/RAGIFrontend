@@ -31,6 +31,7 @@ import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { ProposalLokasiPengabdianCard } from '@/components/sippm/ProposalLokasiPengabdianCard';
+import { SdgGoalSelector } from '@/components/sippm/SdgGoalPicker';
 import { sippmService } from '@/services/sippm.service';
 import { JENIS_TIM_OPTIONS, PERAN_TIM_OPTIONS, TKT_OPTIONS } from '@/lib/sippm/constants';
 import type { JenisKegiatan, JenisTim, MasterTemplateDokumen, ProposalKegiatan } from '@/types/sippm.types';
@@ -51,6 +52,7 @@ function buildProposalSchema(jenis: JenisKegiatan) {
         jenis === 'penelitian'
           ? z.string().min(2, 'Rumpun ilmu wajib diisi')
           : z.string().optional(),
+      sdg_goals: z.array(z.number().min(1).max(17)).optional(),
       target_tkt: z.number().min(1).max(9).optional(),
       anggaran_diajukan: z.number({ message: 'Masukkan nominal dana' }).min(0, 'Dana tidak boleh negatif'),
       tgl_mulai: z.string().optional(),
@@ -286,6 +288,7 @@ export function ProposalForm({ mode, jenis, initialData }: ProposalFormProps) {
         program_studi_id: initialData.program_studi_id ?? undefined,
         judul: initialData.judul || '',
         rumpun_ilmu: initialData.rumpun_ilmu || '',
+        sdg_goals: Array.isArray(initialData.sdg_goals) ? initialData.sdg_goals : [],
         target_tkt: initialData.target_tkt || 1,
         anggaran_diajukan: Number(initialData.anggaran_diajukan ?? initialData.dana_diusulkan ?? 0),
         tgl_mulai: initialData.tgl_mulai || '',
@@ -804,6 +807,14 @@ export function ProposalForm({ mode, jenis, initialData }: ProposalFormProps) {
                   placeholder="Tuliskan latar belakang, urgensi kegiatan, metode pelaksanaan, dan ringkasan luaran..."
                   error={errors.abstrak?.message as string | undefined}
                   {...register('abstrak')}
+                />
+              </div>
+
+              <div className="col-span-full">
+                <SdgGoalSelector
+                  value={watch('sdg_goals') || []}
+                  onChange={(goals) => setValue('sdg_goals', goals)}
+                  suggestionTexts={[watch('judul'), watch('abstrak'), watch('rumpun_ilmu'), jenis]}
                 />
               </div>
             </div>

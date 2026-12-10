@@ -9,6 +9,7 @@ import {
   Edit2,
   Trash2,
   FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -128,6 +129,12 @@ export default function MasterVendorPage() {
     setSortBy('urutan');
     setSortDir('asc');
     setPage(1);
+    setIsFilterOpen(false);
+  };
+
+  const handleApplyFilter = () => {
+    setPage(1);
+    setIsFilterOpen(false);
   };
 
   const getJenisRekananBadge = (jenis: string) => {
@@ -249,13 +256,6 @@ export default function MasterVendorPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Import Excel
-            </Button>
-            <Button
-              variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               icon={<Filter size={16} />}
               onClick={() => setIsFilterOpen(true)}
@@ -292,63 +292,104 @@ export default function MasterVendorPage() {
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Filter Master Vendor / Rekanan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
-          <Input
-            label="Kode Vendor"
-            placeholder="Cari kode vendor..."
-            value={kodeFilter}
-            onChange={(e) => setKodeFilter(e.target.value)}
-          />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Kode Vendor"
+              placeholder="Cari kode..."
+              value={kodeFilter}
+              onChange={(e) => {
+                setKodeFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Input
-            label="Nama Vendor"
-            placeholder="Cari nama vendor..."
-            value={namaFilter}
-            onChange={(e) => setNamaFilter(e.target.value)}
-          />
+            <Input
+              label="Nama Vendor"
+              placeholder="Cari nama..."
+              value={namaFilter}
+              onChange={(e) => {
+                setNamaFilter(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
 
           <Select
             label="Jenis Rekanan"
             value={jenisRekananFilter}
-            onChange={(val) => setJenisRekananFilter(String(val))}
+            onChange={(val) => {
+              setJenisRekananFilter(String(val));
+              setPage(1);
+            }}
             options={jenisRekananOptions}
           />
 
-          <Input
-            label="PIC / Kontak"
-            placeholder="Cari nama PIC..."
-            value={picFilter}
-            onChange={(e) => setPicFilter(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="PIC / Kontak"
+              placeholder="Cari nama PIC..."
+              value={picFilter}
+              onChange={(e) => {
+                setPicFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Input
-            label="Telepon & Email"
-            placeholder="Cari telepon atau email..."
-            value={teleponFilter}
-            onChange={(e) => setTeleponFilter(e.target.value)}
-          />
+            <Input
+              label="Telepon & Email"
+              placeholder="Cari telepon/email..."
+              value={teleponFilter}
+              onChange={(e) => {
+                setTeleponFilter(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
 
-          <Input
-            label="Urutan"
-            type="number"
-            placeholder="Filter nomor urutan..."
-            value={urutanFilter}
-            onChange={(e) => setUrutanFilter(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Urutan"
+              type="number"
+              placeholder="Nomor urutan..."
+              value={urutanFilter}
+              onChange={(e) => {
+                setUrutanFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Select
-            label="Status Keaktifan"
-            value={activeFilter}
-            onChange={(val) => setActiveFilter(String(val))}
-            options={[
-              { value: '', label: 'Semua Status' },
-              { value: 'true', label: 'Aktif Saja' },
-              { value: 'false', label: 'Non-aktif Saja' },
-            ]}
-          />
+            <Select
+              label="Status Keaktifan"
+              value={activeFilter}
+              onChange={(val) => {
+                setActiveFilter(String(val));
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'true', label: 'Aktif Saja' },
+                { value: 'false', label: 'Non-aktif Saja' },
+              ]}
+            />
+          </div>
 
-          <hr className="border-t border-slate-200 my-4" />
+          <hr className="border-t border-slate-200 my-2" />
 
           {/* Grid 2 Kolom Sorting Komprehensif Seluruh Kolom */}
           <div className="grid grid-cols-2 gap-4">
@@ -378,23 +419,17 @@ export default function MasterVendorPage() {
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              className="flex-1"
-              onClick={handleResetFilter}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
               onClick={() => {
-                setPage(1);
                 setIsFilterOpen(false);
+                setIsImportOpen(true);
               }}
             >
-              Terapkan
+              Import Excel
             </Button>
           </div>
         </div>

@@ -14,7 +14,8 @@ import {
   Eye, 
   Layers, 
   Info,
-  CalendarDays
+  CalendarDays,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -91,6 +92,7 @@ export default function KalenderRuanganPage() {
 
   // Filter Drawer State
   const [showFilter, setShowFilter] = useState(false);
+  const [search, setSearch] = useState('');
   const [filterRuangan, setFilterRuangan] = useState<{ value: number; label: string } | null>(null);
   const [filterGedung, setFilterGedung] = useState<{ value: number; label: string } | null>(null);
   const [filterSource, setFilterSource] = useState<'semua' | 'sinapra' | 'siakad'>('semua');
@@ -98,11 +100,6 @@ export default function KalenderRuanganPage() {
   const [customEndDate, setCustomEndDate] = useState('');
   const [sortBy, setSortBy] = useState('tanggal');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-
-  // Applied Filter
-  const [appliedFilters, setAppliedFilters] = useState<KalenderRuanganFilterParams>({
-    source: 'semua',
-  });
 
   // Data & Loading State
   const [events, setEvents] = useState<KalenderRuanganItem[]>([]);
@@ -219,9 +216,11 @@ export default function KalenderRuanganPage() {
     setIsLoading(true);
     try {
       const params: KalenderRuanganFilterParams = {
-        ...appliedFilters,
-        start_date: appliedFilters.start_date || (activeTab === 'kalender' ? monthCalendarData.rangeStart : undefined),
-        end_date: appliedFilters.end_date || (activeTab === 'kalender' ? monthCalendarData.rangeEnd : undefined),
+        ruangan_id: filterRuangan ? filterRuangan.value : undefined,
+        gedung_id: filterGedung ? filterGedung.value : undefined,
+        source: filterSource,
+        start_date: customStartDate || (activeTab === 'kalender' ? monthCalendarData.rangeStart : undefined),
+        end_date: customEndDate || (activeTab === 'kalender' ? monthCalendarData.rangeEnd : undefined),
       };
 
       const res = await sinapraService.getKalenderRuangan(params);
@@ -235,7 +234,16 @@ export default function KalenderRuanganPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [appliedFilters, activeTab, monthCalendarData.rangeStart, monthCalendarData.rangeEnd]);
+  }, [
+    filterRuangan,
+    filterGedung,
+    filterSource,
+    customStartDate,
+    customEndDate,
+    activeTab,
+    monthCalendarData.rangeStart,
+    monthCalendarData.rangeEnd,
+  ]);
 
   useEffect(() => {
     fetchEvents();
@@ -286,18 +294,12 @@ export default function KalenderRuanganPage() {
 
   // Filter Handlers
   const handleApplyFilter = () => {
-    const newFilters: KalenderRuanganFilterParams = {
-      ruangan_id: filterRuangan ? filterRuangan.value : undefined,
-      gedung_id: filterGedung ? filterGedung.value : undefined,
-      source: filterSource,
-      start_date: customStartDate || undefined,
-      end_date: customEndDate || undefined,
-    };
-    setAppliedFilters(newFilters);
+    setAgendaPage(1);
     setShowFilter(false);
   };
 
   const handleResetFilter = () => {
+    setSearch('');
     setFilterRuangan(null);
     setFilterGedung(null);
     setFilterSource('semua');
@@ -305,25 +307,41 @@ export default function KalenderRuanganPage() {
     setCustomEndDate('');
     setSortBy('tanggal');
     setSortDir('asc');
-    setAppliedFilters({ source: 'semua' });
+    setAgendaPage(1);
     setShowFilter(false);
   };
+
+  // Live client-side search across events
+  const filteredEvents = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    if (!keyword) return events;
+    return events.filter((evt) => {
+      return (
+        evt.title?.toLowerCase().includes(keyword) ||
+        evt.ruangan_nama?.toLowerCase().includes(keyword) ||
+        evt.gedung_nama?.toLowerCase().includes(keyword) ||
+        evt.penanggung_jawab?.toLowerCase().includes(keyword) ||
+        evt.status?.toLowerCase().includes(keyword) ||
+        evt.catatan?.toLowerCase().includes(keyword)
+      );
+    });
+  }, [events, search]);
 
   // Group events by date string
   const eventsByDate = useMemo(() => {
     const map: Record<string, KalenderRuanganItem[]> = {};
-    events.forEach((evt) => {
+    filteredEvents.forEach((evt) => {
       if (!map[evt.tanggal]) {
         map[evt.tanggal] = [];
       }
       map[evt.tanggal].push(evt);
     });
     return map;
-  }, [events]);
+  }, [filteredEvents]);
 
   // Sorting dan Pagination untuk Tampilan Agenda
   const sortedAgendaEvents = useMemo(() => {
-    const list = [...events];
+    const list = [...filteredEvents];
     list.sort((a, b) => {
       let valA: string | number = '';
       let valB: string | number = '';
@@ -363,7 +381,7 @@ export default function KalenderRuanganPage() {
       return 0;
     });
     return list;
-  }, [events, sortBy, sortDir]);
+  }, [filteredEvents, sortBy, sortDir]);
 
   const pagedAgendaEvents = useMemo(() => {
     const startIndex = (agendaPage - 1) * agendaLimit;
@@ -552,7 +570,7 @@ export default function KalenderRuanganPage() {
           }
         >
           <Layers size={14} />
-          Daftar Agenda ({events.length})
+          Daftar Agenda ({filteredEvents.length})
         </button>
       </div>
 
@@ -718,13 +736,40 @@ export default function KalenderRuanganPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Jadwal Ruangan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Pencarian"
+            placeholder="Cari agenda, ruangan, gedung, penanggung jawab..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setAgendaPage(1);
+            }}
+          />
+
           <AsyncSelect
             label="Pilih Ruangan"
             loadOptions={loadRuanganOptions}
             value={filterRuangan}
-            onChange={(val) => setFilterRuangan(val)}
+            onChange={(val) => {
+              setFilterRuangan(val);
+              setAgendaPage(1);
+            }}
             placeholder="Ketik untuk mencari ruangan..."
             isClearable
           />
@@ -733,7 +778,10 @@ export default function KalenderRuanganPage() {
             label="Pilih Gedung"
             loadOptions={loadGedungOptions}
             value={filterGedung}
-            onChange={(val) => setFilterGedung(val)}
+            onChange={(val) => {
+              setFilterGedung(val);
+              setAgendaPage(1);
+            }}
             placeholder="Ketik untuk mencari gedung..."
             isClearable
           />
@@ -741,7 +789,10 @@ export default function KalenderRuanganPage() {
           <Select
             label="Sumber Data"
             value={filterSource}
-            onChange={(val) => setFilterSource(val as 'semua' | 'sinapra' | 'siakad')}
+            onChange={(val) => {
+              setFilterSource(val as 'semua' | 'sinapra' | 'siakad');
+              setAgendaPage(1);
+            }}
             options={[
               { value: 'semua', label: 'Semua Sumber (SINAPRA + SIAKAD)' },
               { value: 'sinapra', label: 'Peminjaman Ruangan SINAPRA' },
@@ -749,18 +800,24 @@ export default function KalenderRuanganPage() {
             ]}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Input
               type="date"
               label="Tanggal Mulai"
               value={customStartDate}
-              onChange={(e) => setCustomStartDate(e.target.value)}
+              onChange={(e) => {
+                setCustomStartDate(e.target.value);
+                setAgendaPage(1);
+              }}
             />
             <Input
               type="date"
               label="Tanggal Selesai"
               value={customEndDate}
-              onChange={(e) => setCustomEndDate(e.target.value)}
+              onChange={(e) => {
+                setCustomEndDate(e.target.value);
+                setAgendaPage(1);
+              }}
             />
           </div>
 
@@ -790,22 +847,6 @@ export default function KalenderRuanganPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="flex gap-2 pt-4">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={handleResetFilter}
-            >
-              Reset Filter
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
-            </Button>
           </div>
         </div>
       </Drawer>

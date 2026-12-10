@@ -61,6 +61,15 @@ export type JenisLuaranHki =
 
 export type KategoriPublikasi = 'scopus' | 'wos' | 'sinta_1_2' | 'sinta_3_6' | 'international' | 'national_indexed';
 export type KategoriHki = 'paten' | 'paten_sederhana' | 'hak_cipta' | 'merek' | 'desain_industri' | 'buku_ajar' | 'prototype' | JenisLuaranHki;
+export interface SdgGoalOption {
+  id: number;
+  number: number;
+  code: string;
+  name: string;
+  name_en: string;
+  color: string;
+}
+
 export type StatusVerifikasiLuaran = 'pending' | 'verified' | 'rejected';
 
 export interface RubrikIndikator {
@@ -298,6 +307,7 @@ export interface ProposalKegiatan {
   judul: string;
   abstrak: string;
   rumpun_ilmu?: string;
+  sdg_goals?: number[] | null;
   target_tkt?: number;
   anggaran_diajukan: number;
   anggaran_disetujui?: number;
@@ -568,6 +578,11 @@ export interface PublikasiIlmiah {
   url_artikel?: string;
   status_verifikasi?: StatusVerifikasiLuaran;
   is_verified_lppm?: boolean;
+  catatan_verifikasi?: string | null;
+  verified_by?: number | null;
+  verified_at?: string | null;
+  verifier?: { id: number; name: string } | null;
+  sdg_goals?: number[] | null;
   created_at?: string;
 
   // Optional fallbacks & API Sync Metadata
@@ -613,6 +628,11 @@ export interface HkiDanBuku {
   tahun?: number;
   status_verifikasi?: StatusVerifikasiLuaran;
   is_verified_lppm?: boolean;
+  catatan_verifikasi?: string | null;
+  verified_by?: number | null;
+  verified_at?: string | null;
+  verifier?: { id: number; name: string } | null;
+  sdg_goals?: number[] | null;
   created_at?: string;
 
   // Optional fallbacks & SISTER Metadata
@@ -724,6 +744,7 @@ export interface ProposalFilterParams {
   pegawai_id?: number;
   jenis_kegiatan?: JenisKegiatan;
   status?: StatusProposal;
+  sdg_goal?: number;
   sort_by?: string;
   sort_dir?: 'asc' | 'desc';
 
@@ -743,6 +764,7 @@ export interface CreateProposalPayload {
   judul: string;
   abstrak: string;
   rumpun_ilmu?: string;
+  sdg_goals?: number[] | null;
   target_tkt?: number;
   anggaran_diajukan: number;
   tgl_mulai?: string;
@@ -877,6 +899,7 @@ export interface CreatePublikasiPayload {
   tahun?: number;
   doi?: string;
   url_artikel?: string;
+  sdg_goals?: number[];
 }
 
 export interface UpdatePublikasiPayload {
@@ -894,6 +917,7 @@ export interface UpdatePublikasiPayload {
   scopus_eid?: string | null;
   sinta_article_id?: string | null;
   keterangan?: string | null;
+  sdg_goals?: number[];
   file_artikel?: File | null;
   file_proposal?: File | null;
   file_laporan?: File | null;
@@ -917,6 +941,7 @@ export interface CreateHkiPayload {
   penerbit_lembaga?: string;
   tgl_terbit_catat?: string;
   tahun?: number;
+  sdg_goals?: number[];
 }
 
 export interface UpdateHkiPayload {
@@ -928,6 +953,7 @@ export interface UpdateHkiPayload {
   penerbit_lembaga: string;
   tgl_terbit_catat: string;
   keterangan?: string | null;
+  sdg_goals?: number[];
   file_sertifikat_buku?: File | null;
   file_proposal?: File | null;
   file_laporan?: File | null;

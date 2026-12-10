@@ -244,6 +244,16 @@ export default function LaporanProdiPage() {
   }, [canRead, page, limit, appliedSearch, appliedStatus, appliedOrderBy, appliedOrderDir]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      if (appliedSearch !== search) {
+        setAppliedSearch(search);
+        setPage(1);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, appliedSearch]);
+
+  useEffect(() => {
     fetchData();
   }, [fetchData]);
 
@@ -425,14 +435,6 @@ export default function LaporanProdiPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
@@ -458,11 +460,25 @@ export default function LaporanProdiPage() {
 
       {/* Filter Drawer */}
       <Drawer
-        isOpen={showFilter}
+        open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Monitoring Prodi"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nama prodi, kode, fakultas, atau pimpinan..."
@@ -482,13 +498,13 @@ export default function LaporanProdiPage() {
             ]}
           />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+          <hr className="border-t border-slate-200 my-2" />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={filterOrderBy}
-              onChange={(e) => setFilterOrderBy(e.target.value)}
+              onChange={(val) => setFilterOrderBy(val)}
               options={[
                 { value: 'nama', label: 'Nama Prodi' },
                 { value: 'kode', label: 'Kode Prodi' },
@@ -503,7 +519,7 @@ export default function LaporanProdiPage() {
             <Select
               label="Arah Urutan"
               value={filterOrderDir}
-              onChange={(e) => setFilterOrderDir(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
               options={[
                 { value: 'asc', label: 'Naik (A-Z)' },
                 { value: 'desc', label: 'Turun (Z-A)' },
@@ -511,16 +527,22 @@ export default function LaporanProdiPage() {
             />
           </div>
 
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
             >
-              Reset
-            </Button>
-            <Button variant="primary" onClick={handleApplyFilter}>
-              Terapkan
+              Export Excel
             </Button>
           </div>
         </div>

@@ -201,6 +201,16 @@ export default function MonevHibahPage() {
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      if (applied.search !== draft.search) {
+        setApplied((prev) => ({ ...prev, search: draft.search }));
+        setPage(1);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [draft.search, applied.search]);
+
+  useEffect(() => {
     fetchData();
   }, [fetchData]);
 
@@ -363,17 +373,12 @@ export default function MonevHibahPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
-              onClick={() => setShowFilter(true)}
+              onClick={() => {
+                setDraft(applied);
+                setShowFilter(true);
+              }}
             >
               Filter
             </Button>
@@ -395,15 +400,14 @@ export default function MonevHibahPage() {
       />
 
       <Drawer
-        isOpen={showFilter}
+        open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Monev Hibah"
-        width="380px"
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setDraft(DEFAULT_FILTER);
                 setApplied(DEFAULT_FILTER);
@@ -414,7 +418,6 @@ export default function MonevHibahPage() {
               Reset
             </Button>
             <Button
-              variant="primary"
               onClick={() => {
                 setApplied(draft);
                 setPage(1);
@@ -426,7 +429,13 @@ export default function MonevHibahPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Cari Proposal / No. Kontrak / Ketua"
+            placeholder="Ketik judul, kode, atau nama dosen..."
+            value={draft.search}
+            onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
+          />
           <Select
             label="Periode Hibah"
             value={draft.periode_id}
@@ -478,13 +487,10 @@ export default function MonevHibahPage() {
             onChange={(val) => setDraft((prev) => ({ ...prev, kesesuaian_waktu: val }))}
             options={KESESUAIAN_WAKTU_OPTIONS}
           />
-          <Input
-            label="Cari Proposal / No. Kontrak / Ketua"
-            placeholder="Ketik judul, kode, atau nama dosen..."
-            value={draft.search}
-            onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
-          />
-          <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urut Berdasarkan"
               value={draft.sort_by}
@@ -505,6 +511,25 @@ export default function MonevHibahPage() {
                 { value: 'asc', label: 'Terlama / A - Z' },
               ]}
             />
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 space-y-2">
+            <Button
+              variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
+            >
+              Export Excel
+            </Button>
           </div>
         </div>
       </Drawer>

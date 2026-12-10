@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Briefcase, Plus, Filter, Award, Layers, Edit2, Trash2, ShieldAlert } from 'lucide-react';
+import { Briefcase, Plus, Filter, Award, Layers, Edit2, Trash2, ShieldAlert, RotateCcw } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -1068,9 +1068,10 @@ export default function JabatanPage() {
             : 'Filter & Urutkan Jabatan'
         }
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 if (activeTab === 'golongan') {
                   setSearchGolongan('');
@@ -1107,7 +1108,7 @@ export default function JabatanPage() {
         }
       >
         {activeTab === 'golongan' ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian Bebas Golongan"
               placeholder="Cari III/a, Lektor, Pembina..."
@@ -1219,7 +1220,7 @@ export default function JabatanPage() {
             </div>
           </div>
         ) : activeTab === 'jafung' ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian Nama JAFUNG"
               placeholder="Cari Asisten Ahli, Lektor..."
@@ -1269,7 +1270,7 @@ export default function JabatanPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian Nama Jabatan"
               placeholder="Cari Dekan, Kaprodi..."

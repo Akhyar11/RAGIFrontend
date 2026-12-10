@@ -10,6 +10,7 @@ import {
   Settings2,
   Building2,
   Info,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -299,8 +300,35 @@ export default function PlottingRoleProdiPage() {
         open={showFilterDrawer}
         onClose={() => setShowFilterDrawer(false)}
         title="Filter Program Studi"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setJenjangFilter('');
+                setStatusPlottingFilter('');
+                setSortBy('nama');
+                setSortOrder('asc');
+                setPage(1);
+                setShowFilterDrawer(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilterDrawer(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4 p-4 text-xs">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Prodi"
             placeholder="Cari nama atau kode prodi..."
@@ -311,39 +339,43 @@ export default function PlottingRoleProdiPage() {
             }}
           />
 
-          <Select
-            label="Jenjang Pendidikan"
-            value={jenjangFilter}
-            onChange={(val) => {
-              setJenjangFilter(val);
-              setPage(1);
-            }}
-            options={[
-              { value: '', label: 'Semua Jenjang' },
-              { value: 'D3', label: 'D3 (Diploma Tiga)' },
-              { value: 'D4', label: 'D4 (Sarjana Terapan)' },
-              { value: 'S1', label: 'S1 (Sarjana)' },
-              { value: 'S2', label: 'S2 (Magister)' },
-            ]}
-          />
-
-          <Select
-            label="Status Plotting Role"
-            value={statusPlottingFilter}
-            onChange={(val) => {
-              setStatusPlottingFilter(val);
-              setPage(1);
-            }}
-            options={[
-              { value: '', label: 'Semua Status' },
-              { value: 'terplot', label: 'Sudah Diplot Role' },
-              { value: 'belum_terplot', label: 'Belum Diplot Role' },
-            ]}
-          />
-
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Jenjang Pendidikan"
+              value={jenjangFilter}
+              onChange={(val) => {
+                setJenjangFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Jenjang' },
+                { value: 'D3', label: 'D3 (Diploma Tiga)' },
+                { value: 'D4', label: 'D4 (Sarjana Terapan)' },
+                { value: 'S1', label: 'S1 (Sarjana)' },
+                { value: 'S2', label: 'S2 (Magister)' },
+              ]}
+            />
+
+            <Select
+              label="Status Plotting Role"
+              value={statusPlottingFilter}
+              onChange={(val) => {
+                setStatusPlottingFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'terplot', label: 'Sudah Diplot Role' },
+                { value: 'belum_terplot', label: 'Belum Diplot Role' },
+              ]}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urut Berdasarkan"
               value={sortBy}
               onChange={(val) => setSortBy(val)}
               options={[
@@ -353,7 +385,7 @@ export default function PlottingRoleProdiPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={sortOrder}
               onChange={(val) => setSortOrder(val as any)}
               options={[
@@ -361,30 +393,6 @@ export default function PlottingRoleProdiPage() {
                 { value: 'desc', label: 'Z-A (Menurun)' },
               ]}
             />
-          </div>
-
-          <div className="pt-4 flex gap-2">
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() => {
-                setSearch('');
-                setJenjangFilter('');
-                setStatusPlottingFilter('');
-                setSortBy('nama');
-                setSortOrder('asc');
-                setPage(1);
-              }}
-            >
-              Reset Filter
-            </Button>
-            <Button
-              variant="primary"
-              className="w-full"
-              onClick={() => setShowFilterDrawer(false)}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { LuaranFilePicker } from '@/components/sippm/LuaranDocumentSection';
+import { SdgGoalSelector } from '@/components/sippm/SdgGoalPicker';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import {
@@ -63,6 +64,7 @@ export default function EditPublikasiPage() {
   const [fileProposal, setFileProposal] = useState<File | null>(null);
   const [fileLaporan, setFileLaporan] = useState<File | null>(null);
   const [filePendukung, setFilePendukung] = useState<File | null>(null);
+  const [sdgGoals, setSdgGoals] = useState<number[]>([]);
 
   const [removeArtikel, setRemoveArtikel] = useState(false);
   const [removeProposal, setRemoveProposal] = useState(false);
@@ -121,6 +123,7 @@ export default function EditPublikasiPage() {
         }
 
         setItem(pub);
+        setSdgGoals(Array.isArray(pub.sdg_goals) ? pub.sdg_goals : []);
         reset({
           judul_artikel: pub.judul_artikel || '',
           nama_jurnal_prosiding: pub.nama_jurnal_prosiding || pub.nama_jurnal || '',
@@ -214,6 +217,7 @@ export default function EditPublikasiPage() {
         scopus_eid: values.scopus_eid?.trim() || null,
         sinta_article_id: values.sinta_article_id?.trim() || null,
         keterangan: values.keterangan?.trim() || null,
+        sdg_goals: sdgGoals,
         proposal_id: values.proposal_id ? Number(values.proposal_id) : null,
         pegawai_id: isLppmAdmin && values.pegawai_id ? Number(values.pegawai_id) : item.pegawai_id,
         file_artikel: fileArtikel,
@@ -415,6 +419,14 @@ export default function EditPublikasiPage() {
                   placeholder="Catatan tambahan mengenai luaran, status LoA, atau keterkaitan hibah..."
                   error={errors.keterangan?.message}
                   {...register('keterangan')}
+                />
+              </div>
+
+              <div className="md:col-span-2 lg:col-span-3">
+                <SdgGoalSelector
+                  value={sdgGoals}
+                  onChange={setSdgGoals}
+                  suggestionTexts={[item.judul_artikel, item.nama_jurnal_prosiding, item.publisher, item.keterangan]}
                 />
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Filter, ShieldAlert, FileText, Trash2, ExternalLink } from 'lucide-react';
+import { Plus, Filter, ShieldAlert, FileText, Trash2, ExternalLink, RotateCcw } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
@@ -34,6 +34,7 @@ export default function JabatanAkademikDosenPage() {
   const [meta, setMeta] = useState<PaginationMeta | undefined>();
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
 
@@ -41,10 +42,11 @@ export default function JabatanAkademikDosenPage() {
   const [deleteTarget, setDeleteTarget] = useState<UsulanJafung | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = async (searchOverride?: string) => {
     if (!canRead) return;
     setLoading(true);
     try {
+      const activeSearch = searchOverride !== undefined ? searchOverride : appliedSearch;
       if (!canAccess) {
         const resMe = await simpegService.getPegawaiMe();
         if (resMe.data) {
@@ -53,7 +55,7 @@ export default function JabatanAkademikDosenPage() {
             pegawai_id: pegId,
             page,
             limit,
-            search: search || undefined,
+            search: activeSearch || undefined,
             sort_by: filterOrderBy,
             sort_dir: filterOrderDir,
           });
@@ -64,7 +66,7 @@ export default function JabatanAkademikDosenPage() {
         const resUsulan = await simpegService.getUsulanJafungList({
           page,
           limit,
-          search: search || undefined,
+          search: activeSearch || undefined,
           sort_by: filterOrderBy,
           sort_dir: filterOrderDir,
         });
@@ -79,8 +81,19 @@ export default function JabatanAkademikDosenPage() {
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch((prev) => {
+        if (prev === search) return prev;
+        setPage(1);
+        return search;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     loadData();
-  }, [canRead, page, limit, filterOrderBy, filterOrderDir]);
+  }, [canRead, page, limit, appliedSearch, filterOrderBy, filterOrderDir]);
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
@@ -272,8 +285,35 @@ export default function JabatanAkademikDosenPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Data JAD Dosen"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setAppliedSearch('');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setAppliedSearch(search);
+                setPage(1);
+                setShowFilter(false);
+                loadData(search);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Dosen / No. SK"
             placeholder="Ketik nama, NIP, atau nomor SK..."
@@ -281,7 +321,7 @@ export default function JabatanAkademikDosenPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <hr className="my-2 border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -304,28 +344,6 @@ export default function JabatanAkademikDosenPage() {
                 { value: 'asc', label: 'Terlama ke Terbaru' },
               ]}
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterOrderBy('created_at');
-                setFilterOrderDir('desc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              onClick={() => {
-                setShowFilter(false);
-                loadData();
-              }}
-              style={{ backgroundColor: 'var(--module-primary)' }}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { LuaranFilePicker } from '@/components/sippm/LuaranDocumentSection';
+import { SdgGoalSelector } from '@/components/sippm/SdgGoalPicker';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import { JENIS_LUARAN_HKI_OPTIONS } from '@/lib/sippm-luaran-constants';
@@ -54,6 +55,7 @@ export default function EditHkiPage() {
   const [fileProposal, setFileProposal] = useState<File | null>(null);
   const [fileLaporan, setFileLaporan] = useState<File | null>(null);
   const [filePendukung, setFilePendukung] = useState<File | null>(null);
+  const [sdgGoals, setSdgGoals] = useState<number[]>([]);
 
   const [removeSertifikat, setRemoveSertifikat] = useState(false);
   const [removeProposal, setRemoveProposal] = useState(false);
@@ -106,6 +108,7 @@ export default function EditHkiPage() {
         }
 
         setItem(hki);
+        setSdgGoals(Array.isArray(hki.sdg_goals) ? hki.sdg_goals : []);
         reset({
           judul: hki.judul || hki.judul_hki || '',
           jenis_luaran: hki.jenis_luaran || 'hak_cipta',
@@ -187,6 +190,7 @@ export default function EditHkiPage() {
         penerbit_lembaga: values.penerbit_lembaga.trim(),
         tgl_terbit_catat: values.tgl_terbit_catat,
         keterangan: values.keterangan?.trim() || null,
+        sdg_goals: sdgGoals,
         proposal_id: values.proposal_id ? Number(values.proposal_id) : null,
         pegawai_id: isLppmAdmin && values.pegawai_id ? Number(values.pegawai_id) : item.pegawai_id,
         file_sertifikat_buku: fileSertifikat,
@@ -339,6 +343,14 @@ export default function EditHkiPage() {
                   placeholder="Catatan tambahan mengenai sertifikat HKI, klaim paten, atau keterkaitan hibah..."
                   error={errors.keterangan?.message}
                   {...register('keterangan')}
+                />
+              </div>
+
+              <div className="md:col-span-2 lg:col-span-3">
+                <SdgGoalSelector
+                  value={sdgGoals}
+                  onChange={setSdgGoals}
+                  suggestionTexts={[item.judul || item.judul_hki, item.jenis_luaran, item.penerbit_lembaga, item.keterangan]}
                 />
               </div>
             </div>

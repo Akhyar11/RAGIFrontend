@@ -20,6 +20,7 @@ import {
   Users,
   ArrowLeft,
   Filter,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -1041,8 +1042,28 @@ export default function MasterPresensiPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Master Presensi"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearchShift('');
+                setSearchOffice('');
+                setSearchHoliday('');
+                setFilterOrderBy('nama');
+                setFilterOrderDir('asc');
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           {activeTab === 'shift' && (
             <Input
               label="Cari Template Shift"
@@ -1076,7 +1097,7 @@ export default function MasterPresensiPage() {
             </>
           )}
 
-          <hr className="my-4 border-slate-200 dark:border-slate-700" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -1098,24 +1119,6 @@ export default function MasterPresensiPage() {
                 { value: 'desc', label: 'Z - A (Terbaru)' },
               ]}
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearchShift('');
-                setSearchOffice('');
-                setSearchHoliday('');
-                setFilterOrderBy('nama');
-                setFilterOrderDir('asc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button onClick={() => setShowFilter(false)}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

@@ -30,6 +30,8 @@ import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { SippmBadge } from '@/components/sippm/SippmBadge';
+import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
+import { SDG_CATALOG } from '@/lib/sippm-sdg-constants';
 import { sippmService } from '@/services/sippm.service';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { ProposalKegiatan, StatusProposal, JenisKegiatan } from '@/types/sippm.types';
@@ -70,6 +72,7 @@ export default function ProposalListPage() {
   const [selectedProdiOption, setSelectedProdiOption] = useState<any>(null);
   const [filterDosen, setFilterDosen] = useState<string>('all');
   const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
+  const [filterSdgGoal, setFilterSdgGoal] = useState<string>('all');
   const [filterOrderBy, setFilterOrderBy] = useState('created_at');
   const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
   const [exporting, setExporting] = useState(false);
@@ -84,9 +87,10 @@ export default function ProposalListPage() {
     skema_id: filterSkema !== 'all' ? Number(filterSkema) : undefined,
     program_studi_id: isLppmAdmin && filterProdi !== 'all' ? Number(filterProdi) : undefined,
     pegawai_id: isLppmAdmin && filterDosen !== 'all' ? Number(filterDosen) : undefined,
+    sdg_goal: filterSdgGoal !== 'all' ? Number(filterSdgGoal) : undefined,
     sort_by: filterOrderBy,
     sort_dir: filterOrderDir,
-  }), [search, filterJenis, filterStatus, filterPeriode, filterSkema, isLppmAdmin, filterProdi, filterDosen, filterOrderBy, filterOrderDir]);
+  }), [search, filterJenis, filterStatus, filterPeriode, filterSkema, isLppmAdmin, filterProdi, filterDosen, filterSdgGoal, filterOrderBy, filterOrderDir]);
 
   const fetchProposals = useCallback(async () => {
     if (!canRead) return;
@@ -300,6 +304,11 @@ export default function ProposalListPage() {
               <span>•</span>
               <span className="truncate max-w-[220px]">{subLabel}</span>
             </div>
+            {Array.isArray(row.sdg_goals) && row.sdg_goals.length > 0 && (
+              <div className="pt-1">
+                <SdgBadgeList goals={row.sdg_goals} compact />
+              </div>
+            )}
           </div>
         );
       },
@@ -443,14 +452,6 @@ export default function ProposalListPage() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
@@ -560,9 +561,40 @@ export default function ProposalListPage() {
       <Drawer
         open={showFilter}
         onClose={() => setShowFilter(false)}
-        title="Filter & Urutkan Proposal"
+        title="Filter & Pengurutan Proposal"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('all');
+                setFilterStatus('all');
+                setFilterPeriode('all');
+                setSelectedPeriodeOption(null);
+                setFilterSkema('all');
+                setSelectedSkemaOption(null);
+                setFilterProdi('all');
+                setSelectedProdiOption(null);
+                setFilterDosen('all');
+                setSelectedDosenOption(null);
+                setFilterSdgGoal('all');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Judul / Kode / Dosen"
             placeholder="Cari judul, kode, atau nama dosen..."
@@ -680,6 +712,22 @@ export default function ProposalListPage() {
             ]}
           />
 
+          <Select
+            label="Kontribusi SDGs (1–17)"
+            value={filterSdgGoal}
+            onChange={(val) => {
+              setFilterSdgGoal(val);
+              setPage(1);
+            }}
+            options={[
+              { value: 'all', label: 'Semua SDGs' },
+              ...SDG_CATALOG.map((sdg) => ({
+                value: String(sdg.number),
+                label: `${sdg.code} - ${sdg.name}`,
+              })),
+            ]}
+          />
+
           <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
@@ -702,38 +750,28 @@ export default function ProposalListPage() {
               value={filterOrderDir}
               onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
               options={[
-                { value: 'desc', label: 'Z - A (Turun)' },
+                { value: 'desc', label: 'Z - A (Terbaru)' },
                 { value: 'asc', label: 'A - Z (Naik)' },
               ]}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
               onClick={() => {
-                setSearch('');
-                setFilterJenis('all');
-                setFilterStatus('all');
-                setFilterPeriode('all');
-                setSelectedPeriodeOption(null);
-                setFilterSkema('all');
-                setSelectedSkemaOption(null);
-                setFilterProdi('all');
-                setSelectedProdiOption(null);
-                setFilterDosen('all');
-                setSelectedDosenOption(null);
-                setFilterOrderBy('created_at');
-                setFilterOrderDir('desc');
-                setPage(1);
                 setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
               }}
             >
-              Reset
-            </Button>
-            <Button variant="primary" onClick={() => setShowFilter(false)}>
-              Terapkan
+              Export Data Proposal (Excel)
             </Button>
           </div>
         </div>

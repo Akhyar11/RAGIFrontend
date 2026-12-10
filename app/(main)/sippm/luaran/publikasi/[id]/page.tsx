@@ -3,22 +3,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
   Check,
   CheckCircle2,
+  Clock,
   ExternalLink,
   Pencil,
   ShieldAlert,
   Trash2,
   User,
+  X,
+  XCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
+import { Textarea } from '@/components/ui/Textarea';
 import { LuaranDocumentCardList } from '@/components/sippm/LuaranDocumentSection';
+import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import {
@@ -44,6 +51,8 @@ export default function PublikasiDetailPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [verifyDecision, setVerifyDecision] = useState<'verified' | 'rejected' | null>(null);
+  const [verifyNote, setVerifyNote] = useState('');
 
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -87,6 +96,10 @@ export default function PublikasiDetailPage() {
     Boolean(item) &&
     (isLppmAdmin || (canCreate && ownPegawaiId !== null && Number(item?.pegawai_id) === ownPegawaiId));
 
+  const statusVerifikasi = item?.status_verifikasi || (item?.is_verified_lppm ? 'verified' : 'pending');
+  const isPendingSisterVerification =
+    Boolean(item) && item?.sumber_sinkronisasi === 'sister' && statusVerifikasi === 'pending';
+
   const handleDelete = async () => {
     if (!item) return;
     setDeleting(true);
@@ -105,17 +118,33 @@ export default function PublikasiDetailPage() {
     }
   };
 
-  const handleVerify = async () => {
-    if (!item) return;
+  const openVerifyModal = (decision: 'verified' | 'rejected') => {
+    setVerifyDecision(decision);
+    setVerifyNote('');
+  };
+
+  const handleConfirmVerify = async () => {
+    if (!item || !verifyDecision) return;
     setVerifying(true);
     try {
-      const res = await sippmService.verifyPublikasi(item.id, 'verified');
-      toast.success(res.message || 'Publikasi ilmiah berhasil diverifikasi.');
+      const res = await sippmService.verifyPublikasi(
+        item.id,
+        verifyDecision,
+        verifyNote.trim() || undefined
+      );
+      toast.success(
+        res.message ||
+          (verifyDecision === 'verified'
+            ? 'Publikasi ilmiah berhasil disetujui dan diverifikasi.'
+            : 'Publikasi ilmiah telah ditolak.')
+      );
+      setVerifyDecision(null);
+      setVerifyNote('');
       triggerReload();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Gagal memverifikasi publikasi ilmiah.';
+        'Gagal memproses verifikasi publikasi ilmiah.';
       toast.error(msg);
     } finally {
       setVerifying(false);
@@ -150,8 +179,12 @@ export default function PublikasiDetailPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        title="Rincian Publikasi Ilmiah"
-        description="Informasi lengkap artikel ilmiah, indeksasi, proposal tertaut, dan dokumen pelengkap."
+        title={isPendingSisterVerification ? 'Verifikasi Luaran Publikasi Ilmiah' : 'Rincian Publikasi Ilmiah'}
+        description={
+          isPendingSisterVerification
+            ? 'Silakan tinjau kelengkapan data hasil tarik SISTER di bawah ini, lalu pilih Setujui atau Tolak.'
+            : 'Informasi lengkap artikel ilmiah, indeksasi, pemetaan SDGs, proposal tertaut, dan dokumen pelengkap.'
+        }
         breadcrumbs={[
           { label: 'Portal SSO', href: '/dashboard' },
           { label: 'SIPPM', href: '/sippm' },
@@ -168,24 +201,35 @@ export default function PublikasiDetailPage() {
             >
               Kembali
             </Button>
-            {item && !item.is_verified_lppm && canVerify && (
-              <Button
-                variant="outline"
-                icon={<Check size={16} />}
-                onClick={handleVerify}
-                isLoading={verifying}
-              >
-                Verifikasi LPPM
-              </Button>
+
+            {item && statusVerifikasi === 'pending' && canVerify && (
+              <>
+                <Button
+                  variant="outline"
+                  icon={<X size={16} />}
+                  onClick={() => openVerifyModal('rejected')}
+                  className="border-rose-300 text-rose-600 hover:bg-rose-50"
+                >
+                  Tolak
+                </Button>
+                <Button
+                  variant="primary"
+                  icon={<Check size={16} />}
+                  onClick={() => openVerifyModal('verified')}
+                >
+                  Setujui
+                </Button>
+              </>
             )}
-            {canModify && item && (
+
+            {canModify && item && !isPendingSisterVerification && (
               <>
                 <Button
                   variant="primary"
                   icon={<Pencil size={16} />}
                   onClick={() => router.push(`/sippm/luaran/publikasi/${item.id}/edit`)}
                 >
-                  Edit &amp; Lengkapi Dokumen
+                  Ubah &amp; Lengkapi Dokumen
                 </Button>
                 <Button
                   variant="outline"
@@ -211,6 +255,32 @@ export default function PublikasiDetailPage() {
         </div>
       ) : (
         <>
+          {isPendingSisterVerification && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3">
+              <Clock size={18} className="text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 text-xs text-amber-900">
+                <div className="font-bold">Menunggu Verifikasi LPPM</div>
+                <p className="text-amber-800">
+                  Data publikasi ini baru ditarik dari SISTER. Mohon lakukan verifikasi (Setujui atau Tolak) terlebih dahulu sebelum data dapat diubah atau dihapus.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {statusVerifikasi === 'rejected' && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 flex items-start gap-3">
+              <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs text-rose-900">
+                <div className="font-bold">Status Verifikasi: Ditolak</div>
+                <p className="text-rose-800">
+                  {item.catatan_verifikasi
+                    ? `Catatan LPPM: ${item.catatan_verifikasi}`
+                    : 'Publikasi ini ditolak pada tahap verifikasi. Anda dapat memperbarui metadata atau melengkapi dokumen melalui tombol Ubah, maupun menghapusnya jika tidak sesuai.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="card p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="space-y-2">
@@ -233,9 +303,13 @@ export default function PublikasiDetailPage() {
               </div>
 
               <div className="shrink-0">
-                {item.is_verified_lppm ? (
+                {statusVerifikasi === 'verified' ? (
                   <Badge variant="green" className="text-2xs font-bold inline-flex items-center gap-1">
-                    <CheckCircle2 size={12} /> Terverifikasi LPPM
+                    <CheckCircle2 size={12} /> Disetujui / Terverifikasi LPPM
+                  </Badge>
+                ) : statusVerifikasi === 'rejected' ? (
+                  <Badge variant="rose" className="text-2xs font-bold inline-flex items-center gap-1">
+                    <XCircle size={12} /> Ditolak
                   </Badge>
                 ) : (
                   <Badge variant="amber" className="text-2xs font-bold">
@@ -305,6 +379,11 @@ export default function PublikasiDetailPage() {
                 </div>
               </div>
 
+              <div className="md:col-span-2 lg:col-span-3 space-y-1.5 pt-2 border-t border-slate-100">
+                <div className="text-2xs font-bold uppercase text-slate-400">Pemetaan SDGs (1–17)</div>
+                <SdgBadgeList goals={item.sdg_goals} emptyText="Belum terklasifikasi SDG" />
+              </div>
+
               {item.keterangan && (
                 <div className="md:col-span-2 lg:col-span-3 space-y-1 pt-2 border-t border-slate-100">
                   <div className="text-2xs font-bold uppercase text-slate-400">Keterangan Tambahan</div>
@@ -345,6 +424,47 @@ export default function PublikasiDetailPage() {
           />
         </>
       )}
+
+      <Modal
+        open={verifyDecision !== null}
+        onClose={() => !verifying && setVerifyDecision(null)}
+        title={verifyDecision === 'verified' ? 'Setujui Publikasi Ilmiah' : 'Tolak Verifikasi Publikasi Ilmiah'}
+        size="md"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setVerifyDecision(null)} disabled={verifying}>
+              Batal
+            </Button>
+            <Button
+              variant={verifyDecision === 'rejected' ? 'danger' : 'primary'}
+              onClick={handleConfirmVerify}
+              isLoading={verifying}
+              icon={verifyDecision === 'verified' ? <Check size={16} /> : <X size={16} />}
+            >
+              {verifyDecision === 'verified' ? 'Ya, Setujui Publikasi' : 'Ya, Tolak Publikasi'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {verifyDecision === 'verified'
+              ? 'Apakah Anda yakin data publikasi ilmiah ini sudah sesuai dan layak untuk disetujui sebagai luaran terverifikasi LPPM?'
+              : 'Apakah Anda yakin ingin menolak verifikasi publikasi ilmiah ini? Mohon tuliskan alasan atau arahan perbaikan dengan bahasa yang baik agar dosen pemilik data dapat memperbaikinya.'}
+          </p>
+          <Textarea
+            label={verifyDecision === 'rejected' ? 'Catatan Penolakan / Arahan Perbaikan (Opsional)' : 'Catatan Verifikasi (Opsional)'}
+            placeholder={
+              verifyDecision === 'rejected'
+                ? 'Contoh: Mohon lengkapi tautan DOI dan unggah naskah artikel atau LoA terlebih dahulu.'
+                : 'Contoh: Data dan bukti publikasi telah sesuai.'
+            }
+            value={verifyNote}
+            onChange={(e) => setVerifyNote(e.target.value)}
+            rows={3}
+          />
+        </div>
+      </Modal>
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}

@@ -18,6 +18,7 @@ import {
   Trash2,
   UserCheck,
   Paperclip,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -746,8 +747,33 @@ export default function CutiDanIzinKerjaPage() {
         open={showFilterCuti}
         onClose={() => setShowFilterCuti(false)}
         title="Filter & Urutkan Pengajuan Cuti"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearchCuti('');
+                setFilterJenisCuti('');
+                setFilterStatusCuti('');
+                setFilterTanggalMulaiCuti('');
+                setFilterTanggalSelesaiCuti('');
+                setFilterMinHariCuti('');
+                setFilterMaxHariCuti('');
+                setFilterOrderByCuti('tanggal_mulai');
+                setFilterOrderDirCuti('desc');
+                setPageCuti(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilterCuti(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Nama / Alasan"
             placeholder="Cari nama pegawai, alasan..."
@@ -863,29 +889,6 @@ export default function CutiDanIzinKerjaPage() {
               ]}
             />
           </div>
-
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearchCuti('');
-                setFilterJenisCuti('');
-                setFilterStatusCuti('');
-                setFilterTanggalMulaiCuti('');
-                setFilterTanggalSelesaiCuti('');
-                setFilterMinHariCuti('');
-                setFilterMaxHariCuti('');
-                setFilterOrderByCuti('tanggal_mulai');
-                setFilterOrderDirCuti('desc');
-                setPageCuti(1);
-              }}
-            >
-              Reset Filter
-            </Button>
-            <Button onClick={() => setShowFilterCuti(false)}>
-              Terapkan
-            </Button>
-          </div>
         </div>
       </Drawer>
 
@@ -894,8 +897,27 @@ export default function CutiDanIzinKerjaPage() {
         open={showFilterIzin}
         onClose={() => setShowFilterIzin(false)}
         title="Filter Izin Jam Kerja"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilterIzin}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPageIzin(1);
+                setShowFilterIzin(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             type="text"
@@ -936,7 +958,7 @@ export default function CutiDanIzinKerjaPage() {
             />
           </div>
 
-          <hr className="my-4 border-slate-200 dark:border-slate-700" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -961,23 +983,6 @@ export default function CutiDanIzinKerjaPage() {
               value={sortOrderIzin}
               onChange={(val: any) => setSortOrderIzin(val || 'desc')}
             />
-          </div>
-
-          <div className="flex items-center gap-2 justify-end">
-            <Button
-              variant="outline"
-              onClick={handleResetFilterIzin}
-            >
-              Reset Filter
-            </Button>
-            <Button
-              onClick={() => {
-                setPageIzin(1);
-                setShowFilterIzin(false);
-              }}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

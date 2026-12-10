@@ -18,6 +18,7 @@ import {
   Check,
   Upload,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -525,90 +526,80 @@ export default function SuratTugasListPage() {
         onClose={() => setIsFilterOpen(false)}
         title="Filter Data Surat Tugas"
         footer={
-          <div className="flex items-center justify-between gap-3 w-full">
-            <Button variant="outline" size="sm" onClick={handleResetFilter}>
-              Reset Filter
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
             </Button>
             <Button
-              variant="primary"
-              size="sm"
               onClick={() => {
                 setPage(1);
                 setIsFilterOpen(false);
               }}
             >
-              Terapkan
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4 text-xs sm:text-sm">
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">Pencarian</label>
-            <Input
-              placeholder="Cari kegiatan, nomor surat, tujuan, pegawai..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Pencarian"
+            placeholder="Cari kegiatan, nomor surat, tujuan, pegawai..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
 
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">Status Pengajuan</label>
+          <Select
+            label="Status Pengajuan"
+            options={statusOptions}
+            value={statusFilter}
+            onChange={(val: any) => setStatusFilter(val || '')}
+          />
+
+          <Select
+            label="Kategori Kegiatan"
+            options={kategoriOptions}
+            value={kategoriFilter}
+            onChange={(val: any) => setKategoriFilter(val || '')}
+          />
+
+          <Select
+            label="Moda Transportasi"
+            options={transportasiOptions}
+            value={transportasiFilter}
+            onChange={(val: any) => setTransportasiFilter(val || '')}
+          />
+
+          <Input
+            label="Tahun Berangkat"
+            type="number"
+            placeholder="Contoh: 2026"
+            value={tahunFilter}
+            onChange={(e) => setTahunFilter(e.target.value)}
+          />
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
-              options={statusOptions}
-              value={statusFilter}
-              onChange={(val: any) => setStatusFilter(val || '')}
+              label="Urutkan Berdasarkan"
+              options={sortOptions}
+              value={sortBy}
+              onChange={(val: any) => setSortBy(val || 'created_at')}
             />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">Kategori Kegiatan</label>
             <Select
-              options={kategoriOptions}
-              value={kategoriFilter}
-              onChange={(val: any) => setKategoriFilter(val || '')}
+              label="Arah Urutan"
+              options={sortOrderOptions}
+              value={sortOrder}
+              onChange={(val: any) => setSortOrder(val as 'asc' | 'desc')}
             />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">Moda Transportasi</label>
-            <Select
-              options={transportasiOptions}
-              value={transportasiFilter}
-              onChange={(val: any) => setTransportasiFilter(val || '')}
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">Tahun Berangkat</label>
-            <Input
-              type="number"
-              placeholder="Contoh: 2026"
-              value={tahunFilter}
-              onChange={(e) => setTahunFilter(e.target.value)}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">Urutkan Berdasarkan</label>
-              <Select
-                options={sortOptions}
-                value={sortBy}
-                onChange={(val: any) => setSortBy(val || 'created_at')}
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">Arah Urutan</label>
-              <Select
-                options={sortOrderOptions}
-                value={sortOrder}
-                onChange={(val: any) => setSortOrder(val as 'asc' | 'desc')}
-              />
-            </div>
           </div>
         </div>
       </Drawer>

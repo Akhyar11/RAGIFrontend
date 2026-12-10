@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SippmBadge } from '@/components/sippm/SippmBadge';
+import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
 import { sippmService } from '@/services/sippm.service';
 import type { ProposalKegiatan } from '@/types/sippm.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -287,6 +288,10 @@ export default function ProposalDetailPage({ params }: { params: Promise<{ id: s
         </div>
         <div className="card-body p-6">
           <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-line">{proposal.abstrak}</p>
+          <div className="mt-4 pt-4 border-t border-slate-100 space-y-1.5">
+            <div className="text-2xs font-bold uppercase text-slate-400">Kontribusi SDGs (1–17)</div>
+            <SdgBadgeList goals={proposal.sdg_goals} emptyText="Belum terklasifikasi SDG" />
+          </div>
         </div>
       </div>
 

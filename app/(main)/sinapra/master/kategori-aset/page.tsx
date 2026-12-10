@@ -226,6 +226,13 @@ export default function MasterKategoriAsetPage() {
     setSortBy('kode');
     setSortDir('asc');
     setPage(1);
+    setIsFilterOpen(false);
+  };
+
+  const handleApplyFilter = () => {
+    setPage(1);
+    setIsFilterOpen(false);
+    fetchData();
   };
 
   const columns: ColumnDef<KategoriAset>[] = [
@@ -308,13 +315,6 @@ export default function MasterKategoriAsetPage() {
         description="Pengelolaan klasifikasi aset, kelompok umur ekonomis, dan regulasi tarif penyusutan sarpras kampus"
         action={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Import Excel
-            </Button>
             <Button
               variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
@@ -435,31 +435,51 @@ export default function MasterKategoriAsetPage() {
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Filter & Urutan Data"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
-          <Input
-            label="Kode Kategori"
-            placeholder="Cari kode kategori..."
-            value={kodeFilter}
-            onChange={(e) => setKodeFilter(e.target.value)}
-          />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Kode Kategori"
+              placeholder="Cari kode..."
+              value={kodeFilter}
+              onChange={(e) => {
+                setKodeFilter(e.target.value);
+                setPage(1);
+              }}
+            />
 
-          <Input
-            label="Nama Kategori"
-            placeholder="Cari nama kategori..."
-            value={namaFilter}
-            onChange={(e) => setNamaFilter(e.target.value)}
-          />
-
-          <div>
-            <AsyncSelect
-              label="Kategori Induk"
-              placeholder="Pilih kategori induk..."
-              loadOptions={loadParentOptions}
-              value={parentFilter}
-              onChange={(val: any) => setParentFilter(val)}
+            <Input
+              label="Nama Kategori"
+              placeholder="Cari nama..."
+              value={namaFilter}
+              onChange={(e) => {
+                setNamaFilter(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
+
+          <AsyncSelect
+            label="Kategori Induk"
+            placeholder="Pilih kategori induk..."
+            loadOptions={loadParentOptions}
+            value={parentFilter}
+            onChange={(val: any) => setParentFilter(val)}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <Input
@@ -478,12 +498,14 @@ export default function MasterKategoriAsetPage() {
             />
           </div>
 
+          <hr className="border-t border-slate-200 my-2" />
+
           {/* Sorting 1:1 Seluruh Kolom Informasi Tabel */}
           <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Urut Berdasarkan"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(val) => setSortBy(String(val))}
               options={[
                 { value: 'kode', label: 'Kode Kategori' },
                 { value: 'nama', label: 'Nama Kategori' },
@@ -493,9 +515,9 @@ export default function MasterKategoriAsetPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={sortDir}
-              onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setSortDir(val as 'asc' | 'desc')}
               options={[
                 { value: 'asc', label: 'Menaik (A-Z)' },
                 { value: 'desc', label: 'Menurun (Z-A)' },
@@ -503,27 +525,17 @@ export default function MasterKategoriAsetPage() {
             />
           </div>
 
-          <hr className="border-slate-200" />
-
-          <div className="flex items-center justify-between gap-2 pt-2">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              size="sm"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
-            >
-              Reset Filter
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
               onClick={() => {
-                setPage(1);
                 setIsFilterOpen(false);
-                fetchData();
+                setIsImportOpen(true);
               }}
             >
-              Terapkan Filter
+              Import Excel
             </Button>
           </div>
         </div>

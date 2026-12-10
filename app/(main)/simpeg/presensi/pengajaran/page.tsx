@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarClock, Filter, Plus, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarClock, Filter, Plus, RotateCcw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -137,6 +137,18 @@ export default function PresensiPengajaranPage() {
       setIsLoading(false);
     }
   }, [canRead, meta.current_page, meta.per_page, period, resetCutoffForm, search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = searchDraft.trim();
+      setSearch((prev) => {
+        if (prev === next) return prev;
+        setMeta((current) => ({ ...current, current_page: 1 }));
+        return next;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchDraft]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -436,13 +448,17 @@ export default function PresensiPengajaranPage() {
         onClose={() => setShowFilter(false)}
         title="Filter Monitoring Pengajaran"
         footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={resetFilter}>Reset</Button>
-            <Button onClick={applyFilter}>Terapkan</Button>
+          <div className="flex justify-between gap-3">
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={resetFilter}>
+              Reset
+            </Button>
+            <Button onClick={applyFilter}>
+              Terapkan Filter
+            </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             type="month"
             label="Periode"

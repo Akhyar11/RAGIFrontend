@@ -36,6 +36,8 @@ import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
+import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
+import { SDG_CATALOG } from '@/lib/sippm-sdg-constants';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
@@ -103,6 +105,8 @@ export default function HkiRegistryPage() {
   const [appliedSumber, setAppliedSumber] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
   const [appliedTahun, setAppliedTahun] = useState('');
+  const [filterSdgGoal, setFilterSdgGoal] = useState('');
+  const [appliedSdgGoal, setAppliedSdgGoal] = useState('');
   const [filterDosenId, setFilterDosenId] = useState('');
   const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
   const [appliedDosenId, setAppliedDosenId] = useState('');
@@ -144,10 +148,11 @@ export default function HkiRegistryPage() {
     is_verified_lppm: appliedVerified || undefined,
     sumber_sinkronisasi: appliedSumber || undefined,
     tahun: appliedTahun || undefined,
+    sdg_goal: appliedSdgGoal ? Number(appliedSdgGoal) : undefined,
     pegawai_id: canSyncAllSister && appliedDosenId ? appliedDosenId : undefined,
     sort_by: appliedOrderBy,
     sort_order: appliedOrderDir,
-  }), [appliedSearch, appliedJenisLuaran, appliedVerified, appliedSumber, appliedTahun, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
+  }), [appliedSearch, appliedJenisLuaran, appliedVerified, appliedSumber, appliedTahun, appliedSdgGoal, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
 
   const loadDosenOptions = useCallback(async (q: string) => {
     try {
@@ -219,6 +224,14 @@ export default function HkiRegistryPage() {
   }, [canRead, page, limit, buildHkiFilterParams]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     fetchHki();
   }, [fetchHki]);
 
@@ -229,6 +242,7 @@ export default function HkiRegistryPage() {
     setAppliedVerified(filterVerified);
     setAppliedSumber(filterSumber);
     setAppliedTahun(filterTahun);
+    setAppliedSdgGoal(filterSdgGoal);
     setAppliedDosenId(filterDosenId);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
@@ -248,6 +262,8 @@ export default function HkiRegistryPage() {
     setAppliedSumber('');
     setFilterTahun('');
     setAppliedTahun('');
+    setFilterSdgGoal('');
+    setAppliedSdgGoal('');
     setFilterDosenId('');
     setSelectedDosenOption(null);
     setAppliedDosenId('');
@@ -369,6 +385,11 @@ export default function HkiRegistryPage() {
                 )}
               </div>
             )}
+            {Array.isArray(item.sdg_goals) && item.sdg_goals.length > 0 && (
+              <div className="pt-0.5">
+                <SdgBadgeList goals={item.sdg_goals} compact />
+              </div>
+            )}
           </div>
         );
       },
@@ -435,48 +456,50 @@ export default function HkiRegistryPage() {
       label: 'Aksi',
       align: 'right',
       render: (item: HkiDanBuku) => {
-        const isPending = !item.is_verified_lppm && item.status_verifikasi !== 'rejected';
+        const statusVerifikasi = item.status_verifikasi || (item.is_verified_lppm ? 'verified' : 'pending');
+        const isPendingSister = item.sumber_sinkronisasi === 'sister' && statusVerifikasi === 'pending';
         const allowModify = canManageItem(item);
+
+        const menuItems = isPendingSister
+          ? [
+              canVerify
+                ? {
+                    label: 'Verifikasi HKI / Paten',
+                    icon: <CheckCircle2 size={14} />,
+                    onClick: () => router.push(`/sippm/luaran/hki/${item.id}`),
+                  }
+                : {
+                    label: 'Lihat',
+                    icon: <Eye size={14} />,
+                    onClick: () => router.push(`/sippm/luaran/hki/${item.id}`),
+                  },
+            ]
+          : [
+              {
+                label: 'Lihat',
+                icon: <Eye size={14} />,
+                onClick: () => router.push(`/sippm/luaran/hki/${item.id}`),
+              },
+              ...(allowModify
+                ? [
+                    {
+                      label: 'Ubah',
+                      icon: <Pencil size={14} />,
+                      onClick: () => router.push(`/sippm/luaran/hki/${item.id}/edit`),
+                    },
+                    {
+                      label: 'Hapus',
+                      icon: <Trash2 size={14} />,
+                      variant: 'danger' as const,
+                      onClick: () => setDeleteTarget(item),
+                    },
+                  ]
+                : []),
+            ];
+
         return (
           <div className="flex justify-end">
-            <DropdownMenu
-              items={[
-                {
-                  label: 'Lihat',
-                  icon: <Eye size={14} />,
-                  onClick: () => router.push(`/sippm/luaran/hki/${item.id}`),
-                },
-                ...(allowModify
-                  ? [
-                      {
-                        label: 'Edit',
-                        icon: <Pencil size={14} />,
-                        onClick: () => router.push(`/sippm/luaran/hki/${item.id}/edit`),
-                      },
-                      {
-                        label: 'Hapus',
-                        icon: <Trash2 size={14} />,
-                        variant: 'danger' as const,
-                        onClick: () => setDeleteTarget(item),
-                      },
-                    ]
-                  : []),
-                ...(isPending && canVerify
-                  ? [
-                      {
-                        label: 'Setujui Verifikasi HKI',
-                        icon: <Check size={14} className="text-emerald-600" />,
-                        onClick: () => handleVerify(item.id, 'verified'),
-                      },
-                      {
-                        label: 'Tolak Verifikasi HKI',
-                        icon: <X size={14} className="text-rose-600" />,
-                        onClick: () => handleVerify(item.id, 'rejected'),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            <DropdownMenu items={menuItems} />
           </div>
         );
       },
@@ -525,14 +548,6 @@ export default function HkiRegistryPage() {
             )}
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
@@ -569,9 +584,23 @@ export default function HkiRegistryPage() {
       <Drawer
         open={showFilter}
         onClose={() => setShowFilter(false)}
-        title="Filter & Urutkan HKI & Paten"
+        title="Filter & Pengurutan HKI & Paten"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Judul / No. Pencatatan / Penerbit / Pengusul"
             placeholder="Ketik judul HKI, nomor sertifikat/ISBN, atau nama dosen..."
@@ -616,8 +645,9 @@ export default function HkiRegistryPage() {
               onChange={(val) => setFilterVerified(val)}
               options={[
                 { value: '', label: 'Semua Status' },
-                { value: 'verified', label: 'Terverifikasi LPPM' },
-                { value: 'pending', label: 'Menunggu Validasi' },
+                { value: 'verified', label: 'Disetujui / Terverifikasi' },
+                { value: 'pending', label: 'Menunggu Verifikasi' },
+                { value: 'rejected', label: 'Ditolak' },
               ]}
             />
 
@@ -633,14 +663,29 @@ export default function HkiRegistryPage() {
             />
           </div>
 
-          <Input
-            label="Tahun Pencatatan / Terbit"
-            placeholder="Contoh: 2025 atau 2026"
-            value={filterTahun}
-            onChange={(e) => setFilterTahun(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Tahun Pencatatan / Terbit"
+              placeholder="Contoh: 2025 atau 2026"
+              value={filterTahun}
+              onChange={(e) => setFilterTahun(e.target.value)}
+            />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+            <Select
+              label="Kontribusi SDGs (1–17)"
+              value={filterSdgGoal}
+              onChange={(val) => setFilterSdgGoal(val)}
+              options={[
+                { value: '', label: 'Semua SDGs' },
+                ...SDG_CATALOG.map((sdg) => ({
+                  value: String(sdg.number),
+                  label: `${sdg.code} - ${sdg.name}`,
+                })),
+              ]}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -670,20 +715,22 @@ export default function HkiRegistryPage() {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
             >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              icon={<Filter size={14} />}
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
+              Export Data HKI &amp; Paten (Excel)
             </Button>
           </div>
         </div>

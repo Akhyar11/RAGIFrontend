@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -56,9 +56,16 @@ interface PageProps {
 export default function KelolaTryoutPage({ params }: PageProps) {
   const { quizId } = use(params);
   const id = Number(quizId);
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { hasPermission, hasRole, isDosen } = useAuth();
   const canManage = isDosen || hasRole('dosen_pengajar') || hasPermission('siakad.kelas.manage');
+
+  useEffect(() => {
+    if (!canManage && Number.isFinite(id)) {
+      router.replace(`/lms/0/quiz/${id}`);
+    }
+  }, [canManage, id, router]);
 
   const initialTab: KelolaTab = isValidTab(searchParams.get('tab')) ? (searchParams.get('tab') as KelolaTab) : 'soal';
   const [activeTab, setActiveTab] = useState<KelolaTab>(initialTab);
@@ -76,7 +83,7 @@ export default function KelolaTryoutPage({ params }: PageProps) {
   const canExportHasil = hasPermission('siakad.nilai.manage');
 
   const fetchManage = useCallback(async () => {
-    if (!Number.isFinite(id)) return;
+    if (!Number.isFinite(id) || !canManage) return;
     setLoading(true);
     try {
       const res = await lmsService.getQuizManage(id);
@@ -108,7 +115,7 @@ export default function KelolaTryoutPage({ params }: PageProps) {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, canManage]);
 
   useEffect(() => {
     fetchManage();

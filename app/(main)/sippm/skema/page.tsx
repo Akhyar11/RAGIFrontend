@@ -345,8 +345,31 @@ export default function MasterSkemaPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Skema Kegiatan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('');
+                setFilterSumberDana('');
+                setFilterStatus('');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Skema / Kode"
             placeholder="Cari skema atau kode..."
@@ -401,7 +424,7 @@ export default function MasterSkemaPage() {
             ]}
           />
 
-          <hr className="my-2" />
+          <hr className="border-t border-slate-200 my-2" />
 
           {/* Grid 2 Kolom Sorting */}
           <div className="grid grid-cols-2 gap-4">
@@ -429,28 +452,6 @@ export default function MasterSkemaPage() {
                 { value: 'asc', label: 'Maju (ASC)' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={() => {
-                setSearch('');
-                setFilterJenis('');
-                setFilterSumberDana('');
-                setFilterStatus('');
-                setFilterOrderBy('created_at');
-                setFilterOrderDir('desc');
-                setPage(1);
-                setShowFilter(false);
-              }}
-            >
-              Reset
-            </Button>
-            <Button variant="primary" onClick={() => setShowFilter(false)}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

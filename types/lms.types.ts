@@ -471,6 +471,7 @@ export interface LmsPertemuanItem {
   jam_mulai?: string | null;
   jam_selesai?: string | null;
   status_pertemuan?: PertemuanStatus;
+  status_presensi_saya?: string | null;
   jenis_kegiatan?: JenisKegiatan | null;
   jenis_kegiatan_label?: string | null;
   /** ID master sinapra_ruangan (relasi, bukan teks bebas). */
@@ -609,11 +610,49 @@ export interface LmsSesiPresensiAktifItem {
   waktu_absen?: string | null;
 }
 
+export interface LmsRpsMingguanInfo {
+  id: number;
+  rps_id: number;
+  kode_rps?: string | null;
+  status_rps?: string | null;
+  minggu_ke: number;
+  jenis_pertemuan?: string | null;
+  kemampuan_akhir?: string | null;
+  bahan_kajian?: string | null;
+  topik_materi?: string | null;
+  sub_topik_materi?: string | null;
+  bentuk_metode?: string | null;
+  estimasi_waktu?: string | null;
+  pengalaman_belajar?: string | null;
+  penugasan_mahasiswa?: string | null;
+  indikator_penilaian?: string | null;
+  bobot_penilaian?: number | null;
+  sub_cpmk?: {
+    id: number;
+    kode?: string | null;
+    deskripsi?: string | null;
+    cpmk_kode?: string | null;
+    cpmk_deskripsi?: string | null;
+  } | null;
+}
+
+export interface LmsMasterReferensiItem {
+  id: number;
+  tipe: string;
+  modul?: string;
+  kode?: string | null;
+  nama: string;
+  urutan?: number;
+  is_active: boolean;
+}
+
 export interface LmsPertemuanDetail {
   pertemuan: LmsPertemuanItem;
   viewer_context?: LmsViewerContext;
   /** Fallback isian form jurnal/presensi dari plotting kelas. */
   plotting?: LmsPlottingPertemuan | null;
+  rps_mingguan?: LmsRpsMingguanInfo | null;
+  master_referensi?: LmsMasterReferensiItem[];
   materi_list: LmsMateriItem[];
   tugas_list: LmsTugasItem[];
   quiz_list: LmsQuizItem[];
@@ -703,6 +742,17 @@ export interface LmsQuizItem {
   is_archived: boolean;
   kode_akses?: string | null;
   soal_count?: number;
+  my_attempt_count?: number;
+  sisa_attempt?: number;
+  my_latest_attempt?: {
+    id: number;
+    attempt_ke: number;
+    status: string;
+    dimulai_at?: string | null;
+    disubmit_at?: string | null;
+    nilai_akhir?: number | null;
+    butuh_penilaian_manual?: boolean;
+  } | null;
   tryout_peserta_count?: number;
   kolaborator_dosen_ids?: number[];
   kolaborators?: LmsQuizKolaborator[];
@@ -733,6 +783,14 @@ export interface LmsQuizBatch {
   batch_size: number;
   total_soal: number;
   total_pages: number;
+  dimulai_at?: string | null;
+  berakhir_at?: string | null;
+  sisa_detik?: number | null;
+  saved_answers?: Array<{
+    quiz_soal_id: number;
+    bank_opsi_id?: number | null;
+    jawaban_teks?: string | null;
+  }>;
   data: LmsQuizBatchSoal[];
 }
 

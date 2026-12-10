@@ -158,7 +158,10 @@ export default function QuizManagePanel({ quizId, onChanged }: QuizManagePanelPr
             label="Lampirkan Soal dari Bank Soal"
             placeholder="Cari soal bank soal..."
             value={selectedBankSoal}
-            onChange={(val) => setSelectedBankSoal(val ? String(val) : '')}
+            onChange={(val: any) => {
+              const extracted = val && typeof val === 'object' && 'value' in val ? val.value : val;
+              setSelectedBankSoal(extracted ? String(extracted) : '');
+            }}
             loadOptions={async (input) => {
               try {
                 const res: any = await siakadService.getSoalList({ search: input, per_page: 20 } as any);

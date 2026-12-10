@@ -10,6 +10,7 @@ import {
   Trash2,
   Calendar,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -315,19 +316,39 @@ export default function KebijakanPedomanListPage() {
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Filter Kebijakan & Pedoman"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4 p-4 text-xs">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nomor surat, judul, pejabat, keterangan..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Select
             label="Kategori Kebijakan"
             value={kategoriFilter}
-            onChange={(e) => setKategoriFilter(e.target.value)}
+            onChange={(val) => {
+              setKategoriFilter(String(val || ''));
+              setPage(1);
+            }}
             options={[
               { value: '', label: 'Semua Kategori' },
               ...masters.map((m) => ({
@@ -340,7 +361,10 @@ export default function KebijakanPedomanListPage() {
           <Select
             label="Status Keberlakuan"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(val) => {
+              setStatusFilter(String(val || ''));
+              setPage(1);
+            }}
             options={[
               { value: '', label: 'Semua Status' },
               { value: 'true', label: 'Aktif' },
@@ -356,11 +380,13 @@ export default function KebijakanPedomanListPage() {
             onChange={(e) => setTahunFilter(e.target.value)}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(val) => setSortBy(String(val || 'created_at'))}
               options={[
                 { value: 'created_at', label: 'Waktu Input' },
                 { value: 'tanggal_penetapan', label: 'Tgl Penetapan' },
@@ -372,29 +398,12 @@ export default function KebijakanPedomanListPage() {
             <Select
               label="Arah Urutan"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+              onChange={(val) => setSortOrder((val as 'asc' | 'desc') || 'desc')}
               options={[
                 { value: 'desc', label: 'Menurun (Z-A / Baru)' },
                 { value: 'asc', label: 'Menaik (A-Z / Lama)' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center gap-2 pt-4 border-t border-slate-200">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={handleResetFilter}
-            >
-              Reset Filter
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1 bg-[var(--module-primary)] text-white hover:opacity-90"
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
-            </Button>
           </div>
         </div>
       </Drawer>

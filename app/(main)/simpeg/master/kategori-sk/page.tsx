@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, Plus, Filter, Edit2, Trash2, ArrowLeft, ExternalLink } from 'lucide-react';
+import { FileText, Plus, Filter, Edit2, Trash2, ArrowLeft, ExternalLink, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -304,13 +304,42 @@ export default function MasterKategoriSkPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Kategori SK"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterStatus('');
+                setFilterOrderBy('urutan');
+                setFilterOrderDir('asc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setShowFilter(false);
+                setPage(1);
+                loadData();
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Kata Kunci"
             placeholder="Cari nama atau kode SK..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Select
@@ -348,30 +377,6 @@ export default function MasterKategoriSkPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterStatus('');
-                setFilterOrderBy('urutan');
-                setFilterOrderDir('asc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setShowFilter(false);
-                setPage(1);
-                loadData();
-              }}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

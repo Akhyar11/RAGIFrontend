@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Alert } from '@/components/ui/Alert';
@@ -58,6 +59,8 @@ import {
   Upload,
   Play,
   X,
+  Filter,
+  RotateCcw,
   Pencil,
   Plus,
   Download,
@@ -100,7 +103,7 @@ interface PageProps {
   }>;
 }
 
-type DosenTab = 'pertemuan' | 'rekap' | 'forum' | 'setting';
+type DosenTab = 'pertemuan' | 'mahasiswa' | 'rekap' | 'forum' | 'setting';
 type MhsTab = 'pertemuan' | 'forum' | 'tryout' | 'ketercapaian';
 type ActiveTab = DosenTab | MhsTab;
 
@@ -148,12 +151,15 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
     ? viewerContext.viewer_mode === 'mahasiswa'
     : !isDosen && !isPengelolaReadOnly;
 
+  const validTabs: ActiveTab[] = ['pertemuan', 'mahasiswa', 'rekap', 'forum', 'setting', 'tryout', 'ketercapaian'];
   const initialTab: ActiveTab = (searchParams.get('tab') as ActiveTab) || 'pertemuan';
   const [activeTab, setActiveTab] = useState<ActiveTab>(
-    ['pertemuan', 'rekap', 'forum', 'setting', 'tryout', 'ketercapaian'].includes(initialTab)
+    validTabs.includes(initialTab)
       ? initialTab
       : 'pertemuan'
   );
+  const [mahasiswaSearch, setMahasiswaSearch] = useState('');
+  const [showMahasiswaFilter, setShowMahasiswaFilter] = useState(false);
   const [matrix, setMatrix] = useState<LmsRekapMatrix | null>(null);
   const [matrixLoading, setMatrixLoading] = useState(false);
   const [ketercapaian, setKetercapaian] = useState<LmsKetercapaian | null>(null);
@@ -327,7 +333,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
   }, [fetchOverview, fetchMetodeOptions]);
 
   useEffect(() => {
-    if (activeTab === 'rekap' && isDosen) fetchMatrix();
+    if ((activeTab === 'rekap' || activeTab === 'mahasiswa') && isDosen) fetchMatrix();
     if (activeTab === 'ketercapaian' && isMahasiswa) fetchKetercapaian();
     if (activeTab === 'tryout' && isMahasiswa) fetchTryoutRingkas();
   }, [activeTab, fetchMatrix, fetchKetercapaian, fetchTryoutRingkas, isDosen, isMahasiswa]);
@@ -421,7 +427,71 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       case 'selesai':
         return <Badge variant="green">Selesai</Badge>;
       case 'berlangsung':
-        return (
+        const filteredMahasiswaRows = matrixRows.filter((row: any) => {
+    const q = mahasiswaSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(row.nim || '').toLowerCase().includes(q) ||
+      String(row.nama_lengkap || '').toLowerCase().includes(q)
+    );
+  });
+
+  const mahasiswaColumns: ColumnDef<any>[] = [
+    {
+      key: 'no',
+      label: 'NO',
+      align: 'center',
+      render: (_row, idx) => <span className="text-xs text-slate-500">{idx + 1}</span>,
+    },
+    {
+      key: 'nim',
+      label: 'NIM',
+      render: (row) => <span className="font-mono text-xs font-semibold text-slate-700">{row.nim}</span>,
+    },
+    {
+      key: 'nama_lengkap',
+      label: 'NAMA MAHASISWA',
+      render: (row) => <span className="text-xs font-bold text-slate-800">{row.nama_lengkap}</span>,
+    },
+    {
+      key: 'kehadiran',
+      label: 'KEHADIRAN (H / S / I / A)',
+      align: 'center',
+      render: (row) => (
+        <span className="text-2xs text-slate-600 font-medium">
+          {row.hadir ?? 0}H / {row.sakit ?? 0}S / {row.izin ?? 0}I / {row.alfa ?? 0}A
+        </span>
+      ),
+    },
+    {
+      key: 'persen',
+      label: '% HADIR',
+      align: 'center',
+      render: (row) => (
+        <span className="text-xs font-bold text-slate-800">
+          {row.persentase_kehadiran ?? row.persen_kehadiran ?? row.persentase ?? 0}%
+        </span>
+      ),
+    },
+    {
+      key: 'syarat',
+      label: 'STATUS UJIAN',
+      align: 'center',
+      render: (row) => {
+        const ok = row.is_memenuhi_syarat ?? row.memenuhi_syarat ?? false;
+        return <Badge variant={ok ? 'green' : 'red'}>{ok ? 'Memenuhi' : 'Kurang'}</Badge>;
+      },
+    },
+  ];
+
+  const mahasiswaMeta: PaginationMeta = {
+    current_page: 1,
+    last_page: 1,
+    per_page: filteredMahasiswaRows.length || 50,
+    total: filteredMahasiswaRows.length || 0,
+  };
+
+  return (
           <Badge style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}>
             Berlangsung
           </Badge>
@@ -495,6 +565,70 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
     last_page: 1,
     per_page: matrixRows.length || 50,
     total: matrixRows.length || 0,
+  };
+
+  const filteredMahasiswaRows = matrixRows.filter((row: any) => {
+    const q = mahasiswaSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(row.nim || '').toLowerCase().includes(q) ||
+      String(row.nama_lengkap || '').toLowerCase().includes(q)
+    );
+  });
+
+  const mahasiswaColumns: ColumnDef<any>[] = [
+    {
+      key: 'no',
+      label: 'NO',
+      align: 'center',
+      render: (_row, idx) => <span className="text-xs text-slate-500">{idx + 1}</span>,
+    },
+    {
+      key: 'nim',
+      label: 'NIM',
+      render: (row) => <span className="font-mono text-xs font-semibold text-slate-700">{row.nim}</span>,
+    },
+    {
+      key: 'nama_lengkap',
+      label: 'NAMA MAHASISWA',
+      render: (row) => <span className="text-xs font-bold text-slate-800">{row.nama_lengkap}</span>,
+    },
+    {
+      key: 'kehadiran',
+      label: 'KEHADIRAN (H / S / I / A)',
+      align: 'center',
+      render: (row) => (
+        <span className="text-2xs text-slate-600 font-medium">
+          {row.hadir ?? 0}H / {row.sakit ?? 0}S / {row.izin ?? 0}I / {row.alfa ?? 0}A
+        </span>
+      ),
+    },
+    {
+      key: 'persen',
+      label: '% HADIR',
+      align: 'center',
+      render: (row) => (
+        <span className="text-xs font-bold text-slate-800">
+          {row.persentase_kehadiran ?? row.persen_kehadiran ?? row.persentase ?? 0}%
+        </span>
+      ),
+    },
+    {
+      key: 'syarat',
+      label: 'STATUS UJIAN',
+      align: 'center',
+      render: (row) => {
+        const ok = row.is_memenuhi_syarat ?? row.memenuhi_syarat ?? false;
+        return <Badge variant={ok ? 'green' : 'red'}>{ok ? 'Memenuhi' : 'Kurang'}</Badge>;
+      },
+    },
+  ];
+
+  const mahasiswaMeta: PaginationMeta = {
+    current_page: 1,
+    last_page: 1,
+    per_page: filteredMahasiswaRows.length || 50,
+    total: filteredMahasiswaRows.length || 0,
   };
 
   return (
@@ -572,7 +706,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       )}
 
       {/* Progress Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMahasiswa ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4`}>
         <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Progres Perkuliahan</span>
@@ -599,27 +733,44 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Mahasiswa Terdaftar</span>
-            <Award size={16} className="text-emerald-600" />
+        {isMahasiswa ? (
+          <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>Kehadiran Saya</span>
+              <ShieldCheck size={16} className="text-emerald-600" />
+            </div>
+            <div className="text-xl font-bold text-slate-800">
+              {(overview?.pertemuan_list || []).filter((p) => p.status_presensi_saya === 'hadir').length} Hadir
+            </div>
+            <div className="text-2xs text-slate-400">
+              Dari {(overview?.pertemuan_list || []).filter((p) => p.status_pertemuan !== 'belum').length} pertemuan berjalan/selesai
+            </div>
           </div>
-          <div className="text-xl font-bold text-slate-800">
-            {overview?.statistik.total_mahasiswa_krs || 0} Mahasiswa
-          </div>
-          <div className="text-2xs text-slate-400">Terdaftar resmi via KRS Aktif</div>
-        </div>
+        ) : (
+          <>
+            <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Mahasiswa Terdaftar</span>
+                <Award size={16} className="text-emerald-600" />
+              </div>
+              <div className="text-xl font-bold text-slate-800">
+                {overview?.statistik.total_mahasiswa_krs || 0} Mahasiswa
+              </div>
+              <div className="text-2xs text-slate-400">Terdaftar resmi via KRS Aktif</div>
+            </div>
 
-        <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Permohonan Izin Pending</span>
-            <AlertCircle size={16} className="text-amber-500" />
-          </div>
-          <div className="text-xl font-bold text-slate-800">
-            {overview?.statistik.total_izin_pending || 0} Surat
-          </div>
-          <div className="text-2xs text-slate-400">Menunggu persetujuan dosen</div>
-        </div>
+            <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Permohonan Izin Pending</span>
+                <AlertCircle size={16} className="text-amber-500" />
+              </div>
+              <div className="text-xl font-bold text-slate-800">
+                {overview?.statistik.total_izin_pending || 0} Surat
+              </div>
+              <div className="text-2xs text-slate-400">Menunggu persetujuan dosen</div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Info capaian OBE */}
@@ -642,10 +793,11 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       {/* Tab Menu */}
       <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
         {tabBtn('pertemuan', 'Perkuliahan', <Calendar size={16} />)}
+        {isDosen && tabBtn('mahasiswa', 'Daftar Mahasiswa', <Users size={16} />)}
         {isDosen && tabBtn('rekap', 'Rekap Presensi', <ShieldCheck size={16} />)}
         {tabBtn('forum', 'Forum Diskusi', <MessagesSquare size={16} />)}
         {canConfigureKelas && tabBtn('setting', 'Pengaturan', <Settings size={16} />)}
-        {isMahasiswa && tabBtn('tryout', 'Tryout', <ListChecks size={16} />)}
+        {isMahasiswa && tabBtn('tryout', 'Mini Quiz', <ListChecks size={16} />)}
         {isMahasiswa && tabBtn('ketercapaian', 'Ketercapaian MK', <Target size={16} />)}
       </div>
 
@@ -724,6 +876,21 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                           {p.materi || `Sesi Pertemuan Ke-${p.pertemuan_ke}`}
                         </h4>
                         {getStatusBadge(p.status_pertemuan)}
+                        {isMahasiswa && (
+                          p.status_presensi_saya === 'hadir' ? (
+                            <Badge variant="green">Hadir</Badge>
+                          ) : p.status_presensi_saya === 'izin' ? (
+                            <Badge variant="blue">Izin</Badge>
+                          ) : p.status_presensi_saya === 'sakit' ? (
+                            <Badge variant="amber">Sakit</Badge>
+                          ) : p.status_presensi_saya === 'alfa' ? (
+                            <Badge variant="red">Alfa</Badge>
+                          ) : p.status_pertemuan === 'selesai' ? (
+                            <Badge variant="gray">Tidak Hadir</Badge>
+                          ) : p.status_pertemuan === 'berlangsung' ? (
+                            <Badge variant="amber">Belum Presensi</Badge>
+                          ) : null
+                        )}
                         {p.is_token_active && (
                           <span className="inline-flex items-center gap-2 text-2xs font-semibold bg-emerald-50 text-emerald-700 p-2 rounded-full border border-emerald-200">
                             <QrCode size={16} /> Token Aktif: {p.token_absensi}
@@ -793,6 +960,72 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Tab: Daftar Mahasiswa (dosen / pengelola) */}
+      {activeTab === 'mahasiswa' && isDosen && (
+        <div className="space-y-4">
+          <div className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="text-xs font-bold text-slate-800">
+                Daftar Mahasiswa Peserta Kelas ({matrixRows.length} Mahasiswa)
+              </h3>
+              <p className="text-2xs text-slate-500">
+                Mahasiswa resmi yang mengambil kelas ini melalui KRS aktif.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              icon={<Filter size={16} />}
+              onClick={() => setShowMahasiswaFilter(true)}
+            >
+              Filter
+            </Button>
+          </div>
+
+          <Drawer
+            open={showMahasiswaFilter}
+            onClose={() => setShowMahasiswaFilter(false)}
+            title="Filter Daftar Mahasiswa"
+            footer={
+              <div className="grid grid-cols-2 gap-2 w-full">
+                <Button
+                  variant="outline"
+                  icon={<RotateCcw size={16} />}
+                  onClick={() => {
+                    setMahasiswaSearch('');
+                    setShowMahasiswaFilter(false);
+                  }}
+                >
+                  Reset
+                </Button>
+                <Button onClick={() => setShowMahasiswaFilter(false)}>Terapkan</Button>
+              </div>
+            }
+          >
+            <div className="space-y-4">
+              <Input
+                label="Cari NIM atau Nama Mahasiswa"
+                placeholder="Ketik NIM atau nama..."
+                value={mahasiswaSearch}
+                onChange={(e) => setMahasiswaSearch(e.target.value)}
+              />
+            </div>
+          </Drawer>
+
+          {matrixLoading ? (
+            <p className="text-xs text-slate-500">Memuat daftar mahasiswa...</p>
+          ) : (
+            <DataTable
+              columns={mahasiswaColumns}
+              data={filteredMahasiswaRows}
+              meta={mahasiswaMeta}
+              onPageChange={() => {}}
+              emptyMessage="Belum ada mahasiswa terdaftar pada kelas ini."
+            />
+          )}
         </div>
       )}
 
@@ -958,25 +1191,89 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
         />
       )}
 
-      {/* Tab: Tryout (mahasiswa) — ringkas + link agregat */}
+      {/* Tab: Mini Quiz (mahasiswa) — ringkas + link agregat */}
       {activeTab === 'tryout' && isMahasiswa && (
         <div className="space-y-4">
           <div className="flex justify-end">
             <Link href={`/lms/tryout?kelas_id=${kelasId}`}>
               <Button size="sm" variant="outline" icon={<ListChecks size={16} />}>
-                Semua Tryout Kelas Ini
+                Semua Mini Quiz Kelas Ini
               </Button>
             </Link>
           </div>
           {tryoutLoading ? (
-            <p className="text-xs text-slate-500">Memuat tryout...</p>
+            <p className="text-xs text-slate-500">Memuat mini quiz...</p>
           ) : tryoutList.length === 0 ? (
-            <EmptyState title="Belum ada tryout" description="Belum ada paket latihan untuk kelas ini." />
+            <EmptyState title="Belum ada mini quiz" description="Belum ada paket mini quiz untuk kelas ini." />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {tryoutList.map((t) => {
                 const terbuka = t.is_published && isJendelaTerbuka(t.dibuka_at, t.ditutup_at);
-                return (
+                const filteredMahasiswaRows = matrixRows.filter((row: any) => {
+    const q = mahasiswaSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(row.nim || '').toLowerCase().includes(q) ||
+      String(row.nama_lengkap || '').toLowerCase().includes(q)
+    );
+  });
+
+  const mahasiswaColumns: ColumnDef<any>[] = [
+    {
+      key: 'no',
+      label: 'NO',
+      align: 'center',
+      render: (_row, idx) => <span className="text-xs text-slate-500">{idx + 1}</span>,
+    },
+    {
+      key: 'nim',
+      label: 'NIM',
+      render: (row) => <span className="font-mono text-xs font-semibold text-slate-700">{row.nim}</span>,
+    },
+    {
+      key: 'nama_lengkap',
+      label: 'NAMA MAHASISWA',
+      render: (row) => <span className="text-xs font-bold text-slate-800">{row.nama_lengkap}</span>,
+    },
+    {
+      key: 'kehadiran',
+      label: 'KEHADIRAN (H / S / I / A)',
+      align: 'center',
+      render: (row) => (
+        <span className="text-2xs text-slate-600 font-medium">
+          {row.hadir ?? 0}H / {row.sakit ?? 0}S / {row.izin ?? 0}I / {row.alfa ?? 0}A
+        </span>
+      ),
+    },
+    {
+      key: 'persen',
+      label: '% HADIR',
+      align: 'center',
+      render: (row) => (
+        <span className="text-xs font-bold text-slate-800">
+          {row.persentase_kehadiran ?? row.persen_kehadiran ?? row.persentase ?? 0}%
+        </span>
+      ),
+    },
+    {
+      key: 'syarat',
+      label: 'STATUS UJIAN',
+      align: 'center',
+      render: (row) => {
+        const ok = row.is_memenuhi_syarat ?? row.memenuhi_syarat ?? false;
+        return <Badge variant={ok ? 'green' : 'red'}>{ok ? 'Memenuhi' : 'Kurang'}</Badge>;
+      },
+    },
+  ];
+
+  const mahasiswaMeta: PaginationMeta = {
+    current_page: 1,
+    last_page: 1,
+    per_page: filteredMahasiswaRows.length || 50,
+    total: filteredMahasiswaRows.length || 0,
+  };
+
+  return (
                 <div key={t.id} className="p-4 bg-white rounded-xl border border-slate-200/80 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <h5 className="text-xs font-bold text-slate-900">{t.judul}</h5>
@@ -996,7 +1293,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                   </div>
                   {!terbuka ? (
                     <p className="text-2xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                      {!t.is_published ? 'Tryout belum dipublish oleh dosen.' : jendelaTertutupPesan(t.dibuka_at, t.ditutup_at)}
+                      {!t.is_published ? 'Mini quiz belum dipublish oleh dosen.' : jendelaTertutupPesan(t.dibuka_at, t.ditutup_at)}
                     </p>
                   ) : null}
                   {terbuka ? (

@@ -11,6 +11,7 @@ import {
   Trash2,
   ShieldAlert,
   ArrowLeft,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -631,69 +632,11 @@ export default function MasterSuratTugasPage() {
         isOpen={showFilterKategori}
         onClose={() => setShowFilterKategori(false)}
         title="Filter Kategori Kegiatan"
-      >
-        <div className="space-y-4 p-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pencarian Kata Kunci
-            </label>
-            <Input
-              placeholder="Cari nama atau kode..."
-              value={searchKategori}
-              onChange={(e) => setSearchKategori(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Status Keaktifan
-            </label>
-            <Select
-              options={[
-                { value: '', label: 'Semua Status' },
-                { value: 'true', label: 'Hanya Aktif' },
-                { value: 'false', label: 'Hanya Nonaktif' },
-              ]}
-              value={statusKategori}
-              onChange={(val) => setStatusKategori(val || '')}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Urutkan Berdasarkan
-              </label>
-              <Select
-                options={[
-                  { value: 'urutan', label: 'No. Urutan' },
-                  { value: 'nama', label: 'Nama Kategori' },
-                  { value: 'id', label: 'ID Kategori' },
-                  { value: 'created_at', label: 'Tanggal Dibuat' },
-                ]}
-                value={orderKategoriBy}
-                onChange={(val) => setOrderKategoriBy(val || 'urutan')}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Arah Urutan
-              </label>
-              <Select
-                options={[
-                  { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
-                  { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
-                ]}
-                value={orderKategoriDir}
-                onChange={(val) => setOrderKategoriDir((val as 'asc' | 'desc') || 'asc')}
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 flex gap-2 border-t border-slate-100">
+        footer={
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              className="w-full"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearchKategori('');
                 setStatusKategori('');
@@ -702,19 +645,65 @@ export default function MasterSuratTugasPage() {
                 setPageKategori(1);
               }}
             >
-              Reset Filter
+              Reset
             </Button>
             <Button
-              variant="primary"
-              className="w-full"
               onClick={() => {
                 setPageKategori(1);
                 setShowFilterKategori(false);
                 fetchKategori();
               }}
             >
-              Terapkan
+              Terapkan Filter
             </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Pencarian Kata Kunci"
+            placeholder="Cari nama atau kode..."
+            value={searchKategori}
+            onChange={(e) => {
+              setSearchKategori(e.target.value);
+              setPageKategori(1);
+            }}
+          />
+
+          <Select
+            label="Status Keaktifan"
+            options={[
+              { value: '', label: 'Semua Status' },
+              { value: 'true', label: 'Hanya Aktif' },
+              { value: 'false', label: 'Hanya Nonaktif' },
+            ]}
+            value={statusKategori}
+            onChange={(val) => setStatusKategori(val || '')}
+          />
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urutkan Berdasarkan"
+              options={[
+                { value: 'urutan', label: 'No. Urutan' },
+                { value: 'nama', label: 'Nama Kategori' },
+                { value: 'id', label: 'ID Kategori' },
+                { value: 'created_at', label: 'Tanggal Dibuat' },
+              ]}
+              value={orderKategoriBy}
+              onChange={(val) => setOrderKategoriBy(val || 'urutan')}
+            />
+            <Select
+              label="Arah Urutan"
+              options={[
+                { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
+                { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
+              ]}
+              value={orderKategoriDir}
+              onChange={(val) => setOrderKategoriDir((val as 'asc' | 'desc') || 'asc')}
+            />
           </div>
         </div>
       </Drawer>
@@ -724,84 +713,11 @@ export default function MasterSuratTugasPage() {
         isOpen={showFilterTransportasi}
         onClose={() => setShowFilterTransportasi(false)}
         title="Filter Moda Transportasi"
-      >
-        <div className="space-y-4 p-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pencarian Kata Kunci
-            </label>
-            <Input
-              placeholder="Cari nama moda atau kode..."
-              value={searchTransportasi}
-              onChange={(e) => setSearchTransportasi(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Kepemilikan Armada
-            </label>
-            <Select
-              options={[
-                { value: '', label: 'Semua Moda' },
-                { value: 'true', label: 'Armada Dinas Kampus' },
-                { value: 'false', label: 'Transportasi Umum / Pribadi' },
-              ]}
-              value={filterKendaraanKampus}
-              onChange={(val) => setFilterKendaraanKampus(val || '')}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Status Keaktifan
-            </label>
-            <Select
-              options={[
-                { value: '', label: 'Semua Status' },
-                { value: 'true', label: 'Hanya Aktif' },
-                { value: 'false', label: 'Hanya Nonaktif' },
-              ]}
-              value={statusTransportasi}
-              onChange={(val) => setStatusTransportasi(val || '')}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Urutkan Berdasarkan
-              </label>
-              <Select
-                options={[
-                  { value: 'urutan', label: 'No. Urutan' },
-                  { value: 'nama', label: 'Nama Moda' },
-                  { value: 'id', label: 'ID Moda' },
-                  { value: 'created_at', label: 'Tanggal Dibuat' },
-                ]}
-                value={orderTransportasiBy}
-                onChange={(val) => setOrderTransportasiBy(val || 'urutan')}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Arah Urutan
-              </label>
-              <Select
-                options={[
-                  { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
-                  { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
-                ]}
-                value={orderTransportasiDir}
-                onChange={(val) => setOrderTransportasiDir((val as 'asc' | 'desc') || 'asc')}
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 flex gap-2 border-t border-slate-100">
+        footer={
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              className="w-full"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearchTransportasi('');
                 setStatusTransportasi('');
@@ -811,19 +727,76 @@ export default function MasterSuratTugasPage() {
                 setPageTransportasi(1);
               }}
             >
-              Reset Filter
+              Reset
             </Button>
             <Button
-              variant="primary"
-              className="w-full"
               onClick={() => {
                 setPageTransportasi(1);
                 setShowFilterTransportasi(false);
                 fetchTransportasi();
               }}
             >
-              Terapkan
+              Terapkan Filter
             </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Pencarian Kata Kunci"
+            placeholder="Cari nama moda atau kode..."
+            value={searchTransportasi}
+            onChange={(e) => {
+              setSearchTransportasi(e.target.value);
+              setPageTransportasi(1);
+            }}
+          />
+
+          <Select
+            label="Kepemilikan Armada"
+            options={[
+              { value: '', label: 'Semua Moda' },
+              { value: 'true', label: 'Armada Dinas Kampus' },
+              { value: 'false', label: 'Transportasi Umum / Pribadi' },
+            ]}
+            value={filterKendaraanKampus}
+            onChange={(val) => setFilterKendaraanKampus(val || '')}
+          />
+
+          <Select
+            label="Status Keaktifan"
+            options={[
+              { value: '', label: 'Semua Status' },
+              { value: 'true', label: 'Hanya Aktif' },
+              { value: 'false', label: 'Hanya Nonaktif' },
+            ]}
+            value={statusTransportasi}
+            onChange={(val) => setStatusTransportasi(val || '')}
+          />
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urutkan Berdasarkan"
+              options={[
+                { value: 'urutan', label: 'No. Urutan' },
+                { value: 'nama', label: 'Nama Moda' },
+                { value: 'id', label: 'ID Moda' },
+                { value: 'created_at', label: 'Tanggal Dibuat' },
+              ]}
+              value={orderTransportasiBy}
+              onChange={(val) => setOrderTransportasiBy(val || 'urutan')}
+            />
+            <Select
+              label="Arah Urutan"
+              options={[
+                { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
+                { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
+              ]}
+              value={orderTransportasiDir}
+              onChange={(val) => setOrderTransportasiDir((val as 'asc' | 'desc') || 'asc')}
+            />
           </div>
         </div>
       </Drawer>

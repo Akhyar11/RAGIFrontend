@@ -512,14 +512,6 @@ export default function PayrollPage() {
             )}
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              disabled={isExporting}
-            >
-              Cetak Laporan Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               onClick={() => setShowFilter(true)}
             >
@@ -569,8 +561,29 @@ export default function PayrollPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Payroll Slip Gaji"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterPeriode('');
+                setFilterStatus('');
+                setFilterOrderBy('periode_bulan_tahun');
+                setFilterOrderDir('desc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Nama / Periode"
             placeholder="Cari nama pegawai, 2026-08..."
@@ -606,7 +619,7 @@ export default function PayrollPage() {
             ]}
           />
 
-          <hr className="my-2 border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
           {/* Grid 2 Kolom Sorting */}
           <div className="grid grid-cols-2 gap-4">
@@ -631,22 +644,22 @@ export default function PayrollPage() {
             />
           </div>
 
-          <div className="pt-4 flex justify-end gap-2">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              disabled={isExporting}
               onClick={() => {
-                setSearch('');
-                setFilterPeriode('');
-                setFilterStatus('');
-                setFilterOrderBy('periode_bulan_tahun');
-                setFilterOrderDir('desc');
-                setPage(1);
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
               }}
             >
-              Reset Filter
-            </Button>
-            <Button onClick={() => setShowFilter(false)}>
-              Terapkan
+              {isExporting ? 'Mengekspor...' : 'Cetak Laporan Excel'}
             </Button>
           </div>
         </div>

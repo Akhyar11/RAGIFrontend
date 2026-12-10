@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Edit2, Filter, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { Edit2, Filter, Plus, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -370,8 +370,40 @@ export default function MasterLuaranPage() {
             </form>
           </Modal>
 
-          <Drawer open={showJenisFilter} onClose={() => setShowJenisFilter(false)} title="Filter Jenis Luaran">
-            <div className="space-y-4">
+          <Drawer
+            open={showJenisFilter}
+            onClose={() => setShowJenisFilter(false)}
+            title="Filter Jenis Luaran"
+            footer={
+              <div className="flex justify-between gap-3">
+                <Button
+                  variant="outline"
+                  icon={<RotateCcw size={16} />}
+                  onClick={() => {
+                    setSearch('');
+                    setFilterKategoriId('all');
+                    setSelectedKategoriFilter(null);
+                    setFilterStatus('all');
+                    setSortBy('nama');
+                    setSortDir('asc');
+                    setPage(1);
+                    setShowJenisFilter(false);
+                  }}
+                >
+                  Reset
+                </Button>
+                <Button
+                  onClick={() => {
+                    setPage(1);
+                    setShowJenisFilter(false);
+                  }}
+                >
+                  Terapkan Filter
+                </Button>
+              </div>
+            }
+          >
+            <div className="flex flex-col gap-4">
               <Input
                 label="Pencarian Kode / Nama"
                 placeholder="Cari jenis luaran..."

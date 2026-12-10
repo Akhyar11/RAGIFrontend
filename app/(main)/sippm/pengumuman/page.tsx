@@ -651,14 +651,6 @@ export default function PengumumanHibahPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{
                 borderColor: 'var(--module-primary, #0d9488)',
@@ -903,14 +895,14 @@ export default function PengumumanHibahPage() {
 
       {/* Filter Drawer Slide Right-to-Left */}
       <Drawer
-        isOpen={showFilter}
+        open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan"
         footer={
-          <div className="flex items-center justify-end gap-2 w-full">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setFilterJenis('');
@@ -929,13 +921,13 @@ export default function PengumumanHibahPage() {
             >
               Reset
             </Button>
-            <Button variant="primary" onClick={() => setShowFilter(false)}>
-              Terapkan
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Kata Kunci"
             placeholder="Judul proposal, pengusul, nomor surat..."
@@ -1023,7 +1015,9 @@ export default function PengumumanHibahPage() {
             }}
           />
 
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urut Berdasarkan"
               value={filterOrderBy}
@@ -1053,6 +1047,25 @@ export default function PengumumanHibahPage() {
                 { value: 'asc', label: 'Terlama / A-Z' },
               ]}
             />
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 space-y-2">
+            <Button
+              variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
+            >
+              Export Excel
+            </Button>
           </div>
         </div>
       </Drawer>

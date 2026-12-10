@@ -9,7 +9,8 @@ import {
   Filter, 
   Calendar, 
   CheckCircle2, 
-  FileSpreadsheet
+  FileSpreadsheet,
+  RotateCcw
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -347,23 +348,14 @@ export default function AnalitikPegawaiPage() {
             <Button
               type="button"
               variant="outline"
-              size="md"
-              className="border-[var(--module-primary,#4f46e5)] text-[var(--module-primary,#4f46e5)] hover:bg-[var(--module-primary-subtle,#eef2ff)]"
+              icon={<Filter size={16} />}
               onClick={() => setIsDrawerOpen(true)}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
             >
-              <Filter size={16} className="mr-1.5" />
               Filter
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              className="bg-[var(--module-primary,#4f46e5)] hover:opacity-90 text-white shadow-xs"
-              onClick={handleExportExcel}
-              disabled={exporting || loading}
-            >
-              <FileSpreadsheet size={16} className="mr-1.5" />
-              {exporting ? 'Mengekspor...' : 'Export Excel'}
             </Button>
           </div>
         }
@@ -519,22 +511,18 @@ export default function AnalitikPegawaiPage() {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         title="Filter Analitik Pegawai"
-        width="420px"
         footer={
-          <div className="flex items-center justify-between w-full">
+          <div className="flex justify-between gap-3">
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              icon={<RotateCcw size={16} />}
               onClick={handleResetFilter}
             >
               Reset
             </Button>
             <Button
               type="button"
-              variant="primary"
-              size="sm"
-              className="bg-[var(--module-primary,#4f46e5)] text-white"
               onClick={() => {
                 setIsDrawerOpen(false);
                 setFilters((prev) => ({ ...prev, page: 1 }));
@@ -545,29 +533,26 @@ export default function AnalitikPegawaiPage() {
           </div>
         }
       >
-        <div className="space-y-4 text-xs">
+        <div className="flex flex-col gap-4">
           {/* Pencarian Teks */}
           <Input
             label="Pencarian Bebas"
             placeholder="Cari nama dosen, NIP, NIDN, atau nomor SK..."
             value={filters.search || ''}
-            onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value }))}
+            onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value, page: 1 }))}
           />
 
           {/* Rentang Tanggal TMT */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-700">
-              Rentang Tanggal TMT Jabatan Akademik (JAD)
-            </label>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-4">
               <Input
-                label="Tanggal Awal"
+                label="TMT JAD Awal"
                 type="date"
                 value={filters.tmt_start || ''}
                 onChange={(e) => setFilters((prev) => ({ ...prev, tmt_start: e.target.value }))}
               />
               <Input
-                label="Tanggal Akhir"
+                label="TMT JAD Akhir"
                 type="date"
                 value={filters.tmt_end || ''}
                 onChange={(e) => setFilters((prev) => ({ ...prev, tmt_end: e.target.value }))}
@@ -610,8 +595,10 @@ export default function AnalitikPegawaiPage() {
             options={SERDOS_OPTIONS}
           />
 
+          <hr className="border-t border-slate-200 my-2" />
+
           {/* Sorting */}
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={String(filters.sort_by || 'created_at')}
@@ -624,6 +611,26 @@ export default function AnalitikPegawaiPage() {
               onChange={(val) => setFilters((prev) => ({ ...prev, sort_order: String(val || 'desc') }))}
               options={SORT_ORDER_OPTIONS}
             />
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              disabled={exporting || loading}
+              onClick={() => {
+                setIsDrawerOpen(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
+            >
+              {exporting ? 'Mengekspor...' : 'Export Excel'}
+            </Button>
           </div>
         </div>
       </Drawer>

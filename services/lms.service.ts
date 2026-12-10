@@ -599,6 +599,15 @@ export const lmsService = {
     return response.data;
   },
 
+  /** Lampirkan banyak soal sekaligus dari Bank Soal ke quiz/tryout (checklist). */
+  bulkAttachQuizSoal: async (
+    quizId: number,
+    payload: { bank_soal_ids: number[]; poin?: number }
+  ): Promise<ApiResponse<{ attached: number; skipped: number; quiz_soal_ids: number[] }>> => {
+    const response = await apiClient.post(`/v1/lms/quiz/${quizId}/soal/bulk-attach`, payload);
+    return response.data;
+  },
+
   /** Lepas beberapa soal sekaligus dari satu quiz/tryout (ditolak bila attempt sudah ada). */
   bulkDeleteQuizSoal: async (
     quizId: number,

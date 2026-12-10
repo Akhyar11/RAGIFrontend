@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   Send,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -437,13 +438,30 @@ export function SimpegSuratMasukTab({
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title="Filter Surat Masuk Disposisi"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Bebas"
             placeholder="Cari no. agenda, no. surat, pengirim, perihal..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Select
@@ -467,7 +485,7 @@ export function SimpegSuratMasukTab({
             options={STATUS_FILE_SURAT_OPTIONS}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Input
               type="date"
               label="Terima Dari"
@@ -482,9 +500,9 @@ export function SimpegSuratMasukTab({
             />
           </div>
 
-          <hr className="border-t border-slate-200 my-1" />
+          <hr className="border-t border-slate-200 my-2" />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={sortBy}
@@ -505,20 +523,6 @@ export function SimpegSuratMasukTab({
               onChange={(val) => setSortDir(val || 'desc')}
               options={SORT_DIR_OPTIONS}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 mt-2">
-            <Button variant="outline" size="md" onClick={handleResetFilter}>
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="bg-[var(--module-primary)] hover:opacity-90 text-white"
-              onClick={handleApplyFilter}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

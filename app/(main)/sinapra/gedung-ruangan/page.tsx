@@ -16,6 +16,7 @@ import {
   Wifi,
   Wind,
   FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -639,13 +640,6 @@ export default function GedungRuanganPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Import Excel
-            </Button>
-            <Button
-              variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               icon={<Filter size={16} />}
               onClick={() => setShowFilterDrawer(true)}
@@ -910,9 +904,10 @@ export default function GedungRuanganPage() {
         onClose={() => setShowFilterDrawer(false)}
         title={activeTab === 'gedung' ? 'Filter Gedung Kampus' : 'Filter Ruangan Kampus'}
         footer={
-          <div className="flex gap-2 justify-end">
+          <div className="flex justify-between gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 if (activeTab === 'gedung') {
                   setGedungSearch('');
@@ -936,25 +931,40 @@ export default function GedungRuanganPage() {
             >
               Reset
             </Button>
-            <Button variant="primary" onClick={() => setShowFilterDrawer(false)}>
-              Terapkan
+            <Button
+              onClick={() => {
+                if (activeTab === 'gedung') {
+                  setGedungPage(1);
+                } else {
+                  setRuanganPage(1);
+                }
+                setShowFilterDrawer(false);
+              }}
+            >
+              Terapkan Filter
             </Button>
           </div>
         }
       >
         {activeTab === 'gedung' ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian Gedung"
               placeholder="Cari kode atau nama gedung..."
               value={gedungSearch}
-              onChange={(e) => setGedungSearch(e.target.value)}
+              onChange={(e) => {
+                setGedungSearch(e.target.value);
+                setGedungPage(1);
+              }}
             />
 
             <Select
               label="Status Gedung"
               value={gedungStatusFilter}
-              onChange={(val) => setGedungStatusFilter(val)}
+              onChange={(val) => {
+                setGedungStatusFilter(val);
+                setGedungPage(1);
+              }}
               options={[
                 { value: '', label: 'Semua Status' },
                 { value: 'aktif', label: 'Aktif' },
@@ -963,11 +973,11 @@ export default function GedungRuanganPage() {
               ]}
             />
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-t border-slate-200 my-2" />
 
             <div className="grid grid-cols-2 gap-4">
               <Select
-                label="Urutkan Berdasarkan"
+                label="Urut Berdasarkan"
                 value={gedungSortBy}
                 onChange={(val) => setGedungSortBy(val)}
                 options={[
@@ -977,7 +987,7 @@ export default function GedungRuanganPage() {
                 ]}
               />
               <Select
-                label="Arah Urutan"
+                label="Arah"
                 value={gedungSortDir}
                 onChange={(val: any) => setGedungSortDir(val)}
                 options={[
@@ -986,21 +996,41 @@ export default function GedungRuanganPage() {
                 ]}
               />
             </div>
+
+            <div className="pt-2 border-t border-slate-200 space-y-2">
+              <Button
+                variant="outline"
+                className="w-full"
+                icon={<FileSpreadsheet size={16} />}
+                onClick={() => {
+                  setShowFilterDrawer(false);
+                  setIsImportOpen(true);
+                }}
+              >
+                Import Excel
+              </Button>
+            </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian Ruangan"
               placeholder="Cari kode atau nama ruangan..."
               value={ruanganSearch}
-              onChange={(e) => setRuanganSearch(e.target.value)}
+              onChange={(e) => {
+                setRuanganSearch(e.target.value);
+                setRuanganPage(1);
+              }}
             />
 
             <AsyncSelect
               label="Program Studi"
               placeholder="Semua Program Studi..."
               value={ruanganProdiFilterObj}
-              onChange={(sel: any) => setRuanganProdiFilterObj(sel)}
+              onChange={(sel: any) => {
+                setRuanganProdiFilterObj(sel);
+                setRuanganPage(1);
+              }}
               loadOptions={loadProdiOptions}
               isClearable
             />
@@ -1009,35 +1039,48 @@ export default function GedungRuanganPage() {
               label="Gedung Kampus"
               placeholder="Pilih gedung..."
               value={ruanganGedungFilterObj}
-              onChange={(sel: any) => setRuanganGedungFilterObj(sel)}
+              onChange={(sel: any) => {
+                setRuanganGedungFilterObj(sel);
+                setRuanganPage(1);
+              }}
               loadOptions={loadGedungOptions}
+              isClearable
             />
 
-            <AsyncSelect
-              label="Tipe Ruangan"
-              placeholder="Pilih tipe ruangan..."
-              value={ruanganTipeRuanganFilterObj}
-              onChange={(sel: any) => setRuanganTipeRuanganFilterObj(sel)}
-              loadOptions={loadTipeRuanganOptions}
-            />
+            <div className="grid grid-cols-2 gap-4">
+              <AsyncSelect
+                label="Tipe Ruangan"
+                placeholder="Pilih tipe..."
+                value={ruanganTipeRuanganFilterObj}
+                onChange={(sel: any) => {
+                  setRuanganTipeRuanganFilterObj(sel);
+                  setRuanganPage(1);
+                }}
+                loadOptions={loadTipeRuanganOptions}
+                isClearable
+              />
 
-            <Select
-              label="Status Ruangan"
-              value={ruanganStatusFilter}
-              onChange={(val) => setRuanganStatusFilter(val)}
-              options={[
-                { value: '', label: 'Semua Status' },
-                { value: 'aktif', label: 'Aktif & Siap Pakai' },
-                { value: 'maintenance', label: 'Maintenance' },
-                { value: 'nonaktif', label: 'Non-aktif' },
-              ]}
-            />
+              <Select
+                label="Status Ruangan"
+                value={ruanganStatusFilter}
+                onChange={(val) => {
+                  setRuanganStatusFilter(val);
+                  setRuanganPage(1);
+                }}
+                options={[
+                  { value: '', label: 'Semua Status' },
+                  { value: 'aktif', label: 'Aktif & Siap Pakai' },
+                  { value: 'maintenance', label: 'Maintenance' },
+                  { value: 'nonaktif', label: 'Non-aktif' },
+                ]}
+              />
+            </div>
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-t border-slate-200 my-2" />
 
             <div className="grid grid-cols-2 gap-4">
               <Select
-                label="Urutkan Berdasarkan"
+                label="Urut Berdasarkan"
                 value={ruanganSortBy}
                 onChange={(val) => setRuanganSortBy(val)}
                 options={[
@@ -1048,7 +1091,7 @@ export default function GedungRuanganPage() {
                 ]}
               />
               <Select
-                label="Arah Urutan"
+                label="Arah"
                 value={ruanganSortDir}
                 onChange={(val: any) => setRuanganSortDir(val)}
                 options={[
@@ -1056,6 +1099,20 @@ export default function GedungRuanganPage() {
                   { value: 'desc', label: 'Menurun (Z-A)' },
                 ]}
               />
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 space-y-2">
+              <Button
+                variant="outline"
+                className="w-full"
+                icon={<FileSpreadsheet size={16} />}
+                onClick={() => {
+                  setShowFilterDrawer(false);
+                  setIsImportOpen(true);
+                }}
+              >
+                Import Excel
+              </Button>
             </div>
           </div>
         )}

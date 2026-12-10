@@ -1,8 +1,9 @@
 'use client';
 
-import { formatRupiah, formatDate, getStorageFileUrl } from '@/lib/utils';
+import { formatRupiah, formatDate, getStorageFileUrl, getApiErrorMessage } from '@/lib/utils';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/useAuth';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -94,6 +95,16 @@ type CairkanReferralFormValues = z.infer<typeof cairkanReferralSchema>;
 
 export default function PengajuanOperasionalPage() {
   const router = useRouter();
+  const { isSuperAdmin, isAdmin, hasPermission } = useAuth();
+  const canManageKeuangan =
+    isSuperAdmin ||
+    isAdmin ||
+    hasPermission('sikeu.kas.manage') ||
+    hasPermission('sikeu.pengajuan.approve');
+  const canReadPengajuan =
+    canManageKeuangan ||
+    hasPermission('sikeu.pengajuan.read') ||
+    hasPermission('sikeu.pengajuan.create');
   const [activeTab, setActiveTab] = useState<'operasional' | 'simpeg' | 'spmb' | 'gaji' | 'hibah_sippm'>('operasional');
   const [data, setData] = useState<PengajuanOperasional[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,6 +259,10 @@ export default function PengajuanOperasionalPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
+    if (!canReadPengajuan) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       if (activeTab === 'spmb') {
@@ -300,12 +315,12 @@ export default function PengajuanOperasionalPage() {
       if ((res as any).meta) {
         setMeta((res as any).meta);
       }
-    } catch {
-      toast.error('Gagal memuat daftar pengajuan');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Gagal memuat daftar pengajuan'));
     } finally {
       setLoading(false);
     }
-  }, [activeTab, page, limit, applied]);
+  }, [activeTab, page, limit, applied, canReadPengajuan]);
 
   useEffect(() => {
     fetchData();
@@ -1000,37 +1015,41 @@ export default function PengajuanOperasionalPage() {
           <span>Perjalanan Dinas (SIMPEG)</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('spmb');
-            setPage(1);
-          }}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
-            activeTab === 'spmb'
-              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
-              : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Banknote size={16} />
-          <span>Referral SPMB</span>
-        </button>
+        {canManageKeuangan && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('spmb');
+                setPage(1);
+              }}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+                activeTab === 'spmb'
+                  ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
+                  : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Banknote size={16} />
+              <span>Referral SPMB</span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('gaji');
-            setPage(1);
-          }}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
-            activeTab === 'gaji'
-              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
-              : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Wallet size={16} />
-          <span>Gaji SIMPEG</span>
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('gaji');
+                setPage(1);
+              }}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-t-lg transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+                activeTab === 'gaji'
+                  ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)]'
+                  : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Wallet size={16} />
+              <span>Gaji SIMPEG</span>
+            </button>
+          </>
+        )}
 
         <button
           type="button"

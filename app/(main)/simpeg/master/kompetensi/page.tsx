@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Award, FileText, BookOpen, UserCheck, Globe, Plus, Filter, Edit2, Trash2 } from 'lucide-react';
+import { Award, FileText, BookOpen, UserCheck, Globe, Plus, Filter, Edit2, Trash2, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -661,13 +661,43 @@ export default function MasterKompetensiPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title={`Filter & Urutkan ${currentTabLabel}`}
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterStatus('');
+                setFilterKategoriTes('');
+                setFilterOrderBy('urutan');
+                setFilterOrderDir('asc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setShowFilter(false);
+                setPage(1);
+                loadData();
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Kata Kunci"
             placeholder="Ketik nama atau kata kunci..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           {activeTab === 'tes' && (
@@ -717,31 +747,6 @@ export default function MasterKompetensiPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterStatus('');
-                setFilterKategoriTes('');
-                setFilterOrderBy('urutan');
-                setFilterOrderDir('asc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setShowFilter(false);
-                setPage(1);
-                loadData();
-              }}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

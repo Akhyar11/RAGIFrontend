@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Building2, Plus, Filter, Edit2, Trash2, ShieldAlert } from 'lucide-react';
+import { Building2, Plus, Filter, Edit2, Trash2, ShieldAlert, RotateCcw } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -439,8 +439,28 @@ export default function UnitKerjaPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Unit Kerja"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterTipe('');
+                setFilterOrderBy('urutan');
+                setFilterOrderDir('asc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian (Kode / Nama)"
             placeholder="Cari FTI, PRODI-IF..."
@@ -494,24 +514,6 @@ export default function UnitKerjaPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterTipe('');
-                setFilterOrderBy('urutan');
-                setFilterOrderDir('asc');
-                setPage(1);
-              }}
-            >
-              Reset Filter
-            </Button>
-            <Button onClick={() => setShowFilter(false)}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

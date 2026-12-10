@@ -41,6 +41,7 @@ import {
   Calendar,
   ChevronRight,
   ShieldAlert,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -363,6 +364,8 @@ export default function SinapraLaboratoriumPage() {
     setBhpStatusStok('');
     setBhpOrderBy('created_at');
     setBhpOrderDir('desc');
+    setBhpPage(1);
+    setShowBhpFilter(false);
   };
 
   const handleApplyBhpFilter = () => {
@@ -378,6 +381,8 @@ export default function SinapraLaboratoriumPage() {
     setSbtTanggalPengajuan('');
     setSbtOrderBy('created_at');
     setSbtOrderDir('desc');
+    setSbtPage(1);
+    setShowSbtFilter(false);
   };
 
   const handleApplySbtFilter = () => {
@@ -398,6 +403,8 @@ export default function SinapraLaboratoriumPage() {
     setKalibrasiTanggalKadaluarsa('');
     setKalibrasiOrderBy('created_at');
     setKalibrasiOrderDir('desc');
+    setKalibrasiPage(1);
+    setShowKalibrasiFilter(false);
   };
 
   const handleApplyKalibrasiFilter = () => {
@@ -1109,13 +1116,30 @@ export default function SinapraLaboratoriumPage() {
         open={showBhpFilter}
         onClose={() => setShowBhpFilter(false)}
         title="Filter Bahan Habis Pakai (BHP)"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetBhpFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyBhpFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari kode, nama BHP..."
             value={bhpSearch}
-            onChange={(e) => setBhpSearch(e.target.value)}
+            onChange={(e) => {
+              setBhpSearch(e.target.value);
+              setBhpPage(1);
+            }}
           />
 
           <AsyncSelect
@@ -1127,66 +1151,96 @@ export default function SinapraLaboratoriumPage() {
                 ? { value: bhpRuanganId, label: `Ruangan #${bhpRuanganId}` }
                 : null
             }
-            onChange={(sel: any) => setBhpRuanganId(sel ? sel.value : '')}
+            onChange={(sel: any) => {
+              setBhpRuanganId(sel ? sel.value : '');
+              setBhpPage(1);
+            }}
+            isClearable
           />
 
-          <AsyncSelect
-            label="Master Kategori BHP"
-            placeholder="Semua Kategori BHP..."
-            loadOptions={loadKategoriBhpOptions}
-            value={
-              bhpKategoriId
-                ? { value: bhpKategoriId, label: `Kategori #${bhpKategoriId}` }
-                : null
-            }
-            onChange={(sel: any) => setBhpKategoriId(sel ? sel.value : '')}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <AsyncSelect
+              label="Master Kategori"
+              placeholder="Semua Kategori..."
+              loadOptions={loadKategoriBhpOptions}
+              value={
+                bhpKategoriId
+                  ? { value: bhpKategoriId, label: `Kategori #${bhpKategoriId}` }
+                  : null
+              }
+              onChange={(sel: any) => {
+                setBhpKategoriId(sel ? sel.value : '');
+                setBhpPage(1);
+              }}
+              isClearable
+            />
 
-          <Input
-            label="Kategori BHP (Teks/Kode)"
-            placeholder="cth: komponen_elektronik, reagen"
-            value={bhpKategori}
-            onChange={(e) => setBhpKategori(e.target.value)}
-          />
+            <Input
+              label="Kategori (Teks/Kode)"
+              placeholder="cth: reagen"
+              value={bhpKategori}
+              onChange={(e) => {
+                setBhpKategori(e.target.value);
+                setBhpPage(1);
+              }}
+            />
+          </div>
 
-          <Input
-            label="Lokasi Penyimpanan"
-            placeholder="Cari lokasi lemari/rak..."
-            value={bhpLokasi}
-            onChange={(e) => setBhpLokasi(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <AsyncSelect
+              label="Master Satuan"
+              placeholder="Semua Satuan..."
+              loadOptions={loadSatuanOptions}
+              value={
+                bhpSatuanId
+                  ? { value: bhpSatuanId, label: `Satuan #${bhpSatuanId}` }
+                  : null
+              }
+              onChange={(sel: any) => {
+                setBhpSatuanId(sel ? sel.value : '');
+                setBhpPage(1);
+              }}
+              isClearable
+            />
 
-          <AsyncSelect
-            label="Master Satuan"
-            placeholder="Semua Satuan Barang..."
-            loadOptions={loadSatuanOptions}
-            value={
-              bhpSatuanId
-                ? { value: bhpSatuanId, label: `Satuan #${bhpSatuanId}` }
-                : null
-            }
-            onChange={(sel: any) => setBhpSatuanId(sel ? sel.value : '')}
-          />
+            <Input
+              label="Satuan (Teks)"
+              placeholder="cth: Pcs, Roll..."
+              value={bhpSatuan}
+              onChange={(e) => {
+                setBhpSatuan(e.target.value);
+                setBhpPage(1);
+              }}
+            />
+          </div>
 
-          <Input
-            label="Satuan (Teks)"
-            placeholder="cth: Pcs, Roll, Botol..."
-            value={bhpSatuan}
-            onChange={(e) => setBhpSatuan(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Lokasi Penyimpanan"
+              placeholder="Cari lemari/rak..."
+              value={bhpLokasi}
+              onChange={(e) => {
+                setBhpLokasi(e.target.value);
+                setBhpPage(1);
+              }}
+            />
 
-          <Select
-            label="Status Stok"
-            value={bhpStatusStok}
-            onChange={(val) => setBhpStatusStok(val)}
-            options={[
-              { value: '', label: 'Semua Status Stok' },
-              { value: 'menipis', label: 'Stok Menipis (≤ Batas Minimum)' },
-              { value: 'aman', label: 'Stok Aman' },
-            ]}
-          />
+            <Select
+              label="Status Stok"
+              value={bhpStatusStok}
+              onChange={(val) => {
+                setBhpStatusStok(val);
+                setBhpPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status Stok' },
+                { value: 'menipis', label: 'Stok Menipis (≤ Batas Minimum)' },
+                { value: 'aman', label: 'Stok Aman' },
+              ]}
+            />
+          </div>
 
-          <hr className="border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -1206,7 +1260,7 @@ export default function SinapraLaboratoriumPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={bhpOrderDir}
               onChange={(val) => setBhpOrderDir(val as 'asc' | 'desc')}
               options={[
@@ -1214,22 +1268,6 @@ export default function SinapraLaboratoriumPage() {
                 { value: 'desc', label: 'Menurun (Desc)' },
               ]}
             />
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={handleResetBhpFilter}
-            >
-              Reset
-            </Button>
-            <Button
-              className="w-full"
-              onClick={handleApplyBhpFilter}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>
@@ -1241,42 +1279,70 @@ export default function SinapraLaboratoriumPage() {
         open={showSbtFilter}
         onClose={() => setShowSbtFilter(false)}
         title="Filter Surat Bebas Tanggungan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetSbtFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplySbtFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nomor surat, nama mahasiswa..."
             value={sbtSearch}
-            onChange={(e) => setSbtSearch(e.target.value)}
-          />
-
-          <Select
-            label="Status Permohonan"
-            value={sbtStatus}
-            onChange={(val) => setSbtStatus(val)}
-            options={[
-              { value: '', label: 'Semua Status' },
-              { value: 'diajukan', label: 'Diajukan' },
-              { value: 'disetujui', label: 'Disetujui' },
-              { value: 'ditolak', label: 'Ditolak' },
-            ]}
+            onChange={(e) => {
+              setSbtSearch(e.target.value);
+              setSbtPage(1);
+            }}
           />
 
           <Input
             label="Catatan / Alasan"
             placeholder="Cari catatan / alasan pengajuan..."
             value={sbtCatatan}
-            onChange={(e) => setSbtCatatan(e.target.value)}
+            onChange={(e) => {
+              setSbtCatatan(e.target.value);
+              setSbtPage(1);
+            }}
           />
 
-          <Input
-            label="Tanggal Pengajuan"
-            type="date"
-            value={sbtTanggalPengajuan}
-            onChange={(e) => setSbtTanggalPengajuan(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Tanggal Pengajuan"
+              type="date"
+              value={sbtTanggalPengajuan}
+              onChange={(e) => {
+                setSbtTanggalPengajuan(e.target.value);
+                setSbtPage(1);
+              }}
+            />
 
-          <hr className="border-slate-200" />
+            <Select
+              label="Status Permohonan"
+              value={sbtStatus}
+              onChange={(val) => {
+                setSbtStatus(val);
+                setSbtPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'diajukan', label: 'Diajukan' },
+                { value: 'disetujui', label: 'Disetujui' },
+                { value: 'ditolak', label: 'Ditolak' },
+              ]}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -1293,7 +1359,7 @@ export default function SinapraLaboratoriumPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={sbtOrderDir}
               onChange={(val) => setSbtOrderDir(val as 'asc' | 'desc')}
               options={[
@@ -1301,22 +1367,6 @@ export default function SinapraLaboratoriumPage() {
                 { value: 'desc', label: 'Menurun (Desc)' },
               ]}
             />
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={handleResetSbtFilter}
-            >
-              Reset
-            </Button>
-            <Button
-              className="w-full"
-              onClick={handleApplySbtFilter}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>
@@ -1328,13 +1378,30 @@ export default function SinapraLaboratoriumPage() {
         open={showKalibrasiFilter}
         onClose={() => setShowKalibrasiFilter(false)}
         title="Filter Kalibrasi Alat Presisi"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetKalibrasiFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyKalibrasiFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari alat, institusi, nomor sertifikat..."
             value={kalibrasiSearch}
-            onChange={(e) => setKalibrasiSearch(e.target.value)}
+            onChange={(e) => {
+              setKalibrasiSearch(e.target.value);
+              setKalibrasiPage(1);
+            }}
           />
 
           <AsyncSelect
@@ -1346,7 +1413,11 @@ export default function SinapraLaboratoriumPage() {
                 ? { value: kalibrasiAsetId, label: `Aset #${kalibrasiAsetId}` }
                 : null
             }
-            onChange={(sel: any) => setKalibrasiAsetId(sel ? sel.value : '')}
+            onChange={(sel: any) => {
+              setKalibrasiAsetId(sel ? sel.value : '');
+              setKalibrasiPage(1);
+            }}
+            isClearable
           />
 
           <AsyncSelect
@@ -1358,41 +1429,64 @@ export default function SinapraLaboratoriumPage() {
                 ? { value: kalibrasiVendorId, label: `Vendor #${kalibrasiVendorId}` }
                 : null
             }
-            onChange={(sel: any) => setKalibrasiVendorId(sel ? sel.value : '')}
+            onChange={(sel: any) => {
+              setKalibrasiVendorId(sel ? sel.value : '');
+              setKalibrasiPage(1);
+            }}
+            isClearable
           />
 
-          <Input
-            label="Institusi Kalibrasi"
-            placeholder="Cari institusi pelaksana..."
-            value={kalibrasiInstitusi}
-            onChange={(e) => setKalibrasiInstitusi(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Institusi Kalibrasi"
+              placeholder="Institusi pelaksana..."
+              value={kalibrasiInstitusi}
+              onChange={(e) => {
+                setKalibrasiInstitusi(e.target.value);
+                setKalibrasiPage(1);
+              }}
+            />
 
-          <Input
-            label="Nomor Sertifikat"
-            placeholder="Cari nomor sertifikat..."
-            value={kalibrasiNomorSertifikat}
-            onChange={(e) => setKalibrasiNomorSertifikat(e.target.value)}
-          />
+            <Input
+              label="Nomor Sertifikat"
+              placeholder="Nomor sertifikat..."
+              value={kalibrasiNomorSertifikat}
+              onChange={(e) => {
+                setKalibrasiNomorSertifikat(e.target.value);
+                setKalibrasiPage(1);
+              }}
+            />
+          </div>
 
-          <Input
-            label="Tanggal Kalibrasi"
-            type="date"
-            value={kalibrasiTanggal}
-            onChange={(e) => setKalibrasiTanggal(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Tanggal Kalibrasi"
+              type="date"
+              value={kalibrasiTanggal}
+              onChange={(e) => {
+                setKalibrasiTanggal(e.target.value);
+                setKalibrasiPage(1);
+              }}
+            />
 
-          <Input
-            label="Tanggal Kedaluwarsa"
-            type="date"
-            value={kalibrasiTanggalKadaluarsa}
-            onChange={(e) => setKalibrasiTanggalKadaluarsa(e.target.value)}
-          />
+            <Input
+              label="Tgl Kedaluwarsa"
+              type="date"
+              value={kalibrasiTanggalKadaluarsa}
+              onChange={(e) => {
+                setKalibrasiTanggalKadaluarsa(e.target.value);
+                setKalibrasiPage(1);
+              }}
+            />
+          </div>
 
           <Select
             label="Kelayakan Fisik"
             value={kalibrasiStatus}
-            onChange={(val) => setKalibrasiStatus(val)}
+            onChange={(val) => {
+              setKalibrasiStatus(val);
+              setKalibrasiPage(1);
+            }}
             options={[
               { value: '', label: 'Semua Status' },
               { value: 'laik', label: 'Laik' },
@@ -1404,10 +1498,13 @@ export default function SinapraLaboratoriumPage() {
           <Checkbox
             label="Hanya alat yang mendekati jatuh tempo (≤ 30 hari)"
             checked={kalibrasiMendekati}
-            onChange={(e) => setKalibrasiMendekati(e.target.checked)}
+            onChange={(e) => {
+              setKalibrasiMendekati(e.target.checked);
+              setKalibrasiPage(1);
+            }}
           />
 
-          <hr className="border-slate-200" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -1425,7 +1522,7 @@ export default function SinapraLaboratoriumPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={kalibrasiOrderDir}
               onChange={(val) => setKalibrasiOrderDir(val as 'asc' | 'desc')}
               options={[
@@ -1433,22 +1530,6 @@ export default function SinapraLaboratoriumPage() {
                 { value: 'desc', label: 'Menurun (Desc)' },
               ]}
             />
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={handleResetKalibrasiFilter}
-            >
-              Reset
-            </Button>
-            <Button
-              className="w-full"
-              onClick={handleApplyKalibrasiFilter}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Plus, Filter, Edit2, Trash2, CalendarDays, Clock } from 'lucide-react';
+import { Plus, Filter, Edit2, Trash2, CalendarDays, Clock, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -588,13 +588,43 @@ export default function MasterJenisCutiPage() {
         open={showFilterCuti}
         onClose={() => setShowFilterCuti(false)}
         title="Filter & Urutkan Jenis Cuti"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearchCuti('');
+                setFilterTipeCuti('');
+                setFilterStatusCuti('');
+                setFilterOrderByCuti('urutan');
+                setFilterOrderDirCuti('asc');
+                setPageCuti(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setShowFilterCuti(false);
+                setPageCuti(1);
+                fetchCuti();
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Kata Kunci"
             placeholder="Cari nama, kode, atau keterangan..."
             value={searchCuti}
-            onChange={(e) => setSearchCuti(e.target.value)}
+            onChange={(e) => {
+              setSearchCuti(e.target.value);
+              setPageCuti(1);
+            }}
           />
 
           <Select
@@ -645,31 +675,6 @@ export default function MasterJenisCutiPage() {
               ]}
             />
           </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearchCuti('');
-                setFilterTipeCuti('');
-                setFilterStatusCuti('');
-                setFilterOrderByCuti('urutan');
-                setFilterOrderDirCuti('asc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setShowFilterCuti(false);
-                setPageCuti(1);
-                fetchCuti();
-              }}
-            >
-              Terapkan
-            </Button>
-          </div>
         </div>
       </Drawer>
 
@@ -678,13 +683,43 @@ export default function MasterJenisCutiPage() {
         open={showFilterIzin}
         onClose={() => setShowFilterIzin(false)}
         title="Filter & Urutkan Jenis Izin Jam Kerja"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearchIzin('');
+                setFilterPotonganIzin('');
+                setFilterStatusIzin('');
+                setFilterOrderByIzin('urutan');
+                setFilterOrderDirIzin('asc');
+                setPageIzin(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setShowFilterIzin(false);
+                setPageIzin(1);
+                fetchIzin();
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Kata Kunci"
             placeholder="Cari nama atau kode izin..."
             value={searchIzin}
-            onChange={(e) => setSearchIzin(e.target.value)}
+            onChange={(e) => {
+              setSearchIzin(e.target.value);
+              setPageIzin(1);
+            }}
           />
 
           <Select
@@ -733,31 +768,6 @@ export default function MasterJenisCutiPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearchIzin('');
-                setFilterPotonganIzin('');
-                setFilterStatusIzin('');
-                setFilterOrderByIzin('urutan');
-                setFilterOrderDirIzin('asc');
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setShowFilterIzin(false);
-                setPageIzin(1);
-                fetchIzin();
-              }}
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

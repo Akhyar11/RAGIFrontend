@@ -17,6 +17,8 @@ import {
   Filter,
   RotateCcw,
   Eye,
+  Pencil,
+  Trash2,
   Check,
   X,
   CloudDownload,
@@ -29,11 +31,14 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
+import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
+import { SDG_CATALOG } from '@/lib/sippm-sdg-constants';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
@@ -73,15 +78,20 @@ type PublikasiFormValues = z.infer<typeof publikasiSchema>;
 
 export default function PublikasiRegistryPage() {
   const router = useRouter();
-  const { isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const { user, isAdmin, isSuperAdmin, hasRole, hasPermission } = useAuth();
   const canRead = hasPermission('sippm.luaran.read');
   const canCreate = hasPermission('sippm.luaran.create');
   const canVerify = hasPermission('sippm.luaran.verify');
   const canPullSister = canCreate;
   const canSyncAllSister =
     isAdmin || isSuperAdmin || hasRole('admin_lppm') || canVerify;
+  const ownPegawaiId = user?.pegawai?.id ? Number(user.pegawai.id) : null;
+  const canManageItem = (item: PublikasiIlmiah) =>
+    canSyncAllSister || (canCreate && ownPegawaiId !== null && Number(item.pegawai_id) === ownPegawaiId);
   const [publikasiList, setPublikasiList] = useState<PublikasiIlmiah[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<PublikasiIlmiah | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Pagination Meta State
   const [page, setPage] = useState(1);
@@ -109,6 +119,8 @@ export default function PublikasiRegistryPage() {
   const [appliedSumber, setAppliedSumber] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
   const [appliedTahun, setAppliedTahun] = useState('');
+  const [filterSdgGoal, setFilterSdgGoal] = useState('');
+  const [appliedSdgGoal, setAppliedSdgGoal] = useState('');
   const [filterDosenId, setFilterDosenId] = useState('');
   const [selectedDosenOption, setSelectedDosenOption] = useState<any>(null);
   const [appliedDosenId, setAppliedDosenId] = useState('');
@@ -152,10 +164,11 @@ export default function PublikasiRegistryPage() {
     is_verified_lppm: appliedVerified || undefined,
     sumber_sinkronisasi: appliedSumber || undefined,
     tahun: appliedTahun || undefined,
+    sdg_goal: appliedSdgGoal ? Number(appliedSdgGoal) : undefined,
     pegawai_id: canSyncAllSister && appliedDosenId ? appliedDosenId : undefined,
     sort_by: appliedOrderBy,
     sort_order: appliedOrderDir,
-  }), [appliedSearch, appliedIndexing, appliedJenisPublikasi, appliedVerified, appliedSumber, appliedTahun, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
+  }), [appliedSearch, appliedIndexing, appliedJenisPublikasi, appliedVerified, appliedSumber, appliedTahun, appliedSdgGoal, canSyncAllSister, appliedDosenId, appliedOrderBy, appliedOrderDir]);
 
   const loadDosenOptions = useCallback(async (q: string) => {
     try {
@@ -227,6 +240,14 @@ export default function PublikasiRegistryPage() {
   }, [canRead, page, limit, buildFilterParams]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     fetchPublikasi();
   }, [fetchPublikasi]);
 
@@ -238,6 +259,7 @@ export default function PublikasiRegistryPage() {
     setAppliedVerified(filterVerified);
     setAppliedSumber(filterSumber);
     setAppliedTahun(filterTahun);
+    setAppliedSdgGoal(filterSdgGoal);
     setAppliedDosenId(filterDosenId);
     setAppliedOrderBy(filterOrderBy);
     setAppliedOrderDir(filterOrderDir);
@@ -259,6 +281,8 @@ export default function PublikasiRegistryPage() {
     setAppliedSumber('');
     setFilterTahun('');
     setAppliedTahun('');
+    setFilterSdgGoal('');
+    setAppliedSdgGoal('');
     setFilterDosenId('');
     setSelectedDosenOption(null);
     setAppliedDosenId('');
@@ -343,6 +367,23 @@ export default function PublikasiRegistryPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await sippmService.deletePublikasi(deleteTarget.id);
+      toast.success('Publikasi ilmiah berhasil dihapus');
+      setDeleteTarget(null);
+      fetchPublikasi();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      const msg = apiErr.response?.data?.message || 'Gagal menghapus publikasi ilmiah';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const safeList = Array.isArray(publikasiList) ? publikasiList : [];
 
   // DataTable Column Definitions
@@ -363,6 +404,11 @@ export default function PublikasiRegistryPage() {
                 <Badge variant="info" className="text-2xs font-mono">SISTER</Badge>
               )}
             </div>
+            {Array.isArray(item.sdg_goals) && item.sdg_goals.length > 0 && (
+              <div className="pt-0.5">
+                <SdgBadgeList goals={item.sdg_goals} compact />
+              </div>
+            )}
           </div>
         );
       },
@@ -443,38 +489,61 @@ export default function PublikasiRegistryPage() {
       label: 'Aksi',
       align: 'right',
       render: (item: PublikasiIlmiah) => {
-        const isPending = !item.is_verified_lppm && item.status_verifikasi !== 'rejected';
+        const statusVerifikasi = item.status_verifikasi || (item.is_verified_lppm ? 'verified' : 'pending');
+        const isPendingSister = item.sumber_sinkronisasi === 'sister' && statusVerifikasi === 'pending';
+        const allowModify = canManageItem(item);
+
+        const menuItems = isPendingSister
+          ? [
+              canVerify
+                ? {
+                    label: 'Verifikasi Luaran',
+                    icon: <CheckCircle2 size={14} />,
+                    onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}`),
+                  }
+                : {
+                    label: 'Lihat',
+                    icon: <Eye size={14} />,
+                    onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}`),
+                  },
+            ]
+          : [
+              {
+                label: 'Lihat',
+                icon: <Eye size={14} />,
+                onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}`),
+              },
+              ...(allowModify
+                ? [
+                    {
+                      label: 'Ubah',
+                      icon: <Pencil size={14} />,
+                      onClick: () => router.push(`/sippm/luaran/publikasi/${item.id}/edit`),
+                    },
+                    {
+                      label: 'Hapus',
+                      icon: <Trash2 size={14} />,
+                      variant: 'danger' as const,
+                      onClick: () => setDeleteTarget(item),
+                    },
+                  ]
+                : []),
+              ...(item.url_artikel || item.doi_url
+                ? [
+                    {
+                      label: 'Buka Link DOI Artikel',
+                      icon: <ExternalLink size={14} />,
+                      onClick: () => {
+                        window.open(item.url_artikel || item.doi_url, '_blank');
+                      },
+                    },
+                  ]
+                : []),
+            ];
+
         return (
           <div className="flex justify-end">
-            <DropdownMenu
-              items={[
-                ...(isPending && canVerify
-                  ? [
-                      {
-                        label: 'Setujui Verifikasi',
-                        icon: <Check size={14} className="text-emerald-600" />,
-                        onClick: () => handleVerify(item.id, 'verified'),
-                      },
-                      {
-                        label: 'Tolak Verifikasi',
-                        icon: <X size={14} className="text-rose-600" />,
-                        onClick: () => handleVerify(item.id, 'rejected'),
-                      },
-                    ]
-                  : []),
-                ...(item.url_artikel || item.doi_url
-                  ? [
-                      {
-                        label: 'Buka Link DOI Artikel',
-                        icon: <ExternalLink size={14} />,
-                        onClick: () => {
-                          window.open(item.url_artikel || item.doi_url, '_blank');
-                        },
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            <DropdownMenu items={menuItems} />
           </div>
         );
       },
@@ -523,14 +592,6 @@ export default function PublikasiRegistryPage() {
             )}
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{ borderColor: 'var(--module-primary, #0d9488)', color: 'var(--module-primary, #0d9488)' }}
               onClick={() => setShowFilter(true)}
@@ -567,9 +628,23 @@ export default function PublikasiRegistryPage() {
       <Drawer
         open={showFilter}
         onClose={() => setShowFilter(false)}
-        title="Filter & Urutkan Publikasi Ilmiah"
+        title="Filter & Pengurutan Publikasi Ilmiah"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Judul Artikel / Jurnal / DOI / Penulis"
             placeholder="Ketik judul artikel, jurnal, DOI, atau nama dosen..."
@@ -633,8 +708,9 @@ export default function PublikasiRegistryPage() {
               onChange={(val) => setFilterVerified(val)}
               options={[
                 { value: '', label: 'Semua Status' },
-                { value: 'verified', label: 'Terverifikasi LPPM' },
-                { value: 'pending', label: 'Menunggu Validasi' },
+                { value: 'verified', label: 'Disetujui / Terverifikasi' },
+                { value: 'pending', label: 'Menunggu Verifikasi' },
+                { value: 'rejected', label: 'Ditolak' },
               ]}
             />
 
@@ -653,14 +729,29 @@ export default function PublikasiRegistryPage() {
             />
           </div>
 
-          <Input
-            label="Tahun Terbit"
-            placeholder="Contoh: 2025 atau 2026"
-            value={filterTahun}
-            onChange={(e) => setFilterTahun(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Tahun Terbit"
+              placeholder="Contoh: 2025 atau 2026"
+              value={filterTahun}
+              onChange={(e) => setFilterTahun(e.target.value)}
+            />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+            <Select
+              label="Kontribusi SDGs (1–17)"
+              value={filterSdgGoal}
+              onChange={(val) => setFilterSdgGoal(val)}
+              options={[
+                { value: '', label: 'Semua SDGs' },
+                ...SDG_CATALOG.map((sdg) => ({
+                  value: String(sdg.number),
+                  label: `${sdg.code} - ${sdg.name}`,
+                })),
+              ]}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -689,20 +780,22 @@ export default function PublikasiRegistryPage() {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
             >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              icon={<Filter size={14} />}
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
+              Export Data Publikasi (Excel)
             </Button>
           </div>
         </div>
@@ -812,6 +905,20 @@ export default function PublikasiRegistryPage() {
         type="publikasi"
         onSuccess={fetchPublikasi}
         canSyncAll={canSyncAllSister}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        isLoading={deleting}
+        title="Hapus Publikasi Ilmiah"
+        message={
+          deleteTarget
+            ? `Apakah Anda yakin ingin menghapus publikasi "${deleteTarget.judul_artikel}"?`
+            : 'Apakah Anda yakin ingin menghapus publikasi ini?'
+        }
+        confirmText="Ya, Hapus"
       />
     </div>
   );

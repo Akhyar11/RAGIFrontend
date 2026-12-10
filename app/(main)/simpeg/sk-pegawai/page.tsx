@@ -13,6 +13,7 @@ import {
   Trash2,
   ShieldCheck,
   FileBadge,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -421,8 +422,27 @@ export default function SkPegawaiListPage() {
         open={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Filter Arsip SK Pegawai"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setIsFilterOpen(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4 p-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             type="text"
@@ -456,7 +476,7 @@ export default function SkPegawaiListPage() {
             onChange={(e) => setTahunFilter(e.target.value)}
           />
 
-          <hr className="my-4 border-slate-200 dark:border-slate-700" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -471,26 +491,6 @@ export default function SkPegawaiListPage() {
               value={sortOrder}
               onChange={(val: any) => setSortOrder(val || 'desc')}
             />
-          </div>
-
-          <div className="flex items-center gap-3 pt-6">
-            <Button
-              variant="outline"
-              onClick={handleResetFilter}
-              className="w-1/2"
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setPage(1);
-                setIsFilterOpen(false);
-              }}
-              className="w-1/2"
-            >
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

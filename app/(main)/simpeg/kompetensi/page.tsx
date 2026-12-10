@@ -13,6 +13,7 @@ import {
   Trash2,
   Calendar,
   Building,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -599,35 +600,11 @@ function KompetensiContent() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Data Kompetensi"
-      >
-        <div className="space-y-4">
-          <Input
-            label="Cari Kata Kunci"
-            placeholder="Cari berdasarkan nama, nomor reg, dll..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-
-          <hr className="my-4 border-slate-200" />
-
-          <div className="grid grid-cols-2 gap-4">
-            <Select
-              label="Urut Berdasarkan"
-              value={filterOrderBy}
-              onChange={(val) => setFilterOrderBy(val)}
-              options={SORT_OPTIONS_BY_TAB[activeTab]}
-            />
-            <Select
-              label="Arah"
-              value={filterOrderDir}
-              onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
-              options={SORT_DIRECTION_OPTIONS}
-            />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
+        footer={
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setFilterOrderBy('created_at');
@@ -642,8 +619,34 @@ function KompetensiContent() {
                 fetchData(1, meta.per_page);
               }}
             >
-              Terapkan
+              Terapkan Filter
             </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Cari Kata Kunci"
+            placeholder="Cari berdasarkan nama, nomor reg, dll..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urut Berdasarkan"
+              value={filterOrderBy}
+              onChange={(val) => setFilterOrderBy(val)}
+              options={SORT_OPTIONS_BY_TAB[activeTab]}
+            />
+            <Select
+              label="Arah"
+              value={filterOrderDir}
+              onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
+              options={SORT_DIRECTION_OPTIONS}
+            />
           </div>
         </div>
       </Drawer>

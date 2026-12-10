@@ -12,7 +12,8 @@ import {
   AlertTriangle,
   FileText,
   MapPin,
-  Boxes
+  Boxes,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -424,9 +425,10 @@ export default function MaintenancePage() {
         onClose={() => setShowFilterDrawer(false)}
         title="Filter Maintenance & Perawatan"
         footer={
-          <div className="flex gap-2 justify-end">
+          <div className="flex justify-between gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setStatusFilter('');
@@ -439,45 +441,61 @@ export default function MaintenancePage() {
             >
               Reset
             </Button>
-            <Button variant="primary" onClick={() => setShowFilterDrawer(false)}>
-              Terapkan
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilterDrawer(false);
+              }}
+            >
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nomor tiket, judul kerusakan, atau objek..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
-
-          <Select
-            label="Status Perawatan"
-            value={statusFilter}
-            onChange={(val) => setStatusFilter(val)}
-            options={[
-              { value: '', label: 'Semua Status' },
-              ...statusOptions,
-            ]}
-          />
-
-          <Select
-            label="Tingkat Prioritas"
-            value={prioritasFilter}
-            onChange={(val) => setPrioritasFilter(val)}
-            options={[
-              { value: '', label: 'Semua Prioritas' },
-              ...prioritasOptions,
-            ]}
-          />
-
-          <hr className="border-slate-200 dark:border-slate-800" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Status Perawatan"
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                ...statusOptions,
+              ]}
+            />
+
+            <Select
+              label="Tingkat Prioritas"
+              value={prioritasFilter}
+              onChange={(val) => {
+                setPrioritasFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Prioritas' },
+                ...prioritasOptions,
+              ]}
+            />
+          </div>
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urut Berdasarkan"
               value={sortBy}
               onChange={(val) => setSortBy(val)}
               options={[
@@ -488,7 +506,7 @@ export default function MaintenancePage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={sortDir}
               onChange={(val: any) => setSortDir(val)}
               options={[

@@ -19,6 +19,7 @@ import {
   CheckCircle,
   XCircle,
   FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -599,13 +600,6 @@ export default function AsetPage() {
             </Button>
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Import Excel
-            </Button>
-            <Button
-              variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               icon={<Filter size={16} />}
               onClick={() => setShowFilterDrawer(true)}
@@ -704,9 +698,10 @@ export default function AsetPage() {
         onClose={() => setShowFilterDrawer(false)}
         title="Filter Inventaris Aset"
         footer={
-          <div className="flex gap-2 justify-end">
+          <div className="flex justify-between gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setKondisiFilter('');
@@ -722,25 +717,36 @@ export default function AsetPage() {
             >
               Reset
             </Button>
-            <Button variant="primary" onClick={() => setShowFilterDrawer(false)}>
-              Terapkan
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilterDrawer(false);
+              }}
+            >
+              Terapkan Filter
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari kode aset, nama, merk..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <AsyncSelect
             label="Program Studi"
             placeholder="Semua Program Studi..."
             value={prodiFilterObj}
-            onChange={(sel: any) => setProdiFilterObj(sel)}
+            onChange={(sel: any) => {
+              setProdiFilterObj(sel);
+              setPage(1);
+            }}
             loadOptions={loadProdiOptions}
             isClearable
           />
@@ -749,39 +755,54 @@ export default function AsetPage() {
             label="Kategori Aset"
             placeholder="Pilih kategori..."
             value={kategoriFilterObj}
-            onChange={(sel: any) => setKategoriFilterObj(sel)}
+            onChange={(sel: any) => {
+              setKategoriFilterObj(sel);
+              setPage(1);
+            }}
             loadOptions={loadKategoriOptions}
+            isClearable
           />
 
-          <Select
-            label="Kondisi Fisik"
-            value={kondisiFilter}
-            onChange={(val) => setKondisiFilter(val)}
-            options={[
-              { value: '', label: 'Semua Kondisi' },
-              { value: 'baik', label: 'Baik' },
-              { value: 'rusak_ringan', label: 'Rusak Ringan' },
-              { value: 'rusak_berat', label: 'Rusak Berat' },
-            ]}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Kondisi Fisik"
+              value={kondisiFilter}
+              onChange={(val) => {
+                setKondisiFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Kondisi' },
+                { value: 'baik', label: 'Baik' },
+                { value: 'rusak_ringan', label: 'Rusak Ringan' },
+                { value: 'rusak_berat', label: 'Rusak Berat' },
+              ]}
+            />
 
-          <Select
-            label="Status Ketersediaan"
-            value={statusFilter}
-            onChange={(val) => setStatusFilter(val)}
-            options={[
-              { value: '', label: 'Semua Status' },
-              { value: 'tersedia', label: 'Tersedia' },
-              { value: 'dipinjam', label: 'Dipinjam' },
-              { value: 'maintenance', label: 'Maintenance' },
-              { value: 'disetujui_diapkir', label: 'Diapkir' },
-            ]}
-          />
+            <Select
+              label="Status Ketersediaan"
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'tersedia', label: 'Tersedia' },
+                { value: 'dipinjam', label: 'Dipinjam' },
+                { value: 'maintenance', label: 'Maintenance' },
+                { value: 'disetujui_diapkir', label: 'Diapkir' },
+              ]}
+            />
+          </div>
 
           <Select
             label="Izin Peminjaman"
             value={isBorrowableFilter}
-            onChange={(val) => setIsBorrowableFilter(val)}
+            onChange={(val) => {
+              setIsBorrowableFilter(val);
+              setPage(1);
+            }}
             options={[
               { value: '', label: 'Semua Status Peminjaman' },
               { value: 'true', label: 'Bisa Dipinjam' },
@@ -789,11 +810,11 @@ export default function AsetPage() {
             ]}
           />
 
-          <hr className="border-slate-200 dark:border-slate-800" />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
-              label="Urutkan Berdasarkan"
+              label="Urut Berdasarkan"
               value={sortBy}
               onChange={(val) => setSortBy(val)}
               options={[
@@ -804,7 +825,7 @@ export default function AsetPage() {
               ]}
             />
             <Select
-              label="Arah Urutan"
+              label="Arah"
               value={sortDir}
               onChange={(val: any) => setSortDir(val)}
               options={[
@@ -812,6 +833,20 @@ export default function AsetPage() {
                 { value: 'desc', label: 'Menurun (Z-A)' },
               ]}
             />
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 space-y-2">
+            <Button
+              variant="outline"
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              onClick={() => {
+                setShowFilterDrawer(false);
+                setIsImportOpen(true);
+              }}
+            >
+              Import Excel
+            </Button>
           </div>
         </div>
       </Drawer>

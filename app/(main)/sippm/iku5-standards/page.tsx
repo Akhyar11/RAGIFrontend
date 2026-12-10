@@ -175,6 +175,16 @@ export default function Iku5StandardsPage() {
   }, [canRead, page, limit, appliedTahunAkademik]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      if (appliedSearch !== search) {
+        setAppliedSearch(search);
+        setPage(1);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, appliedSearch]);
+
+  useEffect(() => {
     fetchBackendStandards();
   }, [fetchBackendStandards]);
 
@@ -423,14 +433,6 @@ export default function Iku5StandardsPage() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              icon={<FileSpreadsheet size={16} />}
-              onClick={handleExportExcel}
-              loading={exporting}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
               icon={<Filter size={16} />}
               style={{
                 borderColor: 'var(--module-primary, #0d9488)',
@@ -497,8 +499,22 @@ export default function Iku5StandardsPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Standar IKU 5"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={handleResetFilter}
+            >
+              Reset
+            </Button>
+            <Button onClick={handleApplyFilter}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Program Studi / Fakultas"
             placeholder="Ketik nama prodi atau fakultas..."
@@ -520,7 +536,7 @@ export default function Iku5StandardsPage() {
             options={fakultasOptions}
           />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -549,20 +565,22 @@ export default function Iku5StandardsPage() {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-200 space-y-2">
             <Button
               variant="outline"
-              icon={<RotateCcw size={14} />}
-              onClick={handleResetFilter}
+              className="w-full"
+              icon={<FileSpreadsheet size={16} />}
+              loading={exporting}
+              onClick={() => {
+                setShowFilter(false);
+                handleExportExcel();
+              }}
+              style={{
+                borderColor: 'var(--module-primary)',
+                color: 'var(--module-primary)',
+              }}
             >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              icon={<Filter size={14} />}
-              onClick={handleApplyFilter}
-            >
-              Terapkan Filter
+              Export Excel
             </Button>
           </div>
         </div>

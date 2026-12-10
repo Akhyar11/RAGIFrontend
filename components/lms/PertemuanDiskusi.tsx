@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,7 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useForumPosts } from '@/hooks/useForumPosts';
 import { getApiErrorMessage } from '@/lib/utils';
 import type { LmsForumTopik } from '@/types/lms.types';
-import { Plus, X, Send, Trash2 } from 'lucide-react';
+import { Plus, X, Send, Trash2, MessagesSquare } from 'lucide-react';
 
 const topikSchema = z.object({
   judul: z.string().min(1, 'Judul diskusi wajib diisi'),
@@ -115,10 +116,15 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
       <div className="space-y-4">
         <EmptyState
           title="Belum ada diskusi pertemuan ini"
-          description={canManage ? 'Buat ruang diskusi khusus sesi pertemuan ini agar mahasiswa bisa bertanya dan berdiskusi.' : 'Ruang diskusi untuk sesi pertemuan ini belum dibuat oleh dosen.'}
+          description={canManage ? 'Buat ruang diskusi khusus sesi pertemuan ini agar mahasiswa bisa bertanya dan berdiskusi.' : 'Diskusi khusus sesi pertemuan ini belum dibuat. Anda dapat berdiskusi melalui Forum Diskusi Kelas.'}
         />
-        {canManage && (
-          <div className="flex justify-center">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          <Link href={`/lms/${kelasId}?tab=forum`}>
+            <Button size="sm" variant="outline" icon={<MessagesSquare size={16} />}>
+              Buka Forum Diskusi Kelas
+            </Button>
+          </Link>
+          {canManage && (
             <Button
               size="sm"
               icon={<Plus size={16} />}
@@ -129,8 +135,8 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
             >
               Buat Diskusi Pertemuan {pertemuanKe ?? ''}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
         <Modal
           open={showTopikModal}
           onClose={() => setShowTopikModal(false)}
@@ -154,6 +160,12 @@ export default function PertemuanDiskusi({ kelasId, pertemuanId, pertemuanKe, ca
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-2xs text-slate-600">
+        <span>Diskusi ini terhubung dengan Forum Diskusi Kelas (terdokumentasi per pertemuan untuk akreditasi &amp; RPS).</span>
+        <Link href={`/lms/${kelasId}?tab=forum`} className="font-semibold text-[var(--module-primary)] hover:underline inline-flex items-center gap-1">
+          <MessagesSquare size={14} /> Lihat Semua Topik Kelas
+        </Link>
+      </div>
       <Card className="p-4 space-y-3">
         <ForumChat
           topik={topik}

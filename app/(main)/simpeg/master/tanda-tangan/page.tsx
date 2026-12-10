@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
-import { Plus, Filter, Trash2, CheckCircle2, Eye, FileSignature } from 'lucide-react';
+import { Plus, Filter, Trash2, CheckCircle2, Eye, FileSignature, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -418,13 +418,43 @@ export default function MasterTandaTanganPage() {
         onClose={() => setShowFilter(false)}
         title="Filter & Pengurutan"
         width="400px"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterIsActive('');
+                setFilterOrderBy('created_at');
+                setFilterOrderDir('desc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nama pegawai, judul, atau token..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Select
@@ -438,7 +468,9 @@ export default function MasterTandaTanganPage() {
             ]}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Urutkan Berdasarkan"
               value={filterOrderBy}
@@ -458,34 +490,6 @@ export default function MasterTandaTanganPage() {
                 { value: 'asc', label: 'Terlama / Asc' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => {
-                setSearch('');
-                setFilterIsActive('');
-                setFilterOrderBy('created_at');
-                setFilterOrderDir('desc');
-                setPage(1);
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() => {
-                setPage(1);
-                setShowFilter(false);
-              }}
-            >
-              Terapkan Filter
-            </Button>
           </div>
         </div>
       </Drawer>

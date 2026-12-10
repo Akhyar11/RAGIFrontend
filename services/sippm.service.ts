@@ -50,6 +50,25 @@ export type MasterResourceSlug =
   | 'sumber-dana'
   | 'template-dokumen';
 
+function buildLuaranFormData(payload: Record<string, unknown>): FormData {
+  const formData = new FormData();
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value === undefined) return;
+    if (value instanceof File) {
+      formData.append(key, value);
+    } else if (Array.isArray(value)) {
+      formData.append(key, JSON.stringify(value));
+    } else if (typeof value === 'boolean') {
+      formData.append(key, value ? '1' : '0');
+    } else if (value === null) {
+      formData.append(key, '');
+    } else {
+      formData.append(key, String(value));
+    }
+  });
+  return formData;
+}
+
 function buildProposalRequestBody(payload: CreateProposalPayload | UpdateProposalPayload | any): {
   body: FormData | Record<string, any>;
   isMultipart: boolean;
@@ -108,7 +127,7 @@ function buildProposalRequestBody(payload: CreateProposalPayload | UpdateProposa
     formData.append('mitra', JSON.stringify(cleanMitra));
   }
 
-  ['target_luaran', 'sumber_dana', 'mata_kuliah_integrasi'].forEach((key) => {
+  ['target_luaran', 'sumber_dana', 'mata_kuliah_integrasi', 'sdg_goals'].forEach((key) => {
     if (Array.isArray(payload[key])) {
       formData.append(key, JSON.stringify(payload[key]));
     }
@@ -444,6 +463,27 @@ export const sippmService = {
     return data;
   },
 
+  getPublikasiDetail: async (id: number): Promise<ApiResponse<PublikasiIlmiah>> => {
+    const { data } = await apiClient.get<ApiResponse<PublikasiIlmiah>>(`/sippm/luaran/publikasi/${id}`);
+    return data;
+  },
+
+  updatePublikasi: async (
+    id: number,
+    payload: import('@/types/sippm.types').UpdatePublikasiPayload
+  ): Promise<ApiResponse<PublikasiIlmiah>> => {
+    const formData = buildLuaranFormData(payload as unknown as Record<string, unknown>);
+    const { data } = await apiClient.post<ApiResponse<PublikasiIlmiah>>(`/sippm/luaran/publikasi/${id}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  deletePublikasi: async (id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/luaran/publikasi/${id}`);
+    return data;
+  },
+
   fetchExternalPublikasi: async (source: string, identifier: string): Promise<ApiResponse<any[]>> => {
     const { data } = await apiClient.post<ApiResponse<any[]>>('/sippm/luaran/fetch-external', {
       source,
@@ -457,8 +497,15 @@ export const sippmService = {
     return data;
   },
 
-  verifyPublikasi: async (id: number, status: 'verified' | 'rejected'): Promise<ApiResponse<PublikasiIlmiah>> => {
-    const { data } = await apiClient.post<ApiResponse<PublikasiIlmiah>>(`/sippm/luaran/publikasi/${id}/verify`, { status });
+  verifyPublikasi: async (
+    id: number,
+    status: 'verified' | 'rejected',
+    catatan_verifikasi?: string
+  ): Promise<ApiResponse<PublikasiIlmiah>> => {
+    const { data } = await apiClient.post<ApiResponse<PublikasiIlmiah>>(`/sippm/luaran/publikasi/${id}/verify`, {
+      status,
+      ...(catatan_verifikasi ? { catatan_verifikasi } : {}),
+    });
     return data;
   },
 
@@ -472,8 +519,68 @@ export const sippmService = {
     return data;
   },
 
-  verifyHki: async (id: number, status: 'verified' | 'rejected'): Promise<ApiResponse<HkiDanBuku>> => {
-    const { data } = await apiClient.post<ApiResponse<HkiDanBuku>>(`/sippm/luaran/hki/${id}/verify`, { status });
+  getHkiDetail: async (id: number): Promise<ApiResponse<HkiDanBuku>> => {
+    const { data } = await apiClient.get<ApiResponse<HkiDanBuku>>(`/sippm/luaran/hki/${id}`);
+    return data;
+  },
+
+  updateHki: async (
+    id: number,
+    payload: import('@/types/sippm.types').UpdateHkiPayload
+  ): Promise<ApiResponse<HkiDanBuku>> => {
+    const formData = buildLuaranFormData(payload as unknown as Record<string, unknown>);
+    const { data } = await apiClient.post<ApiResponse<HkiDanBuku>>(`/sippm/luaran/hki/${id}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  deleteHki: async (id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/luaran/hki/${id}`);
+    return data;
+  },
+
+  getLuaranProposalOptions: async (
+    search?: string,
+    pegawaiId?: number | null
+  ): Promise<ApiResponse<import('@/types/sippm.types').LuaranProposalOption[]>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/sippm.types').LuaranProposalOption[]>>(
+      '/sippm/luaran/proposal-options',
+      {
+        params: {
+          ...(search ? { search } : {}),
+          ...(pegawaiId ? { pegawai_id: pegawaiId } : {}),
+        },
+      }
+    );
+    return data;
+  },
+
+  verifyHki: async (
+    id: number,
+    status: 'verified' | 'rejected',
+    catatan_verifikasi?: string
+  ): Promise<ApiResponse<HkiDanBuku>> => {
+    const { data } = await apiClient.post<ApiResponse<HkiDanBuku>>(`/sippm/luaran/hki/${id}/verify`, {
+      status,
+      ...(catatan_verifikasi ? { catatan_verifikasi } : {}),
+    });
+    return data;
+  },
+
+  getSdgOptions: async (): Promise<ApiResponse<import('@/types/sippm.types').SdgGoalOption[]>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/sippm.types').SdgGoalOption[]>>(
+      '/sippm/luaran/sdg-options'
+    );
+    return data;
+  },
+
+  classifySdgs: async (
+    force = false
+  ): Promise<ApiResponse<{ proposal_updated: number; publikasi_updated: number; hki_updated: number }>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<{ proposal_updated: number; publikasi_updated: number; hki_updated: number }>
+    >('/sippm/luaran/classify-sdgs', { force });
     return data;
   },
 

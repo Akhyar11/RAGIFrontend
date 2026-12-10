@@ -10,6 +10,7 @@ import {
   Trash2,
   ShieldAlert,
   ArrowLeft,
+  RotateCcw,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -353,70 +354,11 @@ export default function MasterKategoriSkpPage() {
         isOpen={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter Kategori SKP"
-      >
-        <div className="space-y-4 p-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pencarian Kata Kunci
-            </label>
-            <Input
-              placeholder="Cari nama, kode, atau deskripsi..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Status Keaktifan
-            </label>
-            <Select
-              options={[
-                { value: '', label: 'Semua Status' },
-                { value: 'true', label: 'Hanya Aktif' },
-                { value: 'false', label: 'Hanya Nonaktif' },
-              ]}
-              value={filterStatus}
-              onChange={(val) => setFilterStatus(val || '')}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Urutkan Berdasarkan
-              </label>
-              <Select
-                options={[
-                  { value: 'urutan', label: 'No. Urutan' },
-                  { value: 'nama', label: 'Nama Kategori' },
-                  { value: 'kode', label: 'Kode Kategori' },
-                  { value: 'id', label: 'ID Kategori' },
-                  { value: 'created_at', label: 'Tanggal Dibuat' },
-                ]}
-                value={filterOrderBy}
-                onChange={(val) => setFilterOrderBy(val || 'urutan')}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Arah Urutan
-              </label>
-              <Select
-                options={[
-                  { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
-                  { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
-                ]}
-                value={filterOrderDir}
-                onChange={(val) => setFilterOrderDir((val as 'asc' | 'desc') || 'asc')}
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 flex gap-2 border-t border-slate-100">
+        footer={
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
-              className="w-full"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setFilterStatus('');
@@ -425,19 +367,66 @@ export default function MasterKategoriSkpPage() {
                 setPage(1);
               }}
             >
-              Reset Filter
+              Reset
             </Button>
             <Button
-              variant="primary"
-              className="w-full"
               onClick={() => {
                 setPage(1);
                 setShowFilter(false);
                 loadData();
               }}
             >
-              Terapkan
+              Terapkan Filter
             </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Pencarian Kata Kunci"
+            placeholder="Cari nama, kode, atau deskripsi..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+
+          <Select
+            label="Status Keaktifan"
+            options={[
+              { value: '', label: 'Semua Status' },
+              { value: 'true', label: 'Hanya Aktif' },
+              { value: 'false', label: 'Hanya Nonaktif' },
+            ]}
+            value={filterStatus}
+            onChange={(val) => setFilterStatus(val || '')}
+          />
+
+          <hr className="border-t border-slate-200 my-2" />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Urutkan Berdasarkan"
+              options={[
+                { value: 'urutan', label: 'No. Urutan' },
+                { value: 'nama', label: 'Nama Kategori' },
+                { value: 'kode', label: 'Kode Kategori' },
+                { value: 'id', label: 'ID Kategori' },
+                { value: 'created_at', label: 'Tanggal Dibuat' },
+              ]}
+              value={filterOrderBy}
+              onChange={(val) => setFilterOrderBy(val || 'urutan')}
+            />
+            <Select
+              label="Arah Urutan"
+              options={[
+                { value: 'asc', label: 'Menaik (A-Z / 1-9)' },
+                { value: 'desc', label: 'Menurun (Z-A / 9-1)' },
+              ]}
+              value={filterOrderDir}
+              onChange={(val) => setFilterOrderDir((val as 'asc' | 'desc') || 'asc')}
+            />
           </div>
         </div>
       </Drawer>

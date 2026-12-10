@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Download, Edit2, Filter, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { Download, Edit2, Filter, Plus, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -363,8 +363,40 @@ export default function MasterTemplateDokumenPage() {
         </form>
       </Modal>
 
-      <Drawer open={showFilter} onClose={() => setShowFilter(false)} title="Filter Template Dokumen">
-        <div className="space-y-4">
+      <Drawer
+        open={showFilter}
+        onClose={() => setShowFilter(false)}
+        title="Filter Template Dokumen"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('all');
+                setFilterTipe('all');
+                setFilterStatus('all');
+                setSortBy('nama');
+                setSortDir('asc');
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setShowFilter(false);
+              }}
+            >
+              Terapkan Filter
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Nama / Kategori"
             placeholder="Cari template..."

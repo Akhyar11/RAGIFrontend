@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Users,
   ShieldAlert,
+  RotateCcw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -426,8 +427,30 @@ export default function PelaporanSuratTugasListPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Pelaporan"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterKategori('');
+                setFilterStatus('');
+                setFilterTahun('');
+                setSortBy('created_at');
+                setSortOrder('desc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian"
             placeholder="Cari nomor surat, kegiatan, pelapor/anggota..."
@@ -490,26 +513,6 @@ export default function PelaporanSuratTugasListPage() {
               onChange={(val) => setSortOrder(val as 'asc' | 'desc')}
               options={PELAPORAN_SORT_ORDER_OPTIONS}
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterKategori('');
-                setFilterStatus('');
-                setFilterTahun('');
-                setSortBy('created_at');
-                setSortOrder('desc');
-                setPage(1);
-              }}
-            >
-              Reset
-            </Button>
-            <Button onClick={() => setShowFilter(false)} style={{ backgroundColor: 'var(--module-primary)' }}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

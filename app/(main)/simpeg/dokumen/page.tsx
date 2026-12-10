@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { FileText, Upload, Trash2, Eye, ShieldCheck, Filter, ShieldAlert, Download, ExternalLink, Lock } from 'lucide-react';
+import { FileText, Upload, Trash2, Eye, ShieldCheck, Filter, ShieldAlert, Download, ExternalLink, Lock, RotateCcw } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -463,8 +463,28 @@ export default function DokumenPage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Dokumen E-File"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button
+              variant="outline"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setSearch('');
+                setFilterJenis('');
+                setFilterOrderBy('nama_dokumen');
+                setFilterOrderDir('asc');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Nama / Pegawai"
             placeholder="Cari SK Dosen, Ijazah..."
@@ -513,24 +533,6 @@ export default function DokumenPage() {
                 { value: 'desc', label: 'Z - A (Turun)' },
               ]}
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilterJenis('');
-                setFilterOrderBy('nama_dokumen');
-                setFilterOrderDir('asc');
-                setPage(1);
-              }}
-            >
-              Reset Filter
-            </Button>
-            <Button onClick={() => setShowFilter(false)}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

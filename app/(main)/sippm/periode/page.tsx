@@ -383,8 +383,18 @@ export default function MasterPeriodePage() {
         open={showFilter}
         onClose={() => setShowFilter(false)}
         title="Filter & Urutkan Gelombang Hibah"
+        footer={
+          <div className="flex justify-between gap-3">
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={handleResetFilter}>
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilter(false)}>
+              Terapkan Filter
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Pencarian Nama Gelombang / Tahun"
             placeholder="Cari gelombang atau tahun anggaran..."
@@ -419,7 +429,7 @@ export default function MasterPeriodePage() {
             ]}
           />
 
-          <hr style={{ borderTop: '1px solid var(--border-light)', margin: '0.5rem 0' }} />
+          <hr className="border-t border-slate-200 my-2" />
 
           <div className="grid grid-cols-2 gap-4">
             <Select
@@ -452,15 +462,6 @@ export default function MasterPeriodePage() {
                 { value: 'asc', label: 'A - Z / Terlama' },
               ]}
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <Button variant="outline" icon={<RotateCcw size={14} />} onClick={handleResetFilter}>
-              Reset
-            </Button>
-            <Button variant="primary" onClick={() => setShowFilter(false)}>
-              Terapkan
-            </Button>
           </div>
         </div>
       </Drawer>

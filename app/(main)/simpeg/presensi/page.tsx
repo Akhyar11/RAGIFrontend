@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -314,6 +314,20 @@ export default function PresensiPage() {
       sort_order: 'desc',
     },
   });
+
+  const spFilterSearchValue = useWatch({ control: formSpFilter.control, name: 'search' }) || '';
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = spFilterSearchValue.trim();
+      setSpSearch((prev) => {
+        if (prev === next) return prev;
+        setSpPage(1);
+        return next;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [spFilterSearchValue]);
 
   // ── FORMS (ALL ZOD RESOLVER) ───────────────────────────────
   const formKeterangan = useForm<KeteranganFormValues>({
@@ -1738,9 +1752,10 @@ export default function PresensiPage() {
         onClose={() => setShowFilterDrawer(false)}
         title="Filter Data Presensi"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 setSearch('');
                 setStatusFilter('');
@@ -1764,12 +1779,15 @@ export default function PresensiPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Input
             label="Cari Nama / NIP Pegawai"
             placeholder="Ketik nama atau NIP..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Input
@@ -1820,9 +1838,10 @@ export default function PresensiPage() {
         onClose={() => setShowRiwayatDrawer(false)}
         title="Filter Riwayat Bulanan"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 const d = new Date();
                 setRiwayatMonth(String(d.getMonth() + 1));
@@ -1848,7 +1867,7 @@ export default function PresensiPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">
             <Select
               label="Bulan"
@@ -1898,9 +1917,10 @@ export default function PresensiPage() {
         onClose={() => setShowSpFilterDrawer(false)}
         title="Filter Monitoring SP Tahunan"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-between gap-3">
             <Button
               variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 formSpFilter.reset({
                   search: '',
@@ -1911,6 +1931,7 @@ export default function PresensiPage() {
                 });
                 setSpSearch('');
                 setSpUnitKerjaId(undefined);
+                setSpUnitKerjaLabel('');
                 setSpRiskLevel('all');
                 setSpSortBy('total_sp');
                 setSpSortDir('desc');
@@ -1935,7 +1956,7 @@ export default function PresensiPage() {
           </div>
         }
       >
-        <form className="space-y-4">
+        <form className="flex flex-col gap-4">
           <Controller
             control={formSpFilter.control}
             name="search"

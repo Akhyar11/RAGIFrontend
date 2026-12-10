@@ -807,9 +807,10 @@ export default function PeminjamanPage() {
         onClose={() => setShowFilterDrawer(false)}
         title={activeTab === 'ruangan' ? 'Filter Peminjaman Ruangan' : 'Filter Peminjaman Aset'}
         footer={
-          <div className="flex gap-2 justify-end">
+          <div className="flex justify-between gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
+              icon={<RotateCcw size={16} />}
               onClick={() => {
                 if (activeTab === 'ruangan') {
                   setRuanganSearch('');
@@ -829,25 +830,40 @@ export default function PeminjamanPage() {
             >
               Reset
             </Button>
-            <Button variant="primary" onClick={() => setShowFilterDrawer(false)}>
-              Terapkan
+            <Button
+              onClick={() => {
+                if (activeTab === 'ruangan') {
+                  setRuanganPage(1);
+                } else {
+                  setAsetPage(1);
+                }
+                setShowFilterDrawer(false);
+              }}
+            >
+              Terapkan Filter
             </Button>
           </div>
         }
       >
         {activeTab === 'ruangan' ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian"
               placeholder="Cari ruangan, pemohon, atau keperluan..."
               value={ruanganSearch}
-              onChange={(e) => setRuanganSearch(e.target.value)}
+              onChange={(e) => {
+                setRuanganSearch(e.target.value);
+                setRuanganPage(1);
+              }}
             />
 
             <Select
               label="Status Permohonan"
               value={ruanganStatusFilter}
-              onChange={(val) => setRuanganStatusFilter(val)}
+              onChange={(val) => {
+                setRuanganStatusFilter(val);
+                setRuanganPage(1);
+              }}
               options={[
                 { value: '', label: 'Semua Status' },
                 { value: 'pending_laboran', label: 'Menunggu Verifikasi Laboran' },
@@ -859,11 +875,11 @@ export default function PeminjamanPage() {
               ]}
             />
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-t border-slate-200 my-2" />
 
             <div className="grid grid-cols-2 gap-4">
               <Select
-                label="Urutkan Berdasarkan"
+                label="Urut Berdasarkan"
                 value={ruanganSortBy}
                 onChange={(val) => setRuanganSortBy(val)}
                 options={[
@@ -873,7 +889,7 @@ export default function PeminjamanPage() {
                 ]}
               />
               <Select
-                label="Arah Urutan"
+                label="Arah"
                 value={ruanganSortDir}
                 onChange={(val: any) => setRuanganSortDir(val)}
                 options={[
@@ -884,18 +900,24 @@ export default function PeminjamanPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Input
               label="Pencarian"
               placeholder="Cari aset, pemohon, atau keperluan..."
               value={asetSearch}
-              onChange={(e) => setAsetSearch(e.target.value)}
+              onChange={(e) => {
+                setAsetSearch(e.target.value);
+                setAsetPage(1);
+              }}
             />
 
             <Select
               label="Status Peminjaman"
               value={asetStatusFilter}
-              onChange={(val) => setAsetStatusFilter(val)}
+              onChange={(val) => {
+                setAsetStatusFilter(val);
+                setAsetPage(1);
+              }}
               options={[
                 { value: '', label: 'Semua Status' },
                 { value: 'pending_laboran', label: 'Menunggu Verifikasi Laboran' },
@@ -908,11 +930,11 @@ export default function PeminjamanPage() {
               ]}
             />
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-t border-slate-200 my-2" />
 
             <div className="grid grid-cols-2 gap-4">
               <Select
-                label="Urutkan Berdasarkan"
+                label="Urut Berdasarkan"
                 value={asetSortBy}
                 onChange={(val) => setAsetSortBy(val)}
                 options={[
@@ -923,7 +945,7 @@ export default function PeminjamanPage() {
                 ]}
               />
               <Select
-                label="Arah Urutan"
+                label="Arah"
                 value={asetSortDir}
                 onChange={(val: any) => setAsetSortDir(val)}
                 options={[

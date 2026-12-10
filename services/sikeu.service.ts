@@ -730,7 +730,7 @@ export const sikeuService = {
     return data;
   },
 
-  checkoutStudentBills: async (tagihanIds: number[]) => {
+  checkoutStudentBills: async (tagihanIds: number[], gatewayName?: string) => {
     const { data } = await apiClient.post<ApiResponse<{
       gateway_name: string;
       order_id?: string;
@@ -744,12 +744,111 @@ export const sikeuService = {
       h2h?: {
         hasil?: {
           custid?: string;
+          id_billing?: string;
           nominal?: number;
           va_fee?: number;
           total_bridge?: number;
         };
       };
-    }>>('/v1/mobile/mahasiswa/sikeu/checkout-batch', { tagihan_ids: tagihanIds });
+    }>>('/v1/mobile/mahasiswa/sikeu/checkout-batch', {
+      tagihan_ids: tagihanIds,
+      ...(gatewayName ? { gateway_name: gatewayName } : {}),
+    });
+    return data;
+  },
+
+  getMyKomponenPembayaran: async () => {
+    const { data } = await apiClient.get<ApiResponse<{
+      angkatan: number | null;
+      semester_berjalan: number;
+      batas_semester_bayar: number | null;
+      effective_max_semester: number;
+      izinkan_bayar_mendatang: boolean;
+      pembayaran_wajib: Array<{
+        setting_tarif_id: number;
+        master_biaya_id: number;
+        kode: string;
+        nama: string;
+        tipe: string;
+        nominal: number;
+        semester: number | null;
+        is_recurring: boolean;
+        keterangan: string | null;
+        status_bayar?: string;
+        tagihan_id?: number | null;
+        kode_tagihan?: string | null;
+      }>;
+      pembayaran_mendatang: Array<{
+        setting_tarif_id: number;
+        master_biaya_id: number;
+        kode: string;
+        nama: string;
+        tipe: string;
+        nominal: number;
+        semester: number | null;
+        is_recurring: boolean;
+        keterangan: string | null;
+        status_bayar?: string;
+        tagihan_id?: number | null;
+        kode_tagihan?: string | null;
+      }>;
+    }>>('/v1/mobile/mahasiswa/sikeu/komponen-pembayaran');
+    return data;
+  },
+
+  createTagihanMandiri: async (settingTarifIds: number[], bankKode?: string) => {
+    const { data } = await apiClient.post<ApiResponse<{
+      id?: number;
+      tagihan_id?: number;
+      kode_tagihan?: string;
+      total_nominal?: number;
+      tagihan?: { id: number; kode_tagihan: string; total_nominal: number };
+    }>>('/v1/mobile/mahasiswa/sikeu/buat-tagihan', {
+      setting_tarif_ids: settingTarifIds,
+      ...(bankKode ? { bank_kode: bankKode } : {}),
+    });
+    return data;
+  },
+
+  cancelTagihanMandiri: async (tagihanId: number) => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(
+      `/v1/mobile/mahasiswa/sikeu/tagihan/${tagihanId}`
+    );
+    return data;
+  },
+
+  getAksesPembayaranList: async (params?: { search?: string; angkatan?: number; program_studi_id?: number; page?: number; per_page?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.angkatan) query.set('angkatan', String(params.angkatan));
+    if (params?.program_studi_id) query.set('program_studi_id', String(params.program_studi_id));
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.per_page) query.set('per_page', String(params.per_page));
+    const { data } = await apiClient.get<ApiResponse<Array<{
+      id: number;
+      nim: string;
+      nama_lengkap: string;
+      angkatan: number;
+      program_studi: { id: number; kode: string; nama: string } | null;
+      batas_semester_bayar: number | null;
+      izinkan_bayar_mendatang: boolean;
+    }>>>(`/v1/sikeu/mahasiswa/akses-pembayaran?${query.toString()}`);
+    return data;
+  },
+
+  updateAksesPembayaran: async (mahasiswaId: number, payload: { batas_semester_bayar: number | null; izinkan_bayar_mendatang: boolean }) => {
+    const { data } = await apiClient.put<ApiResponse<any>>(`/v1/sikeu/mahasiswa/${mahasiswaId}/akses-pembayaran`, payload);
+    return data;
+  },
+
+  bulkUpdateAksesPembayaran: async (payload: {
+    angkatan?: number;
+    program_studi_id?: number;
+    mahasiswa_ids?: number[];
+    batas_semester_bayar: number | null;
+    izinkan_bayar_mendatang: boolean;
+  }) => {
+    const { data } = await apiClient.post<ApiResponse<{ updated_count: number }>>('/v1/sikeu/mahasiswa/akses-pembayaran/bulk', payload);
     return data;
   },
 

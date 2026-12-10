@@ -41,6 +41,7 @@ import { XenditStudentPaymentModal, PaymentChannel } from '@/components/sikeu/pa
 import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PageHeader } from '@/components/layout/PageHeader';
 import toast from 'react-hot-toast';
 import QRCode from 'qrcode';
@@ -79,10 +80,24 @@ function angkaTerbilang(nilai: number): string {
 export default function StudentTagihanPage() {
   const { user } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState<'bills' | 'history'>('bills');
+  const [activeTab, setActiveTab] = useState<'bills' | 'komponen' | 'history'>('bills');
   const [bills, setBills] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [paymentChannels, setPaymentChannels] = useState<PaymentChannel[]>([]);
+  const [komponenData, setKomponenData] = useState<{
+    angkatan: number | null;
+    semester_berjalan: number;
+    batas_semester_bayar?: number | null;
+    effective_max_semester?: number;
+    izinkan_bayar_mendatang?: boolean;
+    pembayaran_wajib: any[];
+    pembayaran_mendatang: any[];
+  } | null>(null);
+  const [selectedTarifIds, setSelectedTarifIds] = useState<number[]>([]);
+  const [komponenSearch, setKomponenSearch] = useState('');
+  const [creatingTagihan, setCreatingTagihan] = useState(false);
+  const [cancelTargetBill, setCancelTargetBill] = useState<any | null>(null);
+  const [cancellingBill, setCancellingBill] = useState(false);
   const [loading, setLoading] = useState(true);
   const [processingPay, setProcessingPay] = useState(false);
 
@@ -149,10 +164,11 @@ export default function StudentTagihanPage() {
   const fetchStudentData = async () => {
     setLoading(true);
     try {
-      const [resBills, resHistory, resChannels] = await Promise.all([
+      const [resBills, resHistory, resChannels, resKomponen] = await Promise.all([
         sikeuService.getMyBills(),
         sikeuService.getMyPaymentHistory().catch(() => ({ data: [] })),
         sikeuService.getPaymentChannels().catch(() => ({ data: [] })),
+        sikeuService.getMyKomponenPembayaran().catch(() => ({ data: null })),
       ]);
 
       if (Array.isArray(resBills.data)) {
@@ -171,6 +187,8 @@ export default function StudentTagihanPage() {
       }
 
       setPaymentChannels(Array.isArray(resChannels.data) ? resChannels.data : []);
+      setKomponenData(resKomponen?.data ?? null);
+      setSelectedTarifIds([]);
     } catch (e) {
       console.error(e);
       toast.error('Gagal memuat data tagihan mahasiswa');
@@ -336,15 +354,14 @@ export default function StudentTagihanPage() {
       toast.error('Pilih minimal 1 tagihan yang akan dibayarkan');
       return;
     }
-    if (channel.is_direct_gateway && channel.code === 'BSN' && selectedBillIds.length > 1) {
-      toast.error('Billing BTN Syariah hanya mendukung satu tagihan per transaksi. Pilih satu tagihan saja.');
-      return;
-    }
 
     setProcessingPay(true);
     try {
       if (channel.is_direct_gateway) {
-        const checkout = await sikeuService.checkoutStudentBills(selectedBillIds);
+        const checkout = await sikeuService.checkoutStudentBills(
+          selectedBillIds,
+          channel.gateway_name || channel.code,
+        );
         if (checkout.status !== 'success') {
           throw new Error(checkout.message || 'Checkout payment gateway gagal dibuat.');
         }
@@ -472,6 +489,26 @@ export default function StudentTagihanPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab('komponen')}
+          className={`px-5 py-3 text-xs font-extrabold rounded-xl transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'komponen'
+              ? 'bg-primary-900 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Layers size={16} /> 2. Pilih Komponen & Buat Tagihan
+          {(() => {
+            const pendingCount = [...(komponenData?.pembayaran_wajib || []), ...(komponenData?.pembayaran_mendatang || [])]
+              .filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id).length;
+            return pendingCount > 0 ? (
+              <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${activeTab === 'komponen' ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'}`}>
+                {pendingCount}
+              </span>
+            ) : null;
+          })()}
+        </button>
+
+        <button
           onClick={() => setActiveTab('history')}
           className={`px-5 py-3 text-xs font-extrabold rounded-xl transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'history'
@@ -479,7 +516,7 @@ export default function StudentTagihanPage() {
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
           }`}
         >
-          <Receipt size={16} /> 2. Riwayat Pembayaran & Kuitansi Lunas
+          <Receipt size={16} /> 3. Riwayat Pembayaran & Kuitansi Lunas
           <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${activeTab === 'history' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
             {payments.length}
           </span>
@@ -579,7 +616,7 @@ export default function StudentTagihanPage() {
                   ? 'Tidak ada tagihan yang cocok dengan filter yang Anda pasang. Silakan reset filter untuk melihat semua tagihan.'
                   : 'Saat ini belum ada tagihan perkuliahan aktif untuk akun Anda.'}
               </p>
-              {hasActiveFilters && (
+              {hasActiveFilters ? (
                 <div className="pt-2">
                   <Button
                     variant="secondary"
@@ -590,7 +627,22 @@ export default function StudentTagihanPage() {
                     Reset Filter
                   </Button>
                 </div>
-              )}
+              ) : (() => {
+                const pendingKomponen = [...(komponenData?.pembayaran_wajib || []), ...(komponenData?.pembayaran_mendatang || [])]
+                  .filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id).length;
+                return pendingKomponen > 0 ? (
+                  <div className="pt-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Layers size={14} />}
+                      onClick={() => setActiveTab('komponen')}
+                    >
+                      Lihat &amp; Bayar {pendingKomponen} Komponen Tersedia
+                    </Button>
+                  </div>
+                ) : null;
+              })()}
             </div>
           ) : (
             <div className="space-y-4">
@@ -603,10 +655,18 @@ export default function StudentTagihanPage() {
                 const h2hBaseAmount = Number(b.h2h_base_amount ?? b.sisa_bayar ?? 0);
                 const h2hTotal = Number(b.h2h_total_bridge ?? (h2hBaseAmount + h2hFee));
 
+                const isSelfInvoice =
+                  (String(b.nomor_tagihan || '').startsWith('INV-MHS-') ||
+                    String(b.nomor_tagihan || '').startsWith('VA-') ||
+                    Boolean(b.h2h_billing_id)) &&
+                  b.status === 'belum_bayar' &&
+                  Number(b.total_bayar || 0) <= 0 &&
+                  !b.pending_verification;
+
                 return (
                   <div
                     key={b.id}
-                    className={`card p-6 border rounded-2xl transition-all space-y-5 ${
+                    className={`card p-6 border rounded-2xl transition-all space-y-5 overflow-hidden ${
                       isLunas
                         ? 'bg-emerald-50/20 border-emerald-200/80'
                         : isSelected
@@ -615,38 +675,38 @@ export default function StudentTagihanPage() {
                     }`}
                   >
                     {/* Bill Header with Checkbox */}
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
-                      <div className="flex items-start gap-3">
+                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         {!isLunas ? (
                           canPay ? (
                             <button
                               type="button"
                               onClick={() => toggleSelectBill(b.id)}
-                              className="mt-1 text-primary-600 hover:text-primary-800 cursor-pointer"
+                              className="mt-1 shrink-0 text-primary-600 hover:text-primary-800 cursor-pointer"
                             >
                               {isSelected ? <CheckSquare size={20} className="text-primary-600" /> : <Square size={20} className="text-slate-400" />}
                             </button>
                           ) : (
-                            <div className="mt-1 text-amber-600">
+                            <div className="mt-1 shrink-0 text-amber-600">
                               <Clock size={20} />
                             </div>
                           )
                         ) : (
-                          <div className="mt-1 text-emerald-600">
+                          <div className="mt-1 shrink-0 text-emerald-600">
                             <CheckCircle2 size={20} />
                           </div>
                         )}
 
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-extrabold text-indigo-900 bg-indigo-50 border border-indigo-200/60 px-2.5 py-1 rounded-lg">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-mono text-xs font-extrabold text-indigo-900 bg-indigo-50 border border-indigo-200/60 px-2.5 py-1 rounded-lg shrink-0">
                               {b.nomor_tagihan}
                             </span>
-                            <span className="badge badge-purple font-bold text-xs">
+                            <span className="badge badge-purple font-bold text-xs whitespace-normal text-left break-words max-w-full leading-relaxed">
                               {b.periode_label || b.tahun_akademik || `Semester ${b.semester || 1}`}
                             </span>
                             <span
-                              className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+                              className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider shrink-0 ${
                                 isLunas
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : isDispensasi
@@ -657,15 +717,28 @@ export default function StudentTagihanPage() {
                               {b.status.replace('_', ' ')}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-500 mt-1.5 flex flex-wrap items-center gap-3">
-                            <span>Batas Waktu: <strong className="text-slate-800">{b.jatuh_tempo || '-'}</strong></span>
-                            {b.catatan && <span>• Catatan: <em className="text-slate-600">{b.catatan}</em></span>}
+                          <div className="text-xs text-slate-500 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                            <span className="shrink-0">Batas Waktu: <strong className="text-slate-800">{b.jatuh_tempo || '-'}</strong></span>
+                            {b.catatan && (
+                              <span className="break-words min-w-0 max-w-full">
+                                • Catatan: <em className="text-slate-600 break-words">{b.catatan}</em>
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
 
                       {/* Action Buttons */}
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {isSelfInvoice && (
+                          <button
+                            type="button"
+                            onClick={() => setCancelTargetBill(b)}
+                            className="btn btn-secondary btn-sm font-bold text-xs flex items-center gap-1.5 text-rose-700 border-rose-200 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <X size={14} /> Batalkan Invoice
+                          </button>
+                        )}
                         {!isLunas && b.dispensasi_aktif && (
                           <span className="text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
                             Dispensasi disetujui
@@ -858,6 +931,291 @@ export default function StudentTagihanPage() {
           )}
         </div>
       )}
+
+      {/* ── TAB 2: PILIH KOMPONEN PEMBAYARAN & BUAT TAGIHAN MANDIRI ─────────────── */}
+      {activeTab === 'komponen' && (() => {
+        const q = komponenSearch.trim().toLowerCase();
+        const filterKomponen = (list: any[]) =>
+          q
+            ? list.filter(
+                (k) =>
+                  (k.nama || '').toLowerCase().includes(q) ||
+                  (k.kode || '').toLowerCase().includes(q) ||
+                  String(k.semester || '').includes(q)
+              )
+            : list;
+        const wajibList = filterKomponen(komponenData?.pembayaran_wajib || []);
+        const mendatangList = filterKomponen(komponenData?.pembayaran_mendatang || []);
+        const allKomponen = [...(komponenData?.pembayaran_wajib || []), ...(komponenData?.pembayaran_mendatang || [])];
+        const selectableAll = allKomponen.filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id);
+        const selectedKomponen = allKomponen.filter((k) => selectedTarifIds.includes(k.setting_tarif_id));
+        const totalSelectedNominal = selectedKomponen.reduce((acc, k) => acc + Number(k.nominal || 0), 0);
+
+        const toggleSelectTarif = (settingTarifId: number) => {
+          setSelectedTarifIds((prev) =>
+            prev.includes(settingTarifId)
+              ? prev.filter((id) => id !== settingTarifId)
+              : [...prev, settingTarifId]
+          );
+        };
+
+        const handleCreateTagihan = async (openPayAfter: boolean) => {
+          if (selectedTarifIds.length === 0) {
+            toast.error('Pilih minimal 1 komponen pembayaran terlebih dahulu.');
+            return;
+          }
+          setCreatingTagihan(true);
+          try {
+            const res = await sikeuService.createTagihanMandiri(selectedTarifIds);
+            const createdId = res.data?.tagihan_id ?? res.data?.tagihan?.id ?? res.data?.id;
+            toast.success(
+              openPayAfter
+                ? 'Komponen siap dibayar! Silakan pilih channel pembayaran.'
+                : res.message || 'Tagihan berhasil dibuat!'
+            );
+            await fetchStudentData();
+            setActiveTab('bills');
+            if (openPayAfter && createdId) {
+              setSelectedBillIds([Number(createdId)]);
+              setShowPayModal(true);
+            }
+          } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Gagal membuat tagihan mandiri');
+          } finally {
+            setCreatingTagihan(false);
+          }
+        };
+
+        const renderKomponenSection = (title: string, subtitle: string, items: any[], badgeColor: string) => (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <span>{title}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${badgeColor}`}>
+                    {items.length} Komponen
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+              </div>
+              {items.some((k) => k.status_bayar !== 'lunas' && !k.tagihan_id) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ids = items
+                      .filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id)
+                      .map((k) => k.setting_tarif_id);
+                    const allSelected = ids.every((id) => selectedTarifIds.includes(id));
+                    if (allSelected) {
+                      setSelectedTarifIds((prev) => prev.filter((id) => !ids.includes(id)));
+                    } else {
+                      setSelectedTarifIds((prev) => Array.from(new Set([...prev, ...ids])));
+                    }
+                  }}
+                  className="btn btn-secondary btn-xs text-xs font-bold"
+                >
+                  {items
+                    .filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id)
+                    .every((k) => selectedTarifIds.includes(k.setting_tarif_id))
+                    ? 'Batal Pilih Semua'
+                    : 'Pilih Semua Tersedia'}
+                </button>
+              )}
+            </div>
+
+            {items.length === 0 ? (
+              <div className="card p-6 text-center text-xs text-slate-500">
+                Tidak ada komponen pada kategori ini.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {items.map((item) => {
+                  const isLunas = item.status_bayar === 'lunas';
+                  const hasBill = Boolean(item.tagihan_id);
+                  const canSelect = !isLunas && !hasBill;
+                  const isSelected = selectedTarifIds.includes(item.setting_tarif_id);
+
+                  return (
+                    <div
+                      key={item.setting_tarif_id}
+                      onClick={() => canSelect && toggleSelectTarif(item.setting_tarif_id)}
+                      className={`card p-4 transition-all border ${
+                        canSelect ? 'cursor-pointer hover:border-primary-400' : 'opacity-80 bg-slate-50/70'
+                      } ${isSelected ? 'ring-2 ring-primary-600 border-primary-600 bg-primary-50/20' : 'border-slate-200'}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          {canSelect ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSelectTarif(item.setting_tarif_id);
+                              }}
+                              className={`mt-0.5 transition ${isSelected ? 'text-primary-600' : 'text-slate-400 hover:text-primary-600'}`}
+                            >
+                              {isSelected ? <CheckSquare size={20} /> : <Square size={20} />}
+                            </button>
+                          ) : (
+                            <CheckCircle2
+                              size={20}
+                              className={`mt-0.5 shrink-0 ${isLunas ? 'text-emerald-600' : 'text-amber-500'}`}
+                            />
+                          )}
+
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {(item.kode || item.kode_tarif) && (
+                                <span className="font-mono text-2xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                  {item.kode || item.kode_tarif}
+                                </span>
+                              )}
+                              {(item.tipe || item.kategori) && (
+                                <span className="text-2xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 uppercase">
+                                  {item.tipe || item.kategori}
+                                </span>
+                              )}
+                              {(item.semester ?? item.semester_ke) != null && (
+                                <span className="text-2xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                                  Sem. {item.semester ?? item.semester_ke}
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-extrabold text-sm text-slate-900">
+                              {item.nama || item.nama_tarif || item.kode || 'Komponen Pembayaran'}
+                            </div>
+                            {item.keterangan && (
+                              <div className="text-2xs text-slate-500">{item.keterangan}</div>
+                            )}
+                            {isLunas ? (
+                              <span className="inline-flex items-center gap-1 text-2xs font-bold text-emerald-700">
+                                <CheckCircle2 size={12} /> Lunas
+                              </span>
+                            ) : hasBill ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveTab('bills');
+                                  if (item.tagihan_id) setSelectedBillIds([item.tagihan_id]);
+                                }}
+                                className="inline-flex items-center gap-1 text-2xs font-bold text-amber-700 hover:underline"
+                              >
+                                <Clock size={12} /> Tagihan sudah terbit ({item.kode_tagihan || `#${item.tagihan_id}`}) — Lihat di Tab 1
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-2xs font-medium text-slate-500">
+                                Siap dicentang untuk dibuatkan tagihan
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="font-mono font-extrabold text-sm text-slate-900">
+                            {formatRupiah(item.nominal)}
+                          </div>
+                          {item.is_wajib && (
+                            <span className="text-2xs font-bold text-rose-600 uppercase">Wajib</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+
+        return (
+          <div className="space-y-6 pb-24">
+            <div className="card p-4 bg-indigo-50/60 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Info size={18} className="text-indigo-700 mt-0.5 shrink-0" />
+                <div className="text-xs text-indigo-950 space-y-0.5">
+                  <div className="font-extrabold">
+                    Checklist Komponen Pembayaran (Angkatan {komponenData?.angkatan || '-'} • Batas Semester Dibuka: Semester {komponenData?.effective_max_semester ?? komponenData?.semester_berjalan ?? '-'})
+                  </div>
+                  <div className="text-indigo-800">
+                    Centang 1 atau lebih komponen prioritas yang ingin dibayar dalam 1 transaksi, atau klik <strong>Pilih Semua Tersedia</strong> untuk melunasi sekaligus.
+                    {komponenData && !komponenData.izinkan_bayar_mendatang && (
+                      <span className="block text-indigo-700 font-semibold mt-0.5">
+                        Pembayaran semester mendatang dikunci oleh Bagian Keuangan (hanya s/d Semester {komponenData.effective_max_semester ?? komponenData.semester_berjalan} yang dibuka).
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-60 max-w-md">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" />
+                <Input
+                  type="text"
+                  value={komponenSearch}
+                  onChange={(e) => setKomponenSearch(e.target.value)}
+                  placeholder="Cari komponen pembayaran (misal: UKT, SKS, Semester)..."
+                  className="pl-9 text-xs"
+                />
+              </div>
+              {selectableAll.length > 0 && (
+                <div className="text-xs font-bold text-indigo-800">
+                  {selectableAll.length} komponen tersedia
+                </div>
+              )}
+            </div>
+
+            {renderKomponenSection(
+              'Pembayaran Wajib & Semester Berjalan',
+              'Komponen tarif wajib dan tagihan hingga semester berjalan Anda.',
+              wajibList,
+              'bg-rose-100 text-rose-800'
+            )}
+
+            {renderKomponenSection(
+              'Pembayaran Mendatang (Bayar Lebih Awal)',
+              'Komponen SPP atau biaya semester berikutnya jika ingin melunasi lebih awal.',
+              mendatangList,
+              'bg-slate-200 text-slate-700'
+            )}
+
+            {selectedTarifIds.length > 0 && (
+              <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 z-40 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-2xl border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-3xl">
+                <div className="space-y-0.5 text-center sm:text-left">
+                  <div className="flex items-center justify-center sm:justify-start gap-2">
+                    <span className="badge badge-green font-bold text-2xs">{selectedTarifIds.length} Komponen Dipilih</span>
+                    <span className="text-xs text-slate-400">Estimasi Total Tagihan:</span>
+                  </div>
+                  <div className="text-xl sm:text-2xl font-black text-amber-300 font-mono">
+                    {formatRupiah(totalSelectedNominal)}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={creatingTagihan}
+                    onClick={() => handleCreateTagihan(false)}
+                    className="btn btn-secondary btn-sm text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <FileText size={14} /> {creatingTagihan ? 'Memproses...' : 'Simpan ke Tagihan'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={creatingTagihan}
+                    onClick={() => handleCreateTagihan(true)}
+                    className="btn btn-primary btn-sm text-xs font-bold flex items-center gap-1.5 shadow-md bg-emerald-600 hover:bg-emerald-500 border-none"
+                  >
+                    <CreditCard size={14} /> {creatingTagihan ? 'Memproses...' : `Bayar Sekarang (${formatRupiah(totalSelectedNominal)})`}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── TAB 2: RIWAYAT PEMBAYARAN & KUITANSI ─────────────────────────────────── */}
       {activeTab === 'history' && (
@@ -1377,6 +1735,36 @@ export default function StudentTagihanPage() {
           </div>
         </div>
       </Drawer>
+
+      {/* Confirmation Modal: Batalkan Invoice Mandiri */}
+      <ConfirmDialog
+        isOpen={Boolean(cancelTargetBill)}
+        onClose={() => !cancellingBill && setCancelTargetBill(null)}
+        onConfirm={async () => {
+          if (!cancelTargetBill) return;
+          setCancellingBill(true);
+          try {
+            const res = await sikeuService.cancelTagihanMandiri(cancelTargetBill.id);
+            toast.success(res.message || 'Invoice mandiri berhasil dibatalkan.');
+            setCancelTargetBill(null);
+            await fetchStudentData();
+          } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Gagal membatalkan invoice mandiri');
+          } finally {
+            setCancellingBill(false);
+          }
+        }}
+        title="Batalkan Invoice Mandiri?"
+        message={
+          cancelTargetBill
+            ? `Invoice ${cancelTargetBill.nomor_tagihan} senilai ${formatRupiah(cancelTargetBill.sisa_bayar)} akan dibatalkan. Semua komponen biaya pada invoice ini akan otomatis tersedia kembali di tab Pilih Komponen.`
+            : ''
+        }
+        confirmText={cancellingBill ? 'Membatalkan...' : 'Ya, Batalkan Invoice'}
+        cancelText="Tutup"
+        variant="danger"
+        isLoading={cancellingBill}
+      />
     </div>
   );
 }

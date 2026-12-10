@@ -32,6 +32,7 @@ import { sikeuService } from '@/services/sikeu.service';
 
 export interface PaymentChannel {
   id: string;
+  gateway_name?: string;
   name: string;
   code: string;
   type: string;

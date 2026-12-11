@@ -906,6 +906,11 @@ export interface LmsForumPost {
   updated_at?: string;
   /** Atribut terhitung dari backend: pesan pernah diedit (`updated_at > created_at`). */
   is_edited?: boolean;
+  /** Atribut terhitung dari backend: pesan telah dihapus (soft-delete tombstone). */
+  is_deleted?: boolean;
+  deleted_by?: number | null;
+  deleted_by_name?: string | null;
+  deleted_at?: string | null;
   balasan?: LmsForumPost[];
 }
 

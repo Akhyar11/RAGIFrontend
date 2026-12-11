@@ -37,6 +37,7 @@ import { Modal } from '@/components/ui/Modal';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
 
 interface TagihanRecord {
   id: number;
@@ -122,6 +123,84 @@ export default function ListTagihanMahasiswaPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showBatchDeleteDialog, setShowBatchDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Batas Semester Pembayaran Mahasiswa Modal
+  const [showAksesModal, setShowAksesModal] = useState(false);
+  const [aksesList, setAksesList] = useState<Array<{
+    id: number;
+    nim: string;
+    nama_lengkap: string;
+    angkatan: number;
+    program_studi: { id: number; kode: string; nama: string } | null;
+    batas_semester_bayar: number | null;
+    izinkan_bayar_mendatang: boolean;
+  }>>([]);
+  const [loadingAkses, setLoadingAkses] = useState(false);
+  const [aksesSearch, setAksesSearch] = useState('');
+  const [aksesAngkatan, setAksesAngkatan] = useState('');
+  const [bulkAngkatan, setBulkAngkatan] = useState('');
+  const [bulkSemester, setBulkSemester] = useState('');
+  const [bulkMendatang, setBulkMendatang] = useState(false);
+  const [savingBulkAkses, setSavingBulkAkses] = useState(false);
+  const [savingAksesId, setSavingAksesId] = useState<number | null>(null);
+
+  const fetchAksesPembayaran = useCallback(async (searchOverride?: string, angkatanOverride?: string) => {
+    setLoadingAkses(true);
+    try {
+      const s = searchOverride !== undefined ? searchOverride : aksesSearch;
+      const a = angkatanOverride !== undefined ? angkatanOverride : aksesAngkatan;
+      const res = await sikeuService.getAksesPembayaranList({
+        search: s || undefined,
+        angkatan: a ? Number(a) : undefined,
+        per_page: 20,
+      });
+      setAksesList(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      toast.error('Gagal memuat daftar akses semester mahasiswa');
+    } finally {
+      setLoadingAkses(false);
+    }
+  }, [aksesSearch, aksesAngkatan]);
+
+  const handleSaveSingleAkses = async (mhs: {
+    id: number;
+    batas_semester_bayar: number | null;
+    izinkan_bayar_mendatang: boolean;
+  }) => {
+    setSavingAksesId(mhs.id);
+    try {
+      const res = await sikeuService.updateAksesPembayaran(mhs.id, {
+        batas_semester_bayar: mhs.batas_semester_bayar,
+        izinkan_bayar_mendatang: mhs.izinkan_bayar_mendatang,
+      });
+      toast.success(res.message || 'Batas semester berhasil disimpan');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal menyimpan batas semester');
+    } finally {
+      setSavingAksesId(null);
+    }
+  };
+
+  const handleBulkSaveAkses = async () => {
+    if (!bulkAngkatan) {
+      toast.error('Masukkan Tahun Angkatan untuk pengaturan massal.');
+      return;
+    }
+    setSavingBulkAkses(true);
+    try {
+      const res = await sikeuService.bulkUpdateAksesPembayaran({
+        angkatan: Number(bulkAngkatan),
+        batas_semester_bayar: bulkSemester ? Number(bulkSemester) : null,
+        izinkan_bayar_mendatang: bulkMendatang,
+      });
+      toast.success(res.message || 'Pengaturan massal berhasil diterapkan');
+      fetchAksesPembayaran();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal menyimpan pengaturan massal');
+    } finally {
+      setSavingBulkAkses(false);
+    }
+  };
 
   // Fetch List Tagihan
   const fetchTagihan = useCallback(async () => {
@@ -606,9 +685,20 @@ export default function ListTagihanMahasiswaPage() {
             </Button>
             <Button
               variant="outline"
+              icon={<SlidersHorizontal size={15} />}
+              onClick={() => {
+                setShowAksesModal(true);
+                fetchAksesPembayaran();
+              }}
+              className="font-bold min-h-9 text-xs"
+            >
+              Batas Semester Bayar
+            </Button>
+            <Button
+              variant="outline"
               icon={<Filter size={16} />}
               onClick={() => setShowFilter(true)}
-              className="font-bold min-h-[38px] text-xs"
+              className="font-bold min-h-9 text-xs"
             >
               Filter
             </Button>
@@ -1044,6 +1134,168 @@ export default function ListTagihanMahasiswaPage() {
         variant="danger"
         isLoading={isDeleting}
       />
+
+      {/* MODAL PENGATURAN BATAS SEMESTER PEMBAYARAN MAHASISWA */}
+      <Modal
+        isOpen={showAksesModal}
+        onClose={() => setShowAksesModal(false)}
+        title="Pengaturan Batas Semester Pembayaran Mahasiswa"
+        size="xl"
+      >
+        <div className="space-y-5">
+          <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 space-y-1">
+            <div className="font-bold">Kontrol Akses Pembayaran Mandiri oleh Keuangan</div>
+            <p className="text-indigo-800">
+              Tentukan hingga semester berapa mahasiswa dapat melihat dan mencentang komponen pembayaran mandiri. Kosongkan batas semester untuk mengikuti semester berjalan otomatis.
+            </p>
+          </div>
+
+          {/* Pengaturan Massal per Angkatan */}
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+              Terapkan Massal per Angkatan
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label className="text-2xs font-bold text-slate-600 block mb-1">Angkatan</label>
+                <Input
+                  type="number"
+                  placeholder="cth: 2023"
+                  value={bulkAngkatan}
+                  onChange={(e) => setBulkAngkatan(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-2xs font-bold text-slate-600 block mb-1">Maks. Semester Dibuka</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={14}
+                  placeholder="Kosong = Otomatis"
+                  value={bulkSemester}
+                  onChange={(e) => setBulkSemester(e.target.value)}
+                />
+              </div>
+              <div className="pb-2">
+                <Checkbox
+                  label="Izinkan Bayar Mendatang"
+                  checked={bulkMendatang}
+                  onChange={(e) => setBulkMendatang(e.target.checked)}
+                />
+              </div>
+              <Button
+                variant="primary"
+                onClick={handleBulkSaveAkses}
+                disabled={savingBulkAkses}
+                className="text-xs font-bold"
+              >
+                {savingBulkAkses ? 'Menyimpan...' : 'Terapkan Massal'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Pencarian Per Mahasiswa */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <div className="flex-1 min-w-48">
+                <Input
+                  placeholder="Cari NIM atau Nama Mahasiswa..."
+                  value={aksesSearch}
+                  onChange={(e) => setAksesSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && fetchAksesPembayaran()}
+                />
+              </div>
+              <div className="w-32">
+                <Input
+                  type="number"
+                  placeholder="Angkatan"
+                  value={aksesAngkatan}
+                  onChange={(e) => setAksesAngkatan(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="outline"
+                icon={<Search size={14} />}
+                onClick={() => fetchAksesPembayaran()}
+                className="text-xs font-bold"
+              >
+                Cari
+              </Button>
+            </div>
+
+            {loadingAkses ? (
+              <div className="py-8 text-center text-xs text-slate-500">Memuat data mahasiswa...</div>
+            ) : aksesList.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">Tidak ada data mahasiswa ditemukan.</div>
+            ) : (
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                {aksesList.map((mhs) => (
+                  <div
+                    key={mhs.id}
+                    className="p-3 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-extrabold text-slate-900">
+                        {mhs.nama_lengkap} <span className="font-mono text-slate-500">({mhs.nim})</span>
+                      </div>
+                      <div className="text-2xs text-slate-500">
+                        Angkatan {mhs.angkatan} • {mhs.program_studi?.nama || '-'}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-2xs font-bold text-slate-600">Maks Sem:</span>
+                        <div className="w-20">
+                          <Input
+                            type="number"
+                            min={1}
+                            max={14}
+                            placeholder="Auto"
+                            value={mhs.batas_semester_bayar ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value ? Number(e.target.value) : null;
+                              setAksesList((prev) =>
+                                prev.map((item) =>
+                                  item.id === mhs.id ? { ...item, batas_semester_bayar: val } : item
+                                )
+                              );
+                            }}
+                            className="px-2 py-1 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <Checkbox
+                        label="Mendatang"
+                        checked={mhs.izinkan_bayar_mendatang}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setAksesList((prev) =>
+                            prev.map((item) =>
+                                item.id === mhs.id ? { ...item, izinkan_bayar_mendatang: checked } : item
+                              )
+                            );
+                          }}
+                          className="rounded text-primary-600 h-3.5 w-3.5"
+                        />
+
+                      <Button
+                        variant="primary"
+                        onClick={() => handleSaveSingleAkses(mhs)}
+                        disabled={savingAksesId === mhs.id}
+                        className="text-2xs font-bold px-2.5 py-1 min-h-0"
+                      >
+                        {savingAksesId === mhs.id ? '...' : 'Simpan'}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

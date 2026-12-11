@@ -201,6 +201,17 @@ export default function ForumChat({
     }
   });
 
+  const renderDeletedLog = (p: LmsForumPost) => {
+    const actor = p.deleted_by_name || p.nama_penulis || 'Pengguna';
+    return (
+      <div className="flex justify-center py-0.5">
+        <span className="rounded-full bg-slate-200/70 px-3 py-1 text-2xs italic text-slate-500">
+          {actor} menghapus chat
+        </span>
+      </div>
+    );
+  };
+
   const renderBubble = (p: LmsForumPost, mine: boolean, withReply: boolean) => (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div
@@ -285,12 +296,18 @@ export default function ForumChat({
         {loadingPost && <p className="text-2xs text-slate-400">Memuat pesan...</p>}
         {posts.map((p) => (
           <div key={p.id} className="space-y-2">
-            {renderBubble(p, isMine(p), allowReply)}
-            {p.balasan?.map((b) => (
-              <div key={b.id} className={`flex ${isMine(b) ? 'justify-end' : 'justify-start'} pl-6`}>
-                {renderBubble(b, isMine(b), false)}
-              </div>
-            ))}
+            {p.is_deleted ? renderDeletedLog(p) : renderBubble(p, isMine(p), allowReply)}
+            {p.balasan?.map((b) =>
+              b.is_deleted ? (
+                <div key={b.id} className="pl-6">
+                  {renderDeletedLog(b)}
+                </div>
+              ) : (
+                <div key={b.id} className={`flex ${isMine(b) ? 'justify-end' : 'justify-start'} pl-6`}>
+                  {renderBubble(b, isMine(b), false)}
+                </div>
+              )
+            )}
           </div>
         ))}
         {posts.length === 0 && !loadingPost && <p className="text-2xs text-slate-400">Belum ada pesan. Mulai diskusi!</p>}

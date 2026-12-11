@@ -321,6 +321,11 @@ export interface SuratMasuk {
   tanggal_surat: string;
   tanggal_terima: string;
   perihal: string;
+  nama_acara?: string | null;
+  tanggal_acara?: string | null;
+  jam_mulai_acara?: string | null;
+  jam_selesai_acara?: string | null;
+  lokasi_acara?: string | null;
   sifat_surat: SifatSuratMasuk | string;
   isi_ringkas?: string | null;
   file_surat_path?: string | null;
@@ -375,6 +380,11 @@ export interface SuratMasukPayload {
   tanggal_surat: string;
   tanggal_terima: string;
   perihal: string;
+  nama_acara?: string | null;
+  tanggal_acara?: string | null;
+  jam_mulai_acara?: string | null;
+  jam_selesai_acara?: string | null;
+  lokasi_acara?: string | null;
   sifat_surat?: SifatSuratMasuk;
   isi_ringkas?: string | null;
   disposisi_pegawai_id?: number | null;
@@ -385,6 +395,11 @@ export interface SuratMasukPayload {
 export interface DisposisiSuratMasukPayload {
   disposisi_pegawai_id: number;
   disposisi_catatan?: string | null;
+  nama_acara?: string | null;
+  tanggal_acara?: string | null;
+  jam_mulai_acara?: string | null;
+  jam_selesai_acara?: string | null;
+  lokasi_acara?: string | null;
 }
 
 export interface TindakLanjutSuratMasukPayload {

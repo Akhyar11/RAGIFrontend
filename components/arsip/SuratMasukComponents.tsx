@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
+import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { arsipService } from '@/services/arsip.service';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -66,6 +67,11 @@ const disposisiSchema = z.object({
     .number({ message: 'Silakan pilih 1 pegawai/dosen penerima disposisi.' })
     .int()
     .positive('Silakan pilih 1 pegawai/dosen penerima disposisi.'),
+  nama_acara: z.string().max(255, 'Nama acara maksimal 255 karakter.').optional(),
+  tanggal_acara: z.string().optional(),
+  jam_mulai_acara: z.string().optional(),
+  jam_selesai_acara: z.string().optional(),
+  lokasi_acara: z.string().max(255, 'Lokasi acara maksimal 255 karakter.').optional(),
   disposisi_catatan: z.string().max(2000, 'Catatan disposisi maksimal 2000 karakter.').optional(),
 });
 
@@ -94,6 +100,11 @@ export function DisposisiSuratMasukModal({
     resolver: zodResolver(disposisiSchema),
     defaultValues: {
       disposisi_pegawai_id: undefined,
+      nama_acara: '',
+      tanggal_acara: '',
+      jam_mulai_acara: '',
+      jam_selesai_acara: '',
+      lokasi_acara: '',
       disposisi_catatan: '',
     },
   });
@@ -102,6 +113,11 @@ export function DisposisiSuratMasukModal({
     if (isOpen && surat) {
       reset({
         disposisi_pegawai_id: surat.disposisi_pegawai_id ? Number(surat.disposisi_pegawai_id) : undefined,
+        nama_acara: surat.nama_acara || surat.perihal || '',
+        tanggal_acara: surat.tanggal_acara ? surat.tanggal_acara.slice(0, 10) : '',
+        jam_mulai_acara: surat.jam_mulai_acara ? surat.jam_mulai_acara.slice(0, 5) : '',
+        jam_selesai_acara: surat.jam_selesai_acara ? surat.jam_selesai_acara.slice(0, 5) : '',
+        lokasi_acara: surat.lokasi_acara || '',
         disposisi_catatan: surat.disposisi_catatan || '',
       });
     }
@@ -129,6 +145,11 @@ export function DisposisiSuratMasukModal({
       await arsipService.assignDisposisiSuratMasuk(surat.id, {
         disposisi_pegawai_id: formData.disposisi_pegawai_id,
         disposisi_catatan: formData.disposisi_catatan || null,
+        nama_acara: formData.nama_acara || null,
+        tanggal_acara: formData.tanggal_acara || null,
+        jam_mulai_acara: formData.jam_mulai_acara || null,
+        jam_selesai_acara: formData.jam_selesai_acara || null,
+        lokasi_acara: formData.lokasi_acara || null,
       });
       toast.success('Disposisi surat masuk berhasil dikirim ke pegawai bersangkutan.');
       onClose();
@@ -177,6 +198,41 @@ export function DisposisiSuratMasukModal({
                 required
               />
             )}
+          />
+
+          <Input
+            label="Nama Kegiatan / Acara"
+            placeholder="Contoh: Rapat Koordinasi LLDIKTI Wilayah VI"
+            {...register('nama_acara')}
+            error={errors.nama_acara?.message}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              type="date"
+              label="Tanggal Acara"
+              {...register('tanggal_acara')}
+              error={errors.tanggal_acara?.message}
+            />
+            <Input
+              type="time"
+              label="Jam Mulai"
+              {...register('jam_mulai_acara')}
+              error={errors.jam_mulai_acara?.message}
+            />
+            <Input
+              type="time"
+              label="Jam Selesai"
+              {...register('jam_selesai_acara')}
+              error={errors.jam_selesai_acara?.message}
+            />
+          </div>
+
+          <Input
+            label="Lokasi Acara"
+            placeholder="Contoh: Aula Gedung A / Hotel ..."
+            {...register('lokasi_acara')}
+            error={errors.lokasi_acara?.message}
           />
 
           <Textarea

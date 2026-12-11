@@ -18,6 +18,8 @@ import {
   ClipboardCheck,
   CheckCircle2,
   Calendar,
+  Building2,
+  Target,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
@@ -117,6 +119,11 @@ export default function SippmDashboardPage() {
   const canReadPencairan = hasPermission('sippm.pencairan.read');
   const canReadReviewer = hasPermission('sippm.reviewer.read') || hasRole(['reviewer', 'kaprodi', 'admin_lppm', 'superadmin']);
   const canReadPengumuman = hasPermission('sippm.pengumuman.read');
+  const canReadIku5 =
+    hasPermission('sippm.iku5.read') ||
+    hasPermission('sippm.reviewer.read') ||
+    hasPermission('sippm.proposal.finalize');
+  const iku5Overview = analytics?.iku5_overview;
 
   const scopeBadgeLabel =
     scope === 'global'
@@ -352,6 +359,111 @@ export default function SippmDashboardPage() {
           footer={`${summary?.publikasi_bereputasi ?? 0} Scopus/WoS • ${summary?.publikasi_sinta ?? 0} SINTA • ${summary?.total_hki_buku ?? 0} HKI/Buku`}
         />
       </div>
+
+      {/* 3b. RINGKASAN TARGET & PROGRES IKU 5 (KHUSUS ADMIN PRODI & ADMIN LPPM) */}
+      {isGlobalOrProdi && iku5Overview && iku5Overview.prodi_items.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <Target size={16} style={{ color: 'var(--module-primary)' }} />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                  {iku5Overview.scope === 'prodi'
+                    ? 'Target IKU 5 Program Studi (Ditetapkan LPPM)'
+                    : 'Ringkasan Capaian Target IKU 5 Program Studi'}
+                </h3>
+              </div>
+              <p className="text-2xs text-slate-500">
+                {iku5Overview.scope === 'prodi'
+                  ? 'Progres realisasi luaran dosen di prodi binaan Anda dibandingkan terhadap target yang ditetapkan LPPM.'
+                  : `${iku5Overview.configured_prodi} dari ${iku5Overview.total_prodi} program studi sudah memiliki target IKU 5 (${iku5Overview.mencapai_count} mencapai target).`}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {canReadIku5 && (
+                <Link href="/sippm/iku5-standards" className="no-underline">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    style={{
+                      borderColor: 'var(--module-primary)',
+                      color: 'var(--module-primary)',
+                    }}
+                  >
+                    Buka Standar IKU 5
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {iku5Overview.prodi_items.slice(0, 6).map((prodiRow) => (
+              <Link
+                key={prodiRow.id}
+                href={`/sippm/prodi/${prodiRow.id}/laporan`}
+                className="block p-3.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors no-underline space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-900 line-clamp-1">
+                        {prodiRow.nama_prodi}
+                      </span>
+                      {prodiRow.is_own_prodi && (
+                        <Badge variant="green" className="text-2xs">
+                          Prodi Anda
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-2xs text-slate-500">
+                      TA {prodiRow.tahun_akademik} &bull; {prodiRow.total_dosen} Dosen
+                    </div>
+                  </div>
+                  <Badge
+                    variant={
+                      prodiRow.status === 'mencapai'
+                        ? 'green'
+                        : prodiRow.status === 'dalam_progres'
+                          ? 'yellow'
+                          : prodiRow.status === 'belum_diatur'
+                            ? 'gray'
+                            : 'red'
+                    }
+                    className="text-2xs shrink-0"
+                  >
+                    {prodiRow.capaian_iku}%
+                  </Badge>
+                </div>
+
+                <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${Math.min(100, prodiRow.capaian_iku)}%`,
+                      backgroundColor:
+                        prodiRow.status === 'mencapai' ? '#10b981' : 'var(--module-primary)',
+                    }}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-1 text-2xs text-slate-600">
+                  <span>
+                    Scopus {prodiRow.actual_scopus}/{prodiRow.target_scopus} &bull; SINTA{' '}
+                    {prodiRow.actual_sinta}/{prodiRow.target_sinta} &bull; HKI {prodiRow.actual_hki}/
+                    {prodiRow.target_hki}
+                  </span>
+                  {prodiRow.total_pending > 0 && (
+                    <span className="text-amber-700 font-semibold">
+                      +{prodiRow.total_pending} pending
+                    </span>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 4. ANALITIK DASHBOARD (3 TAB SEGMENTASI + FILTER TAHUN) */}
       <div className="space-y-4">
@@ -589,6 +701,21 @@ export default function SippmDashboardPage() {
             <h3 className="text-lg font-bold mb-1">Panel Penilaian Reviewer</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
               Evaluasi substansi proposal hibah, input skor rubrik penilaian, dan rekomendasi pendanaan.
+            </p>
+          </Link>
+        )}
+
+        {canReadIku5 && (
+          <Link href="/sippm/iku5-standards" className="card quick-nav-card no-underline">
+            <div className="flex items-center justify-between mb-4">
+              <div className="module-card-icon-lg bg-emerald-50 text-emerald-600">
+                <Building2 size={22} />
+              </div>
+              <ArrowRight size={20} className="text-slate-400" />
+            </div>
+            <h3 className="text-lg font-bold mb-1">Standar &amp; Capaian IKU 5</h3>
+            <p className="text-sm text-slate-500 leading-relaxed">
+              Pantau target tahunan LPPM serta realisasi publikasi, HKI, buku, dan hibah tiap program studi.
             </p>
           </Link>
         )}

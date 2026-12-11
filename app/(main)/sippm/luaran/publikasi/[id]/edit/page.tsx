@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, Save, ShieldAlert } from 'lucide-react';
@@ -29,6 +29,7 @@ const editPublikasiSchema = z.object({
   jenis_publikasi: z.string().min(1, 'Jenis publikasi wajib dipilih'),
   indexing: z.string().optional(),
   volume_issue_tahun: z.string().min(1, 'Volume / Issue / Tahun wajib diisi'),
+  tgl_terbit: z.string().optional(),
   doi: z.string().optional(),
   url_artikel: z.string().optional(),
   publisher: z.string().optional(),
@@ -86,6 +87,7 @@ export default function EditPublikasiPage() {
       jenis_publikasi: 'jurnal_nasional_terakreditasi',
       indexing: 'lainnya',
       volume_issue_tahun: '',
+      tgl_terbit: '',
       doi: '',
       url_artikel: '',
       publisher: '',
@@ -96,6 +98,11 @@ export default function EditPublikasiPage() {
       proposal_id: null,
       pegawai_id: null,
     },
+  });
+
+  const watchedSdgFields = useWatch({
+    control,
+    name: ['judul_artikel', 'nama_jurnal_prosiding', 'publisher', 'keterangan'],
   });
 
   useEffect(() => {
@@ -130,6 +137,7 @@ export default function EditPublikasiPage() {
           jenis_publikasi: pub.jenis_publikasi || 'jurnal_nasional_terakreditasi',
           indexing: pub.indexing || 'lainnya',
           volume_issue_tahun: pub.volume_issue_tahun || '',
+          tgl_terbit: pub.tgl_terbit ? String(pub.tgl_terbit).slice(0, 10) : '',
           doi: pub.doi || '',
           url_artikel: pub.url_artikel || '',
           publisher: pub.publisher || '',
@@ -210,6 +218,7 @@ export default function EditPublikasiPage() {
         jenis_publikasi: values.jenis_publikasi,
         indexing: values.indexing || 'lainnya',
         volume_issue_tahun: values.volume_issue_tahun.trim(),
+        tgl_terbit: values.tgl_terbit?.trim() || null,
         doi: values.doi?.trim() || null,
         url_artikel: values.url_artikel?.trim() || null,
         publisher: values.publisher?.trim() || null,
@@ -340,6 +349,14 @@ export default function EditPublikasiPage() {
               />
 
               <Input
+                label="Tanggal Terbit (Opsional)"
+                type="date"
+                hint="Menentukan periode akademik & bundle IKU 5 tanpa tumpang tindih"
+                error={errors.tgl_terbit?.message}
+                {...register('tgl_terbit')}
+              />
+
+              <Input
                 label="Penerbit (Publisher)"
                 placeholder="Misal: Elsevier / IEEE / LPPM"
                 error={errors.publisher?.message}
@@ -426,7 +443,7 @@ export default function EditPublikasiPage() {
                 <SdgGoalSelector
                   value={sdgGoals}
                   onChange={setSdgGoals}
-                  suggestionTexts={[item.judul_artikel, item.nama_jurnal_prosiding, item.publisher, item.keterangan]}
+                  suggestionTexts={watchedSdgFields}
                 />
               </div>
             </div>

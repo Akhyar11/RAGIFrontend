@@ -2,18 +2,53 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 
 /**
+ * Normalisasi nama worksheet agar patuh aturan Excel:
+ * - Tidak boleh mengandung karakter \ / ? * [ ] :
+ * - Maksimal 31 karakter
+ * - Unik dalam satu workbook
+ */
+function sanitizeWorksheetName(rawName: string, usedNames: Set<string>): string {
+  const cleaned = String(rawName || 'Sheet1')
+    .replace(/[\\/?*[\]:]/g, '-')
+    .replace(/^'+|'+$/g, '')
+    .trim();
+
+  const base = (cleaned || 'Sheet1').slice(0, 31);
+  if (!usedNames.has(base)) {
+    usedNames.add(base);
+    return base;
+  }
+
+  let suffix = 1;
+  while (suffix < 100) {
+    const tag = `_${suffix}`;
+    const candidate = `${base.slice(0, 31 - tag.length)}${tag}`;
+    if (!usedNames.has(candidate)) {
+      usedNames.add(candidate);
+      return candidate;
+    }
+    suffix += 1;
+  }
+
+  return `Sheet_${usedNames.size + 1}`.slice(0, 31);
+}
+
+/**
  * Helper utilitas ekspor data umum ke berkas Excel (.xlsx).
  */
 export async function exportToExcel(
   filename: string,
-  sheets: { name: string; data: Record<string, any>[] }[]
+  sheets: { name: string; data: Record<string, unknown>[] }[]
 ): Promise<void> {
   const wb = XLSX.utils.book_new();
+  const usedSheetNames = new Set<string>();
 
   sheets.forEach(({ name, data }) => {
+    const safeSheetName = sanitizeWorksheetName(name, usedSheetNames);
+
     if (!data || data.length === 0) {
       const ws = XLSX.utils.json_to_sheet([{}]);
-      XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+      XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
       return;
     }
 
@@ -36,7 +71,7 @@ export async function exportToExcel(
     });
 
     ws['!cols'] = colWidths;
-    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
   });
 
   const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
@@ -59,10 +94,13 @@ function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(a);
+  window.setTimeout(() => {
+    window.URL.revokeObjectURL(url);
+    a.remove();
+  }, 1000);
 }
 
 export interface AttendanceMatrixExportParams {

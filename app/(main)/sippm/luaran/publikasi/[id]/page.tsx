@@ -343,6 +343,7 @@ export default function PublikasiDetailPage() {
                 <div className="text-2xs font-bold uppercase text-slate-400">Volume / Issue / Tahun</div>
                 <div className="text-xs font-semibold text-slate-800">
                   {item.volume_issue_tahun || item.tahun || '-'}
+                  {item.tgl_terbit ? ` · Terbit ${String(item.tgl_terbit).slice(0, 10)}` : ''}
                 </div>
               </div>
 

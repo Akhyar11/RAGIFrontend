@@ -32,24 +32,28 @@ export const SDG_CATALOG_BY_NUMBER: Record<number, SdgGoalMeta> = Object.fromEnt
 );
 
 const SDG_CLIENT_KEYWORDS: Record<number, string[]> = {
-  1: ['kemiskinan', 'miskin', 'poverty', 'prasejahtera', 'bansos', 'bantuan sosial'],
-  2: ['pangan', 'kelaparan', 'stunting', 'gizi', 'nutrisi', 'pertanian', 'agriculture', 'hidroponik'],
-  3: ['kesehatan', 'health', 'rekam medis', 'rmik', 'rumah sakit', 'hospital', 'puskesmas', 'klinik', 'pasien', 'penyakit', 'farmasi', 'obat', 'terapi', 'keperawatan', 'kebidanan', 'diagnosis'],
-  4: ['pendidikan', 'education', 'pembelajaran', 'learning', 'mahasiswa', 'siswa', 'sekolah', 'kurikulum', 'e-learning', 'literasi', 'guru', 'dosen', 'vokasi', 'politeknik', 'buku ajar'],
-  5: ['gender', 'perempuan', 'wanita', 'women', 'pemberdayaan perempuan', 'maternal'],
-  6: ['air bersih', 'clean water', 'sanitasi', 'sanitation', 'limbah cair', 'wastewater', 'kualitas air'],
-  7: ['energi terbarukan', 'renewable energy', 'panel surya', 'solar', 'biomassa', 'efisiensi energi', 'baterai', 'kendaraan listrik'],
-  8: ['umkm', 'kewirausahaan', 'entrepreneurship', 'ekonomi', 'economic', 'pariwisata', 'tourism', 'perhotelan', 'bisnis', 'pemasaran', 'e-commerce', 'fintech', 'akuntansi', 'keuangan'],
-  9: ['sistem informasi', 'aplikasi', 'kecerdasan buatan', 'artificial intelligence', 'machine learning', 'deep learning', 'iot', 'internet of things', 'otomasi', 'industri', 'teknologi', 'inovasi', 'jaringan', 'cloud', 'software', 'otomotif', 'mesin', 'rekayasa'],
-  10: ['kesenjangan', 'disabilitas', 'difabel', 'inklusi', 'inklusif', 'aksesibilitas'],
-  11: ['smart city', 'tata kota', 'urban', 'transportasi', 'lalu lintas', 'desa wisata', 'mitigasi bencana', 'bencana', 'arsitektur'],
-  12: ['sampah', 'waste', 'limbah', 'daur ulang', 'recycling', 'ekonomi sirkular', 'ramah lingkungan'],
-  13: ['perubahan iklim', 'climate change', 'emisi', 'karbon', 'pemanasan global', 'banjir', 'kekeringan'],
-  14: ['laut', 'marine', 'ocean', 'pesisir', 'mangrove', 'terumbu karang', 'kelautan', 'maritim'],
-  15: ['hutan', 'forest', 'keanekaragaman hayati', 'biodiversity', 'konservasi', 'reboisasi'],
-  16: ['hukum', 'law', 'tata kelola', 'governance', 'pelayanan publik', 'pemerintahan', 'korupsi', 'keamanan siber', 'arsip', 'regulasi', 'hak cipta', 'paten'],
-  17: ['kemitraan', 'partnership', 'kolaborasi', 'kerjasama', 'triple helix', 'jejaring', 'pengabdian kepada masyarakat'],
+  1: ['kemiskinan', 'miskin', 'poverty', 'prasejahtera', 'bansos', 'bantuan sosial', 'microfinance', 'kesejahteraan sosial', 'subsidi', 'rentan ekonomi'],
+  2: ['pangan', 'kelaparan', 'hunger', 'food security', 'stunting', 'gizi', 'nutrisi', 'malnutrisi', 'pertanian', 'agriculture', 'agribisnis', 'padi', 'tanaman', 'hidroponik', 'perkebunan', 'peternakan', 'budidaya ikan'],
+  3: ['kesehatan', 'health', 'rekam medis', 'medical record', 'rmik', 'rumah sakit', 'hospital', 'puskesmas', 'klinik', 'clinical', 'pasien', 'patient', 'penyakit', 'disease', 'keperawatan', 'nursing', 'kebidanan', 'farmasi', 'pharmacy', 'obat', 'terapi', 'diagnosis', 'icd', 'radiologi', 'telemedicine', 'bpjs', 'kesejahteraan mental', 'imunisasi', 'keselamatan pasien', 'epidemiologi'],
+  4: ['pendidikan', 'education', 'pembelajaran', 'learning', 'mahasiswa', 'student', 'siswa', 'sekolah', 'school', 'kampus', 'perguruan tinggi', 'universitas', 'akademik', 'perkuliahan', 'kurikulum', 'curriculum', 'e-learning', 'lms', 'literasi', 'literacy', 'guru', 'dosen', 'vokasi', 'vocational', 'politeknik', 'media pembelajaran', 'modul ajar', 'buku ajar', 'pedagogi'],
+  5: ['gender', 'perempuan', 'wanita', 'women', 'female', 'kesetaraan', 'pemberdayaan perempuan', 'kekerasan seksual', 'perlindungan ibu', 'maternal'],
+  6: ['air bersih', 'clean water', 'sanitasi', 'sanitation', 'limbah cair', 'wastewater', 'kualitas air', 'water quality', 'air minum', 'pencemaran air', 'drainase'],
+  7: ['energi terbarukan', 'renewable energy', 'panel surya', 'solar', 'photovoltaic', 'tenaga surya', 'listrik', 'biomassa', 'biogas', 'efisiensi energi', 'energy efficiency', 'baterai', 'kendaraan listrik', 'electric vehicle', 'hybrid'],
+  8: ['umkm', 'msme', 'sme', 'kewirausahaan', 'entrepreneurship', 'ekonomi', 'economic', 'pariwisata', 'tourism', 'perhotelan', 'hospitality', 'kuliner', 'tenaga kerja', 'workforce', 'produktivitas', 'bisnis', 'pemasaran', 'marketing', 'e-commerce', 'fintech', 'akuntansi', 'keuangan', 'koperasi', 'ekspor', 'sdm', 'karyawan'],
+  9: ['ai', 'kecerdasan buatan', 'artificial intelligence', 'machine learning', 'deep learning', 'sistem informasi', 'information system', 'aplikasi', 'mobile app', 'web', 'presensi', 'absensi', 'biometrik', 'face recognition', 'rfid', 'informatika', 'komputer', 'computer', 'digital', 'digitalisasi', 'smart', 'iot', 'internet of things', 'otomasi', 'automation', 'manufaktur', 'industri', 'industry', 'teknologi', 'technology', 'inovasi', 'innovation', 'jaringan', 'cloud', 'algoritma', 'perangkat lunak', 'software', 'otomotif', 'mesin', 'rekayasa', 'robotik', 'data mining', 'blockchain', 'sim', 'erp', 'framework'],
+  10: ['kesenjangan', 'inequality', 'disabilitas', 'disability', 'difabel', 'inklusi', 'inclusion', 'inklusif', 'daerah tertinggal', 'kelompok rentan', 'aksesibilitas', 'accessibility'],
+  11: ['smart city', 'kota pintar', 'tata kota', 'urban', 'transportasi', 'transportation', 'lalu lintas', 'traffic', 'permukiman', 'desa wisata', 'mitigasi bencana', 'bencana', 'disaster', 'kebakaran', 'arsitektur', 'budaya lokal', 'warisan budaya', 'heritage'],
+  12: ['sampah', 'waste', 'limbah', 'daur ulang', 'recycling', 'ekonomi sirkular', 'circular economy', 'ramah lingkungan', 'kemasan', 'produksi bersih', 'zero waste', 'kompos', 'sustainability'],
+  13: ['perubahan iklim', 'climate change', 'emisi', 'emission', 'karbon', 'carbon', 'pemanasan global', 'global warming', 'banjir', 'kekeringan', 'greenhouse', 'cuaca ekstrem'],
+  14: ['laut', 'marine', 'ocean', 'pesisir', 'coastal', 'mangrove', 'terumbu karang', 'kelautan', 'perikanan laut', 'nelayan', 'maritim'],
+  15: ['hutan', 'forest', 'kehutanan', 'keanekaragaman hayati', 'biodiversity', 'konservasi', 'conservation', 'tanah', 'soil', 'flora', 'fauna', 'reboisasi', 'ekosistem darat'],
+  16: ['hukum', 'law', 'legal', 'keadilan', 'justice', 'tata kelola', 'governance', 'pelayanan publik', 'public service', 'pemerintahan', 'korupsi', 'keamanan siber', 'cybersecurity', 'privasi data', 'arsip', 'regulasi', 'kebijakan publik', 'hak kekayaan intelektual', 'paten', 'hak cipta'],
+  17: ['kemitraan', 'partnership', 'kolaborasi', 'collaboration', 'kerjasama', 'triple helix', 'sinergi', 'jejaring', 'stakeholder', 'pengabdian kepada masyarakat'],
 };
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export function suggestInitialSdgsFromText(...texts: Array<string | null | undefined>): number[] {
   const combined = texts
@@ -64,8 +68,12 @@ export function suggestInitialSdgsFromText(...texts: Array<string | null | undef
     const num = Number(numStr);
     let score = 0;
     for (const kw of keywords) {
-      if (combined.includes(kw)) {
-        score += kw.includes(' ') ? 3 : 2;
+      const pattern = new RegExp(`\\b${escapeRegExp(kw)}\\b`, 'gi');
+      const matches = combined.match(pattern);
+      if (matches && matches.length > 0) {
+        score += matches.length * (kw.includes(' ') ? 3 : 2);
+      } else if (kw.length >= 5 && combined.includes(kw)) {
+        score += 1;
       }
     }
     if (score > 0) {

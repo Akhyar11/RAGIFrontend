@@ -590,6 +590,7 @@ export interface PublikasiIlmiah {
   jenis_publikasi?: string;
   indexing?: string;
   volume_issue_tahun?: string;
+  tgl_terbit?: string | null;
   doi_url?: string;
   scopus_eid?: string;
   sinta_article_id?: string;
@@ -892,6 +893,7 @@ export interface CreatePublikasiPayload {
   jenis_publikasi?: JenisPublikasi | string;
   indexing?: IndexingPublikasi | string;
   volume_issue_tahun?: string;
+  tgl_terbit?: string | null;
   kategori_publikasi?: KategoriPublikasi;
   issn_isbn?: string;
   volume?: string;
@@ -910,6 +912,7 @@ export interface UpdatePublikasiPayload {
   nama_jurnal_prosiding: string;
   indexing?: string | null;
   volume_issue_tahun: string;
+  tgl_terbit?: string | null;
   doi?: string | null;
   url_artikel?: string | null;
   publisher?: string | null;
@@ -966,16 +969,201 @@ export interface UpdateHkiPayload {
 
 export interface Iku5StandardProdi {
   id: string;
+  program_studi_id?: number;
   unit_kerja_id?: number;
+  kode_prodi?: string;
   nama_prodi: string;
   fakultas: string;
   target_scopus: number;
   target_sinta: number;
+  target_buku: number;
   target_dikti: number;
   target_internal: number;
   target_hki: number;
   min_capaian_iku: number;
   tahun_akademik: string;
+  is_configured?: boolean;
+  updated_at?: string | null;
+  updated_by_nama?: string | null;
+}
+
+export type Iku5MonitoringStatus = 'mencapai' | 'dalam_progres' | 'perlu_perhatian' | 'belum_diatur';
+
+export interface Iku5PeriodeRange {
+  id: number;
+  semester: 'tahunan' | 'ganjil' | 'genap';
+  nama_periode: string;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+}
+
+export interface SippmPeriodeAkademik {
+  id: number;
+  tahun_akademik: string;
+  semester: 'tahunan' | 'ganjil' | 'genap';
+  nama_periode: string;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+  is_active: boolean;
+  keterangan?: string | null;
+  created_by_user?: { id: number; name: string } | null;
+  updated_by_user?: { id: number; name: string } | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface SippmPeriodeAkademikListResponse {
+  status: 'success' | 'error';
+  message: string;
+  data: SippmPeriodeAkademik[];
+  meta: PaginationMeta;
+  available_years?: string[];
+}
+
+export interface Iku5Bundle {
+  id: number;
+  tahun_akademik: string;
+  nama_bundle: string;
+  keterangan?: string | null;
+  status: 'draft' | 'published';
+  total_prodi_count: number;
+  configured_prodi_count: number;
+  periode_akademik_ranges?: Iku5PeriodeRange[];
+  published_at?: string | null;
+  published_by_user?: { id: number; name: string } | null;
+  created_by_user?: { id: number; name: string } | null;
+  updated_by_user?: { id: number; name: string } | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface Iku5BundleListResponse {
+  status: 'success' | 'error';
+  message: string;
+  data: Iku5Bundle[];
+  meta: PaginationMeta;
+  scope: 'global' | 'prodi';
+  available_years?: string[];
+  existing_years?: string[];
+}
+
+export interface Iku5BundleDetailResponse {
+  status: 'success' | 'error';
+  message: string;
+  data: Iku5Bundle;
+  items: Iku5MonitoringProdiRow[];
+  meta: PaginationMeta;
+  available_fakultas: Array<{ id: number; nama: string }>;
+  periode_akademik_ranges?: Iku5PeriodeRange[];
+  scope: 'global' | 'prodi';
+}
+
+export interface Iku5MonitoringProdiRow {
+  id: number;
+  standar_id: number | null;
+  bundle_id?: number | null;
+  kode_prodi: string;
+  nama_prodi: string;
+  jenjang: string;
+  fakultas_id: number;
+  fakultas: string;
+  kaprodi_nama: string;
+  tahun_akademik: string;
+  is_configured: boolean;
+  is_own_prodi?: boolean;
+  total_dosen: number;
+  target_scopus: number;
+  actual_scopus: number;
+  pending_scopus: number;
+  target_sinta: number;
+  actual_sinta: number;
+  pending_sinta: number;
+  target_hki: number;
+  actual_hki: number;
+  pending_hki: number;
+  target_buku: number;
+  actual_buku: number;
+  pending_buku: number;
+  target_dikti: number;
+  actual_dikti: number;
+  target_internal: number;
+  actual_internal: number;
+  min_capaian_iku: number;
+  total_target: number;
+  total_actual: number;
+  total_pending: number;
+  total_dana: number;
+  capaian_iku: number;
+  status: Iku5MonitoringStatus;
+  updated_at?: string | null;
+  updated_by_nama?: string | null;
+}
+
+export interface Iku5MonitoringSummary {
+  total_prodi: number;
+  mencapai: number;
+  dalam_progres: number;
+  perlu_perhatian: number;
+  belum_diatur: number;
+}
+
+export interface Iku5MonitoringResponse {
+  status: 'success' | 'error';
+  message: string;
+  data: Iku5MonitoringProdiRow[];
+  meta: PaginationMeta;
+  summary: Iku5MonitoringSummary;
+  available_years: string[];
+  available_fakultas: Array<{ id: number; nama: string }>;
+  scope: 'global' | 'prodi';
+}
+
+export interface Iku5DosenContribution {
+  pegawai_id: number;
+  nama_lengkap: string;
+  nidn?: string | null;
+  scopus: number;
+  sinta: number;
+  hki: number;
+  buku: number;
+  hibah: number;
+  pending: number;
+}
+
+export interface Iku5ProdiDetailResponse {
+  prodi: Iku5MonitoringProdiRow;
+  available_years: string[];
+  periode_akademik_ranges?: Iku5PeriodeRange[];
+  dosen_contributions: Iku5DosenContribution[];
+  publikasi: Array<{
+    id: number;
+    dosen: string;
+    nidn: string;
+    judul: string;
+    jurnal: string;
+    tanggal: string;
+    kategori: string;
+    status_verifikasi: 'verified' | 'pending';
+    link?: string | null;
+  }>;
+  hki: Array<{
+    id: number;
+    inventor: string;
+    judul: string;
+    jenis: string;
+    no_cipta: string;
+    tanggal: string;
+    status_verifikasi: 'verified' | 'pending';
+  }>;
+  hibah: Array<{
+    id: number;
+    ketua: string;
+    judul: string;
+    skema: string;
+    sumber: string;
+    dana: number;
+    status: string;
+  }>;
 }
 
 export type StatusPengumuman = 'draft' | 'pending_scan' | 'published';
@@ -1290,6 +1478,13 @@ export interface SippmDashboardAnalytics {
   };
   recent_proposals: SippmRecentProposalRow[];
   recent_publikasi: SippmRecentPublikasiRow[];
+  iku5_overview?: {
+    scope: 'global' | 'prodi';
+    prodi_items: Iku5MonitoringProdiRow[];
+    total_prodi: number;
+    configured_prodi: number;
+    mencapai_count: number;
+  } | null;
 }
 
 

@@ -744,23 +744,163 @@ export const sippmService = {
   // ------------------------------------------------------------
   // Master Standar IKU 5 Prodi
   // ------------------------------------------------------------
-  indexIku5Standards: async (params?: { search?: string; tahun_akademik?: string; unit_kerja_id?: number; per_page?: number; page?: number }): Promise<PaginatedResponse<any>> => {
-    const { data } = await apiClient.get<PaginatedResponse<any>>('/sippm/iku5-standards', { params });
+  getIku5Bundles: async (params?: {
+    search?: string;
+    status?: string;
+    tahun_akademik?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+    per_page?: number;
+    page?: number;
+  }): Promise<import('@/types/sippm.types').Iku5BundleListResponse> => {
+    const { data } = await apiClient.get<import('@/types/sippm.types').Iku5BundleListResponse>(
+      '/sippm/iku5-bundles',
+      { params }
+    );
     return data;
   },
 
-  getIku5Standards: async (params?: any): Promise<PaginatedResponse<any>> => {
-    const { data } = await apiClient.get<PaginatedResponse<any>>('/sippm/iku5-standards', { params });
+  storeIku5Bundle: async (payload: {
+    tahun_akademik: string;
+    nama_bundle?: string;
+    keterangan?: string | null;
+  }): Promise<ApiResponse<import('@/types/sippm.types').Iku5Bundle>> => {
+    const { data } = await apiClient.post<ApiResponse<import('@/types/sippm.types').Iku5Bundle>>(
+      '/sippm/iku5-bundles',
+      payload
+    );
     return data;
   },
 
-  storeIku5Standard: async (payload: any): Promise<ApiResponse<any>> => {
-    const { data } = await apiClient.post<ApiResponse<any>>('/sippm/iku5-standards', payload);
+  getIku5BundleDetail: async (
+    bundleId: number,
+    params?: {
+      search?: string;
+      fakultas_id?: number;
+      configured?: string;
+      sort_by?: string;
+      sort_order?: 'asc' | 'desc';
+      per_page?: number;
+      page?: number;
+    }
+  ): Promise<import('@/types/sippm.types').Iku5BundleDetailResponse> => {
+    const { data } = await apiClient.get<import('@/types/sippm.types').Iku5BundleDetailResponse>(
+      `/sippm/iku5-bundles/${bundleId}`,
+      { params }
+    );
     return data;
   },
 
-  updateIku5Standard: async (id: number, payload: any): Promise<ApiResponse<any>> => {
-    const { data } = await apiClient.put<ApiResponse<any>>(`/sippm/iku5-standards/${id}`, payload);
+  updateIku5Bundle: async (
+    bundleId: number,
+    payload: { tahun_akademik?: string; nama_bundle?: string; keterangan?: string | null }
+  ): Promise<ApiResponse<import('@/types/sippm.types').Iku5Bundle>> => {
+    const { data } = await apiClient.put<ApiResponse<import('@/types/sippm.types').Iku5Bundle>>(
+      `/sippm/iku5-bundles/${bundleId}`,
+      payload
+    );
+    return data;
+  },
+
+  deleteIku5Bundle: async (bundleId: number): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(`/sippm/iku5-bundles/${bundleId}`);
+    return data;
+  },
+
+  syncIku5BundleProdi: async (
+    bundleId: number
+  ): Promise<ApiResponse<{ added_count: number; total_prodi_count: number; configured_prodi_count: number }>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<{ added_count: number; total_prodi_count: number; configured_prodi_count: number }>
+    >(`/sippm/iku5-bundles/${bundleId}/sync-prodi`);
+    return data;
+  },
+
+  publishIku5Bundle: async (
+    bundleId: number
+  ): Promise<ApiResponse<import('@/types/sippm.types').Iku5Bundle>> => {
+    const { data } = await apiClient.post<ApiResponse<import('@/types/sippm.types').Iku5Bundle>>(
+      `/sippm/iku5-bundles/${bundleId}/publish`
+    );
+    return data;
+  },
+
+  unpublishIku5Bundle: async (
+    bundleId: number
+  ): Promise<ApiResponse<import('@/types/sippm.types').Iku5Bundle>> => {
+    const { data } = await apiClient.post<ApiResponse<import('@/types/sippm.types').Iku5Bundle>>(
+      `/sippm/iku5-bundles/${bundleId}/unpublish`
+    );
+    return data;
+  },
+
+  indexIku5Standards: async (params?: {
+    search?: string;
+    tahun_akademik?: string;
+    program_studi_id?: number;
+    unit_kerja_id?: number;
+    fakultas_id?: number;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+    per_page?: number;
+    page?: number;
+  }): Promise<PaginatedResponse<Record<string, unknown>>> => {
+    const { data } = await apiClient.get<PaginatedResponse<Record<string, unknown>>>('/sippm/iku5-standards', { params });
+    return data;
+  },
+
+  getIku5Standards: async (params?: Record<string, unknown>): Promise<PaginatedResponse<Record<string, unknown>>> => {
+    const { data } = await apiClient.get<PaginatedResponse<Record<string, unknown>>>('/sippm/iku5-standards', { params });
+    return data;
+  },
+
+  getIku5Monitoring: async (params?: {
+    search?: string;
+    status?: string;
+    tahun_akademik?: string;
+    fakultas_id?: number;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+    per_page?: number;
+    page?: number;
+  }): Promise<import('@/types/sippm.types').Iku5MonitoringResponse> => {
+    const { data } = await apiClient.get<import('@/types/sippm.types').Iku5MonitoringResponse>(
+      '/sippm/iku5-monitoring',
+      { params }
+    );
+    return data;
+  },
+
+  getIku5ProdiDetail: async (
+    programStudiId: number,
+    params?: { tahun_akademik?: string }
+  ): Promise<ApiResponse<import('@/types/sippm.types').Iku5ProdiDetailResponse>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/sippm.types').Iku5ProdiDetailResponse>>(
+      `/sippm/iku5-monitoring/${programStudiId}`,
+      { params }
+    );
+    return data;
+  },
+
+  storeIku5Standard: async (payload: {
+    bundle_id?: number;
+    program_studi_id?: number;
+    unit_kerja_id?: number;
+    tahun_akademik?: string;
+    target_publikasi_scopus: number;
+    target_publikasi_sinta: number;
+    target_hki_paten: number;
+    target_buku_isbn: number;
+    target_hibah_dikti?: number;
+    target_hibah_internal?: number;
+    min_capaian_iku?: number;
+  }): Promise<ApiResponse<Record<string, unknown>>> => {
+    const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>('/sippm/iku5-standards', payload);
+    return data;
+  },
+
+  updateIku5Standard: async (id: number, payload: Record<string, unknown>): Promise<ApiResponse<Record<string, unknown>>> => {
+    const { data } = await apiClient.put<ApiResponse<Record<string, unknown>>>(`/sippm/iku5-standards/${id}`, payload);
     return data;
   },
 
@@ -895,6 +1035,66 @@ export const sippmService = {
 
   destroySippmAdminProdi: async (id: number): Promise<ApiResponse<void>> => {
     const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/admin-prodi/${id}`);
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Master Periode Akademik Khusus IKU 5
+  // ------------------------------------------------------------
+  getPeriodeAkademikList: async (params?: {
+    search?: string;
+    tahun_akademik?: string;
+    semester?: string;
+    is_active?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+    per_page?: number;
+    page?: number;
+  }): Promise<import('@/types/sippm.types').SippmPeriodeAkademikListResponse> => {
+    const { data } = await apiClient.get<import('@/types/sippm.types').SippmPeriodeAkademikListResponse>(
+      '/sippm/master/periode-akademik',
+      { params }
+    );
+    return data;
+  },
+
+  storePeriodeAkademik: async (payload: {
+    tahun_akademik: string;
+    semester: 'tahunan' | 'ganjil' | 'genap';
+    nama_periode?: string;
+    tanggal_mulai: string;
+    tanggal_selesai: string;
+    is_active?: boolean;
+    keterangan?: string | null;
+  }): Promise<ApiResponse<import('@/types/sippm.types').SippmPeriodeAkademik>> => {
+    const { data } = await apiClient.post<ApiResponse<import('@/types/sippm.types').SippmPeriodeAkademik>>(
+      '/sippm/master/periode-akademik',
+      payload
+    );
+    return data;
+  },
+
+  updatePeriodeAkademik: async (
+    id: number,
+    payload: {
+      tahun_akademik?: string;
+      semester?: 'tahunan' | 'ganjil' | 'genap';
+      nama_periode?: string;
+      tanggal_mulai?: string;
+      tanggal_selesai?: string;
+      is_active?: boolean;
+      keterangan?: string | null;
+    }
+  ): Promise<ApiResponse<import('@/types/sippm.types').SippmPeriodeAkademik>> => {
+    const { data } = await apiClient.put<ApiResponse<import('@/types/sippm.types').SippmPeriodeAkademik>>(
+      `/sippm/master/periode-akademik/${id}`,
+      payload
+    );
+    return data;
+  },
+
+  deletePeriodeAkademik: async (id: number): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(`/sippm/master/periode-akademik/${id}`);
     return data;
   },
 

@@ -71,6 +71,7 @@ const publikasiSchema = z.object({
     'lainnya',
   ] as const),
   volume_issue_tahun: z.string().min(1, 'Volume / Issue / Tahun wajib diisi'),
+  tgl_terbit: z.string().optional(),
   doi: z.string().optional(),
 });
 
@@ -150,6 +151,7 @@ export default function PublikasiRegistryPage() {
       jenis_publikasi: 'jurnal_internasional_bereputasi',
       indexing: 'scopus_q1',
       volume_issue_tahun: '',
+      tgl_terbit: '',
       doi: '',
     },
   });
@@ -341,6 +343,7 @@ export default function PublikasiRegistryPage() {
         jenis_publikasi: data.jenis_publikasi,
         indexing: data.indexing,
         volume_issue_tahun: data.volume_issue_tahun,
+        tgl_terbit: data.tgl_terbit || undefined,
         doi: data.doi || undefined,
         url_artikel: data.doi ? (data.doi.startsWith('http') ? data.doi : `https://doi.org/${data.doi}`) : undefined,
       } as any);
@@ -870,6 +873,14 @@ export default function PublikasiRegistryPage() {
               placeholder="Misal: Vol. 14 No. 2 (2026)"
               error={errors.volume_issue_tahun?.message}
               {...register('volume_issue_tahun')}
+            />
+
+            <Input
+              label="Tanggal Terbit (Opsional)"
+              type="date"
+              hint="Digunakan untuk penempatan akurat ke Periode Akademik IKU 5"
+              error={errors.tgl_terbit?.message}
+              {...register('tgl_terbit')}
             />
 
             <Input

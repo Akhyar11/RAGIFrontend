@@ -1,402 +1,461 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  TrendingUp,
-  Search,
-  CheckCircle2,
-  XCircle,
   Building2,
-  BookOpen,
-  Award,
-  Globe,
-  Layers,
-  FileCheck,
-  Edit,
-  Sliders,
-  ShieldCheck,
-  Save,
+  Plus,
   Filter,
   RotateCcw,
   ShieldAlert,
-  FileSpreadsheet,
+  Eye,
+  Edit,
+  Send,
+  ArchiveRestore,
+  Trash2,
+  CheckCircle2,
+  Clock,
+  FolderKanban,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
-import { simpegService } from '@/services/simpeg.service';
 import { sippmService } from '@/services/sippm.service';
-import { exportSippmExcel } from '@/lib/sippm/export';
 import { useAuth } from '@/hooks/useAuth';
-import type { UnitKerja } from '@/types/simpeg.types';
-import type { Iku5StandardProdi } from '@/types/sippm.types';
+import { formatDate } from '@/lib/utils';
+import type { Iku5Bundle } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import toast from 'react-hot-toast';
 
-const ikuStandardSchema = z.object({
-  prodi_id: z.string().min(1, 'Pilih program studi'),
-  target_scopus: z.number().min(0, 'Minimal 0 artikel'),
-  target_sinta: z.number().min(0, 'Minimal 0 artikel'),
-  target_dikti: z.number().min(0, 'Minimal 0 hibah'),
-  target_internal: z.number().min(0, 'Minimal 0 hibah'),
-  target_hki: z.number().min(0, 'Minimal 0 HKI'),
-  min_capaian_iku: z.number().min(50, 'Minimal target 50%').max(200, 'Maksimal target 200%'),
-  tahun_akademik: z.string().min(4, 'Tahun akademik tidak valid'),
+const bundleSchema = z.object({
+  tahun_akademik: z.string().min(4, 'Tahun akademik wajib diisi (contoh: 2025/2026)').max(15, 'Maksimal 15 karakter'),
+  nama_bundle: z.string().min(3, 'Nama bundle minimal 3 karakter').max(150, 'Maksimal 150 karakter'),
+  keterangan: z.string().max(1000, 'Maksimal 1000 karakter').optional(),
 });
 
-type IkuStandardFormValues = z.infer<typeof ikuStandardSchema>;
+const DEFAULT_BUNDLE_YEARS: string[] = Array.from(
+  { length: 12 },
+  (_, idx) => `${2024 + idx}/${2025 + idx}`
+);
 
-export default function Iku5StandardsPage() {
+type BundleFormValues = z.infer<typeof bundleSchema>;
+
+export default function Iku5BundleListPage() {
   const router = useRouter();
   const { hasPermission } = useAuth();
-  const canRead = hasPermission('sippm.iku5.read');
-  const canUpdate = hasPermission('sippm.iku5.update') || hasPermission('sippm.iku5.create');
-  const [prodiStandards, setProdiStandards] = useState<Iku5StandardProdi[]>([]);
-  const [unitKerjaList, setUnitKerjaList] = useState<UnitKerja[]>([]);
-  const [loading, setLoading] = useState(true);
+  const canRead =
+    hasPermission('sippm.iku5.read') ||
+    hasPermission('sippm.reviewer.read') ||
+    hasPermission('sippm.proposal.finalize');
+  const canCreate = hasPermission('sippm.iku5.create');
+  const canUpdate = hasPermission('sippm.iku5.update');
+  const canDelete = hasPermission('sippm.iku5.delete');
 
-  // Pagination Meta State
+  const [bundles, setBundles] = useState<Iku5Bundle[]>([]);
+  const [availableYears, setAvailableYears] = useState<string[]>(DEFAULT_BUNDLE_YEARS);
+  const [existingYears, setExistingYears] = useState<string[]>([]);
+  const [scope, setScope] = useState<'global' | 'prodi'>('global');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(15);
   const [meta, setMeta] = useState<PaginationMeta>({
     current_page: 1,
-    per_page: 10,
+    per_page: 15,
     total: 0,
     last_page: 1,
     from: 0,
     to: 0,
   });
 
-  // Filter & Search State
+  // Filter Drawer
   const [showFilter, setShowFilter] = useState(false);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-  const [filterTahunAkademik, setFilterTahunAkademik] = useState('2025/2026');
-  const [appliedTahunAkademik, setAppliedTahunAkademik] = useState('2025/2026');
-  const [filterFakultas, setFilterFakultas] = useState('');
-  const [appliedFakultas, setAppliedFakultas] = useState('');
-  const [filterOrderBy, setFilterOrderBy] = useState('nama_prodi');
-  const [filterOrderDir, setFilterOrderDir] = useState('asc');
-  const [appliedOrderBy, setAppliedOrderBy] = useState('nama_prodi');
-  const [appliedOrderDir, setAppliedOrderDir] = useState('asc');
-  const [exporting, setExporting] = useState(false);
+  const [filterStatus, setFilterStatus] = useState('');
+  const [appliedStatus, setAppliedStatus] = useState('');
+  const [filterOrderBy, setFilterOrderBy] = useState('tahun_akademik');
+  const [filterOrderDir, setFilterOrderDir] = useState<'asc' | 'desc'>('desc');
+  const [appliedOrderBy, setAppliedOrderBy] = useState('tahun_akademik');
+  const [appliedOrderDir, setAppliedOrderDir] = useState<'asc' | 'desc'>('desc');
 
-  // Modal State
-  const [selectedProdi, setSelectedProdi] = useState<Iku5StandardProdi | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  // Create/Edit Modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingBundle, setEditingBundle] = useState<Iku5Bundle | null>(null);
+
+  // Confirm Dialogs
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; item: Iku5Bundle | null; loading: boolean }>({
+    open: false,
+    item: null,
+    loading: false,
+  });
+  const [publishDialog, setPublishDialog] = useState<{
+    open: boolean;
+    item: Iku5Bundle | null;
+    action: 'publish' | 'unpublish';
+    loading: boolean;
+  }>({
+    open: false,
+    item: null,
+    action: 'publish',
+    loading: false,
+  });
 
   const {
     register,
+    control,
     handleSubmit,
+    reset,
+    getValues,
     setValue,
     formState: { errors },
-  } = useForm<IkuStandardFormValues>({
-    resolver: zodResolver(ikuStandardSchema) as any,
+  } = useForm<BundleFormValues>({
+    resolver: zodResolver(bundleSchema),
     defaultValues: {
-      prodi_id: '',
-      target_scopus: 3,
-      target_sinta: 5,
-      target_dikti: 3,
-      target_internal: 4,
-      target_hki: 5,
-      min_capaian_iku: 100,
       tahun_akademik: '2025/2026',
+      nama_bundle: '',
+      keterangan: '',
     },
   });
 
-  const fetchBackendStandards = useCallback(async () => {
+  const fetchBundles = useCallback(async () => {
     if (!canRead) return;
     try {
       setLoading(true);
-      const unitRes = await simpegService.getUnitKerjaList();
-      const rawUnits = Array.isArray(unitRes.data) ? unitRes.data : (unitRes.data as any)?.data || [];
-      setUnitKerjaList(rawUnits);
-
-      const ikuRes = await sippmService.indexIku5Standards({ tahun_akademik: appliedTahunAkademik || undefined, per_page: 100 });
-      const rawData = ikuRes.data;
-      const backendItems: any[] = Array.isArray(rawData) ? rawData : (rawData as any)?.data || [];
-
-      const prodiUnits = rawUnits.filter(
-        (u: any) =>
-          u.jenis === 'prodi' ||
-          (u.nama || '').toLowerCase().includes('s1') ||
-          (u.nama || '').toLowerCase().includes('d3')
-      );
-      const activeUnits = prodiUnits.length > 0 ? prodiUnits : rawUnits;
-
-      const mergedList: Iku5StandardProdi[] = activeUnits.map((unit: any, idx: number) => {
-        const prodiName = unit.nama || unit.name || `Prodi ${idx + 1}`;
-        const code = unit.kode || prodiName.split(' ').map((w: string) => w[0]).join('').toUpperCase();
-
-        const foundDb = backendItems.find((b: any) => b.unit_kerja_id === unit.id || b.unit_kerja?.kode === code);
-
-        return {
-          id: foundDb ? String(foundDb.id) : code,
-          unit_kerja_id: unit.id,
-          nama_prodi: prodiName,
-          fakultas: unit.parent?.nama || 'Fakultas Ilmu Komputer',
-          target_scopus: foundDb ? foundDb.target_publikasi_scopus : 5,
-          target_sinta: foundDb ? foundDb.target_publikasi_sinta : 10,
-          target_dikti: foundDb ? foundDb.target_hki_paten : 4,
-          target_internal: foundDb ? foundDb.target_buku_isbn : 3,
-          target_hki: foundDb ? foundDb.target_hki_paten : 4,
-          min_capaian_iku: 100,
-          tahun_akademik: foundDb?.tahun_akademik || appliedTahunAkademik || '2025/2026',
-        };
-      });
-
-      setProdiStandards(mergedList);
-
-      setMeta({
-        current_page: page,
+      const res = await sippmService.getIku5Bundles({
+        search: appliedSearch || undefined,
+        status: appliedStatus || undefined,
+        sort_by: appliedOrderBy,
+        sort_order: appliedOrderDir,
         per_page: limit,
-        total: mergedList.length,
-        last_page: Math.ceil(mergedList.length / limit) || 1,
-        from: mergedList.length > 0 ? (page - 1) * limit + 1 : 0,
-        to: Math.min(page * limit, mergedList.length),
+        page,
       });
-    } catch (err) {
-      console.error('Failed to load IKU 5 standards from backend', err);
-      toast.error('Gagal memuat standar IKU 5 dari database backend');
+
+      setBundles(Array.isArray(res.data) ? res.data : []);
+      if (Array.isArray(res.available_years) && res.available_years.length > 0) {
+        setAvailableYears(res.available_years);
+      }
+      if (Array.isArray(res.existing_years)) {
+        setExistingYears(res.existing_years);
+      }
+      if (res.meta) setMeta(res.meta);
+      if (res.scope) setScope(res.scope);
+    } catch {
+      toast.error('Gagal memuat daftar bundle target IKU 5.');
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, appliedTahunAkademik]);
+  }, [canRead, appliedSearch, appliedStatus, appliedOrderBy, appliedOrderDir, limit, page]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       if (appliedSearch !== search) {
         setAppliedSearch(search);
         setPage(1);
       }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [search, appliedSearch]);
 
   useEffect(() => {
-    fetchBackendStandards();
-  }, [fetchBackendStandards]);
+    const t = window.setTimeout(() => {
+      void fetchBundles();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [fetchBundles]);
 
-  // Apply Filter Handler
-  const handleApplyFilter = () => {
-    setAppliedSearch(search);
-    setAppliedTahunAkademik(filterTahunAkademik);
-    setAppliedFakultas(filterFakultas);
-    setAppliedOrderBy(filterOrderBy);
-    setAppliedOrderDir(filterOrderDir);
-    setPage(1);
-    setShowFilter(false);
+  const selectableYearOptions = useMemo(() => {
+    const usedSet = new Set(existingYears);
+    const filtered = availableYears.filter((yr) => {
+      if (editingBundle && editingBundle.tahun_akademik === yr) return true;
+      return !usedSet.has(yr);
+    });
+    const list = filtered.length > 0 ? filtered : availableYears;
+    return list.map((yr) => ({
+      value: yr,
+      label: usedSet.has(yr) && editingBundle?.tahun_akademik !== yr
+        ? `TA ${yr} (Sudah ada bundle)`
+        : `Tahun Akademik ${yr}`,
+    }));
+  }, [availableYears, existingYears, editingBundle]);
+
+  const handleOpenCreate = () => {
+    const usedSet = new Set(existingYears);
+    const curYr = new Date().getFullYear();
+    const preferred = `${curYr - 1}/${curYr}`;
+    const defaultTahun =
+      (!usedSet.has(preferred) && availableYears.includes(preferred) ? preferred : null) ||
+      availableYears.find((yr) => !usedSet.has(yr)) ||
+      availableYears[0] ||
+      '2025/2026';
+
+    setEditingBundle(null);
+    reset({
+      tahun_akademik: defaultTahun,
+      nama_bundle: `Target IKU 5 TA ${defaultTahun}`,
+      keterangan: '',
+    });
+    setModalOpen(true);
   };
 
-  // Reset Filter Handler
-  const handleResetFilter = () => {
-    setSearch('');
-    setAppliedSearch('');
-    setFilterTahunAkademik('2025/2026');
-    setAppliedTahunAkademik('2025/2026');
-    setFilterFakultas('');
-    setAppliedFakultas('');
-    setFilterOrderBy('nama_prodi');
-    setFilterOrderDir('asc');
-    setAppliedOrderBy('nama_prodi');
-    setAppliedOrderDir('asc');
-    setPage(1);
-    setShowFilter(false);
+  const handleOpenEdit = (item: Iku5Bundle) => {
+    setEditingBundle(item);
+    reset({
+      tahun_akademik: item.tahun_akademik,
+      nama_bundle: item.nama_bundle,
+      keterangan: item.keterangan || '',
+    });
+    setModalOpen(true);
   };
 
-  const handleEditModal = (item: Iku5StandardProdi) => {
-    setSelectedProdi(item);
-    setValue('prodi_id', item.id);
-    setValue('target_scopus', item.target_scopus);
-    setValue('target_sinta', item.target_sinta);
-    setValue('target_dikti', item.target_dikti);
-    setValue('target_internal', item.target_internal);
-    setValue('target_hki', item.target_hki);
-    setValue('min_capaian_iku', item.min_capaian_iku);
-    setValue('tahun_akademik', item.tahun_akademik);
-    setIsModalOpen(true);
-  };
-
-  const onSubmit = async (data: IkuStandardFormValues) => {
-    if (!selectedProdi) return;
+  const onSubmitBundle = async (values: BundleFormValues) => {
     try {
       setSubmitting(true);
-      await sippmService.storeIku5Standard({
-        unit_kerja_id: selectedProdi.unit_kerja_id,
-        tahun_akademik: data.tahun_akademik,
-        target_publikasi_scopus: data.target_scopus,
-        target_publikasi_sinta: data.target_sinta,
-        target_hki_paten: data.target_hki,
-        target_buku_isbn: data.target_internal,
-      });
-
-      await fetchBackendStandards();
-      toast.success(`Standar IKU 5 untuk "${selectedProdi.nama_prodi}" berhasil diperbarui!`);
-      setIsModalOpen(false);
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Gagal memperbarui standar IKU 5 prodi';
+      if (editingBundle) {
+        await sippmService.updateIku5Bundle(editingBundle.id, {
+          tahun_akademik: values.tahun_akademik.trim(),
+          nama_bundle: values.nama_bundle.trim(),
+          keterangan: values.keterangan?.trim() || null,
+        });
+        toast.success('Informasi bundle target IKU 5 berhasil diperbarui.');
+        setModalOpen(false);
+        await fetchBundles();
+      } else {
+        const res = await sippmService.storeIku5Bundle({
+          tahun_akademik: values.tahun_akademik.trim(),
+          nama_bundle: values.nama_bundle.trim(),
+          keterangan: values.keterangan?.trim() || null,
+        });
+        toast.success(res.message || 'Bundle tahunan berhasil dibuat.');
+        setModalOpen(false);
+        if (res.data?.id) {
+          router.push(`/sippm/iku5-standards/${res.data.id}`);
+        } else {
+          await fetchBundles();
+        }
+      }
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Gagal menyimpan bundle target IKU 5.';
       toast.error(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const fakultasOptions = [
-    { value: '', label: 'Semua Fakultas' },
-    ...Array.from(new Set(prodiStandards.map((p) => p.fakultas).filter(Boolean))).map((f) => ({
-      value: f,
-      label: f,
-    })),
-  ];
-
-  const filteredProdi = prodiStandards
-    .filter((p) => {
-      const matchSearch =
-        !appliedSearch ||
-        p.nama_prodi.toLowerCase().includes(appliedSearch.toLowerCase()) ||
-        p.fakultas.toLowerCase().includes(appliedSearch.toLowerCase());
-      const matchFak = !appliedFakultas || p.fakultas === appliedFakultas;
-      return matchSearch && matchFak;
-    })
-    .sort((a, b) => {
-      const dir = appliedOrderDir === 'desc' ? -1 : 1;
-      const va = (a as any)[appliedOrderBy];
-      const vb = (b as any)[appliedOrderBy];
-      if (typeof va === 'number' && typeof vb === 'number') {
-        return (va - vb) * dir;
-      }
-      return String(va || '').localeCompare(String(vb || '')) * dir;
-    });
-
-  const handleExportExcel = async () => {
-    if (filteredProdi.length === 0) {
-      toast.error('Tidak ada data Standar IKU 5 untuk diekspor');
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deleteDialog.item) return;
     try {
-      setExporting(true);
-      await exportSippmExcel(
-        'standar_iku5_prodi',
-        'Standar IKU 5',
-        filteredProdi.map((item, idx) => ({
-          No: idx + 1,
-          'Program Studi': item.nama_prodi,
-          Fakultas: item.fakultas,
-          'Tahun Akademik': item.tahun_akademik,
-          'Target Scopus': item.target_scopus,
-          'Target SINTA': item.target_sinta,
-          'Target Dikti': item.target_dikti,
-          'Target Internal': item.target_internal,
-          'Target HKI': item.target_hki,
-          'Min Capaian (%)': item.min_capaian_iku,
-        }))
-      );
-      toast.success(`Berhasil mengekspor ${filteredProdi.length} baris Standar IKU 5`);
-    } catch {
-      toast.error('Gagal mengekspor data Standar IKU 5');
-    } finally {
-      setExporting(false);
+      setDeleteDialog((prev) => ({ ...prev, loading: true }));
+      await sippmService.deleteIku5Bundle(deleteDialog.item.id);
+      toast.success('Bundle target IKU 5 berhasil dihapus.');
+      setDeleteDialog({ open: false, item: null, loading: false });
+      await fetchBundles();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Gagal menghapus bundle.';
+      toast.error(msg);
+      setDeleteDialog((prev) => ({ ...prev, loading: false }));
     }
   };
 
-  // DataTable Column Definitions
-  const columns: ColumnDef<Iku5StandardProdi>[] = [
+  const handleConfirmPublishToggle = async () => {
+    if (!publishDialog.item) return;
+    try {
+      setPublishDialog((prev) => ({ ...prev, loading: true }));
+      if (publishDialog.action === 'publish') {
+        await sippmService.publishIku5Bundle(publishDialog.item.id);
+        toast.success('Bundle berhasil dipublikasikan ke seluruh Program Studi!');
+      } else {
+        await sippmService.unpublishIku5Bundle(publishDialog.item.id);
+        toast.success('Bundle dikembalikan ke status Draft.');
+      }
+      setPublishDialog({ open: false, item: null, action: 'publish', loading: false });
+      await fetchBundles();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string; errors?: { bundle?: string[] } } } })?.response?.data
+          ?.errors?.bundle?.[0] ||
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Gagal memperbarui status publikasi bundle.';
+      toast.error(msg);
+      setPublishDialog((prev) => ({ ...prev, loading: false }));
+    }
+  };
+
+  const handleApplyFilter = () => {
+    setAppliedSearch(search);
+    setAppliedStatus(filterStatus);
+    setAppliedOrderBy(filterOrderBy);
+    setAppliedOrderDir(filterOrderDir);
+    setPage(1);
+    setShowFilter(false);
+  };
+
+  const handleResetFilter = () => {
+    setSearch('');
+    setAppliedSearch('');
+    setFilterStatus('');
+    setAppliedStatus('');
+    setFilterOrderBy('tahun_akademik');
+    setFilterOrderDir('desc');
+    setAppliedOrderBy('tahun_akademik');
+    setAppliedOrderDir('desc');
+    setPage(1);
+    setShowFilter(false);
+  };
+
+  const columns: ColumnDef<Iku5Bundle>[] = [
     {
-      key: 'nama_prodi',
-      label: 'Program Studi (Backend DB)',
-      render: (item: Iku5StandardProdi) => (
+      key: 'nama_bundle',
+      label: 'BUNDLE TARGET IKU 5',
+      render: (item) => (
         <div className="space-y-0.5">
-          <div className="font-extrabold text-slate-900 text-xs">{item.nama_prodi}</div>
-          <div className="text-2xs text-slate-500 font-medium">{item.fakultas}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'target_scopus',
-      label: 'Target Scopus',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="purple" className="font-mono text-2xs inline-flex items-center gap-1">
-          <Globe size={11} /> {item.target_scopus} Artikel
-        </Badge>
-      ),
-    },
-    {
-      key: 'target_sinta',
-      label: 'Target Sinta',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="blue" className="font-mono text-2xs inline-flex items-center gap-1">
-          <BookOpen size={11} /> {item.target_sinta} Artikel
-        </Badge>
-      ),
-    },
-    {
-      key: 'target_dikti',
-      label: 'Target Dikti',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="green" className="font-mono text-2xs inline-flex items-center gap-1">
-          <Award size={11} /> {item.target_dikti} Hibah
-        </Badge>
-      ),
-    },
-    {
-      key: 'target_internal',
-      label: 'Target Internal',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="amber" className="font-mono text-2xs inline-flex items-center gap-1">
-          <Layers size={11} /> {item.target_internal} Hibah
-        </Badge>
-      ),
-    },
-    {
-      key: 'target_hki',
-      label: 'Target HKI',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="purple" className="font-mono text-2xs inline-flex items-center gap-1">
-          <FileCheck size={11} /> {item.target_hki} HKI
-        </Badge>
-      ),
-    },
-    {
-      key: 'min_capaian_iku',
-      label: 'Min Capaian',
-      render: (item: Iku5StandardProdi) => (
-        <Badge variant="gray" className="font-mono text-2xs font-bold">
-          {item.min_capaian_iku}%
-        </Badge>
-      ),
-    },
-    {
-      key: 'aksi',
-      label: 'Aksi',
-      align: 'right',
-      render: (item: Iku5StandardProdi) => (
-        <div className="flex justify-end">
-          {canUpdate ? (
-            <DropdownMenu
-              items={[
-                {
-                  label: 'Edit Standar IKU 5',
-                  icon: <Edit size={14} className="text-purple-700" />,
-                  onClick: () => handleEditModal(item),
-                },
-              ]}
-            />
+          <button
+            type="button"
+            onClick={() => router.push(`/sippm/iku5-standards/${item.id}`)}
+            className="font-bold text-slate-900 text-xs hover:underline text-left cursor-pointer"
+          >
+            {item.nama_bundle}
+          </button>
+          <div className="text-2xs text-slate-500">
+            Tahun Akademik {item.tahun_akademik}
+            {item.keterangan ? ` • ${item.keterangan}` : ''}
+          </div>
+          {Array.isArray(item.periode_akademik_ranges) && item.periode_akademik_ranges.length > 0 ? (
+            <div className="text-2xs font-mono text-emerald-700 font-semibold">
+              Periode Khusus:{' '}
+              {item.periode_akademik_ranges
+                .map((r) => `${r.tanggal_mulai} s.d. ${r.tanggal_selesai}`)
+                .join(', ')}
+            </div>
           ) : (
-            <span className="text-2xs text-slate-400">-</span>
+            <div className="text-2xs text-amber-700">
+              Mode tahun kalender (belum ada tanggal periode khusus)
+            </div>
           )}
         </div>
       ),
+    },
+    {
+      key: 'kelengkapan',
+      label: 'KELENGKAPAN PRODI',
+      render: (item) => {
+        const total = item.total_prodi_count || 0;
+        const configured = item.configured_prodi_count || 0;
+        const pct = total > 0 ? Math.round((configured / total) * 100) : 0;
+
+        return (
+          <div className="space-y-1">
+            <div className="text-xs font-bold text-slate-800">
+              {configured} / {total} Prodi Lengkap{' '}
+              <span className="text-2xs font-normal text-slate-500">({pct}%)</span>
+            </div>
+            <div className="w-36 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${pct}%`,
+                  backgroundColor: pct === 100 ? '#10b981' : 'var(--module-primary, #0d9488)',
+                }}
+              />
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'published_at',
+      label: 'DIPUBLIKASIKAN',
+      render: (item) => (
+        <div className="space-y-0.5 text-xs text-slate-700">
+          <div>{item.published_at ? formatDate(item.published_at) : '-'}</div>
+          <div className="text-2xs text-slate-500">
+            {item.published_by_user?.name || item.created_by_user?.name || 'Admin LPPM'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'STATUS',
+      render: (item) =>
+        item.status === 'published' ? (
+          <Badge variant="green" className="text-2xs">
+            Published
+          </Badge>
+        ) : (
+          <Badge variant="yellow" className="text-2xs">
+            Draft
+          </Badge>
+        ),
+    },
+    {
+      key: 'aksi',
+      label: 'AKSI',
+      align: 'right',
+      render: (item) => {
+        const isReady = item.total_prodi_count > 0 && item.configured_prodi_count >= item.total_prodi_count;
+        const menuItems = [
+          {
+            label: canUpdate ? 'Buka & Atur Target Prodi' : 'Lihat Daftar Target Prodi',
+            icon: <Eye size={14} style={{ color: 'var(--module-primary, #0d9488)' }} />,
+            onClick: () => router.push(`/sippm/iku5-standards/${item.id}`),
+          },
+          ...(canUpdate
+            ? [
+                {
+                  label: 'Ubah Info Bundle',
+                  icon: <Edit size={14} className="text-slate-700" />,
+                  onClick: () => handleOpenEdit(item),
+                },
+                item.status === 'draft'
+                  ? {
+                      label: isReady ? 'Publish Bundle' : 'Publish Bundle (Belum Lengkap)',
+                      icon: <Send size={14} className="text-emerald-600" />,
+                      onClick: () =>
+                        setPublishDialog({ open: true, item, action: 'publish', loading: false }),
+                    }
+                  : {
+                      label: 'Kembalikan ke Draft',
+                      icon: <ArchiveRestore size={14} className="text-amber-600" />,
+                      onClick: () =>
+                        setPublishDialog({ open: true, item, action: 'unpublish', loading: false }),
+                    },
+              ]
+            : []),
+          ...(canDelete
+            ? [
+                {
+                  label: 'Hapus Bundle',
+                  icon: <Trash2 size={14} />,
+                  variant: 'danger' as const,
+                  onClick: () => setDeleteDialog({ open: true, item, loading: false }),
+                },
+              ]
+            : []),
+        ];
+
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={menuItems} />
+          </div>
+        );
+      },
     },
   ];
 
@@ -404,33 +463,39 @@ export default function Iku5StandardsPage() {
     return (
       <div className="animate-fade-in space-y-6 w-full">
         <PageHeader
-          title="Pengaturan Standar Capaian IKU 5 per Program Studi"
-          description="Konfigurasi target luaran Scopus, Sinta, Hibah Dikti/Internal, serta HKI per Program Studi."
+          title="Bundle Standar Target IKU 5"
+          description="Paket penetapan target luaran penelitian, publikasi, dan HKI per tahun akademik."
         />
         <div className="card p-6 text-center">
           <ShieldAlert size={56} className="mx-auto mb-4 opacity-40 text-rose-500" />
           <h2 className="text-xl font-bold mb-2">Akses Ditolak / Dibatasi</h2>
           <p className="max-w-[500px] mx-auto opacity-70">
-            Peran Anda saat ini tidak memiliki permission untuk mengakses Standar IKU 5 Prodi.
+            Peran Anda saat ini tidak memiliki permission untuk mengakses Standar IKU 5.
           </p>
         </div>
       </div>
     );
   }
 
+  const publishedCount = bundles.filter((b) => b.status === 'published').length;
+  const draftCount = bundles.filter((b) => b.status === 'draft').length;
+
   return (
     <div className="space-y-6 animate-fade-in pb-12">
-      {/* Page Header (Atomic Standard) */}
       <PageHeader
-        title="Pengaturan Standar Capaian IKU 5 per Program Studi"
-        description="Konfigurasi rasio target luaran Scopus, Sinta, Hibah Dikti/Internal, serta HKI untuk setiap Program Studi."
+        title="Bundle Standar Target IKU 5"
+        description={
+          scope === 'prodi'
+            ? 'Daftar paket standar target IKU 5 per tahun yang telah dipublikasikan LPPM. Buka bundle untuk melihat perbandingan target seluruh Program Studi.'
+            : 'Buat bundle target IKU 5 per tahun, lengkapi target setiap Program Studi SIAKAD, lalu publish agar tampil ke seluruh Prodi.'
+        }
         breadcrumbs={[
           { label: 'Portal SSO', href: '/dashboard' },
           { label: 'SIPPM', href: '/sippm' },
           { label: 'Standar IKU 5' },
         ]}
         action={
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               icon={<Filter size={16} />}
@@ -442,99 +507,111 @@ export default function Iku5StandardsPage() {
             >
               Filter
             </Button>
+            {canCreate && (
+              <Button variant="primary" icon={<Plus size={16} />} onClick={handleOpenCreate}>
+                Buat Bundle Tahun
+              </Button>
+            )}
           </div>
         }
       />
 
-      {/* Overview Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card p-5 border-l-4 border-l-purple-600 bg-white shadow-xs">
-          <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Prodi Terkonfigurasi</div>
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div
+          className="card p-4 border-l-4 bg-white shadow-xs"
+          style={{ borderLeftColor: 'var(--module-primary, #0d9488)' }}
+        >
+          <div className="text-2xs font-bold uppercase tracking-wider text-slate-500">Total Bundle Tersedia</div>
           <div className="text-2xl font-black text-slate-900 mt-1 flex items-center gap-2">
-            <Building2 size={24} className="text-purple-600" />
-            {prodiStandards.length} Program Studi
+            <FolderKanban size={20} style={{ color: 'var(--module-primary, #0d9488)' }} />
+            {bundles.length} Bundle
           </div>
-          <div className="text-2xs text-slate-400 mt-1">Data master dari SIMPEG Backend</div>
+          <div className="text-2xs text-slate-400 mt-0.5">
+            {scope === 'prodi' ? 'Hanya bundle berstatus Published yang tampil' : 'Draft & Published'}
+          </div>
         </div>
 
-        <div className="card p-5 border-l-4 border-l-primary-600 bg-white shadow-xs">
-          <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Rata-rata Target Scopus</div>
-          <div className="text-2xl font-black text-primary-700 mt-1 flex items-center gap-2">
-            <Globe size={24} className="text-primary-600" />
-            {Math.round(prodiStandards.reduce((sum, p) => sum + p.target_scopus, 0) / (prodiStandards.length || 1))} Artikel / Prodi
+        <div className="card p-4 border-l-4 border-l-emerald-600 bg-white shadow-xs">
+          <div className="text-2xs font-bold uppercase tracking-wider text-slate-500">Bundle Published</div>
+          <div className="text-2xl font-black text-emerald-700 mt-1 flex items-center gap-2">
+            <CheckCircle2 size={20} className="text-emerald-600" />
+            {publishedCount}
           </div>
-          <div className="text-2xs text-slate-400 mt-1">Standardisasi Jurnal Q1 - Q4</div>
+          <div className="text-2xs text-slate-400 mt-0.5">Aktif dipantau seluruh Admin Prodi</div>
         </div>
 
-        <div className="card p-5 border-l-4 border-l-blue-600 bg-white shadow-xs">
-          <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Rata-rata Target Hibah</div>
-          <div className="text-2xl font-black text-blue-700 mt-1 flex items-center gap-2">
-            <Award size={24} className="text-blue-600" />
-            {Math.round(prodiStandards.reduce((sum, p) => sum + p.target_dikti + p.target_internal, 0) / (prodiStandards.length || 1))} Proposal / Prodi
+        <div className="card p-4 border-l-4 border-l-amber-500 bg-white shadow-xs">
+          <div className="text-2xs font-bold uppercase tracking-wider text-slate-500">
+            {scope === 'prodi' ? 'Transparansi Prodi' : 'Bundle Draft'}
           </div>
-          <div className="text-2xs text-slate-400 mt-1">Hibah DIKTI &amp; Riset Internal</div>
-        </div>
-
-        <div className="card p-5 border-l-4 border-l-amber-600 bg-white shadow-xs">
-          <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Tahun Akademik Aktif</div>
           <div className="text-2xl font-black text-amber-700 mt-1 flex items-center gap-2">
-            <ShieldCheck size={24} className="text-amber-600" />
-            TA 2025/2026
+            {scope === 'prodi' ? (
+              <Building2 size={20} className="text-amber-600" />
+            ) : (
+              <Clock size={20} className="text-amber-600" />
+            )}
+            {scope === 'prodi' ? 'Semua Prodi' : draftCount}
           </div>
-          <div className="text-2xs text-slate-400 mt-1">Penjaminan Mutu UPM Kampus</div>
+          <div className="text-2xs text-slate-400 mt-0.5">
+            {scope === 'prodi'
+              ? 'Read-only seluruh prodi untuk jiwa kompetitif'
+              : 'Menunggu target semua prodi dilengkapi'}
+          </div>
         </div>
       </div>
 
-      {/* DataTable Component */}
       <DataTable
         columns={columns}
-        data={filteredProdi}
+        data={bundles}
         isLoading={loading}
         meta={meta}
         onPageChange={(newPage) => setPage(newPage)}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        emptyMessage={
+          scope === 'prodi'
+            ? 'Belum ada bundle target IKU 5 yang dipublikasikan oleh LPPM.'
+            : 'Belum ada bundle target IKU 5. Klik "Buat Bundle Tahun" untuk memulai.'
+        }
       />
 
-      {/* FILTER DRAWER SLIDE RIGHT-TO-LEFT */}
+      {/* Filter Drawer */}
       <Drawer
         open={showFilter}
         onClose={() => setShowFilter(false)}
-        title="Filter & Urutkan Standar IKU 5"
+        title="Filter Bundle Target IKU 5"
         footer={
           <div className="flex justify-between gap-3">
-            <Button
-              variant="outline"
-              icon={<RotateCcw size={16} />}
-              onClick={handleResetFilter}
-            >
+            <Button variant="outline" icon={<RotateCcw size={16} />} onClick={handleResetFilter}>
               Reset
             </Button>
-            <Button onClick={handleApplyFilter}>
-              Terapkan Filter
-            </Button>
+            <Button onClick={handleApplyFilter}>Terapkan Filter</Button>
           </div>
         }
       >
         <div className="flex flex-col gap-4">
           <Input
-            label="Cari Program Studi / Fakultas"
-            placeholder="Ketik nama prodi atau fakultas..."
+            label="Cari Bundle / Tahun Akademik"
+            placeholder="Ketik nama bundle atau tahun akademik..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <Input
-            label="Tahun Akademik"
-            placeholder="Contoh: 2025/2026 atau 2026/2027"
-            value={filterTahunAkademik}
-            onChange={(e) => setFilterTahunAkademik(e.target.value)}
-          />
-
-          <Select
-            label="Fakultas / Unit Induk"
-            value={filterFakultas}
-            onChange={(val) => setFilterFakultas(val)}
-            options={fakultasOptions}
-          />
+          {scope === 'global' && (
+            <Select
+              label="Status Publikasi"
+              value={filterStatus}
+              onChange={(val) => setFilterStatus(String(val))}
+              options={[
+                { value: '', label: 'Semua Status' },
+                { value: 'draft', label: 'Draft' },
+                { value: 'published', label: 'Published' },
+              ]}
+            />
+          )}
 
           <hr className="border-t border-slate-200 my-2" />
 
@@ -542,129 +619,130 @@ export default function Iku5StandardsPage() {
             <Select
               label="Urut Berdasarkan"
               value={filterOrderBy}
-              onChange={(val) => setFilterOrderBy(val)}
+              onChange={(val) => setFilterOrderBy(String(val))}
               options={[
-                { value: 'nama_prodi', label: 'Nama Prodi' },
-                { value: 'fakultas', label: 'Fakultas' },
-                { value: 'target_scopus', label: 'Target Scopus' },
-                { value: 'target_sinta', label: 'Target SINTA' },
-                { value: 'target_dikti', label: 'Target Dikti' },
-                { value: 'target_internal', label: 'Target Internal' },
-                { value: 'target_hki', label: 'Target HKI' },
-                { value: 'min_capaian_iku', label: 'Min Capaian (%)' },
+                { value: 'tahun_akademik', label: 'Tahun Akademik' },
+                { value: 'nama_bundle', label: 'Nama Bundle' },
+                { value: 'status', label: 'Status' },
+                { value: 'published_at', label: 'Tanggal Publish' },
+                { value: 'created_at', label: 'Tanggal Dibuat' },
               ]}
             />
             <Select
               label="Arah"
               value={filterOrderDir}
-              onChange={(val) => setFilterOrderDir(val)}
+              onChange={(val) => setFilterOrderDir(val as 'asc' | 'desc')}
               options={[
-                { value: 'asc', label: 'A - Z' },
-                { value: 'desc', label: 'Z - A' },
+                { value: 'desc', label: 'Terbaru / Z - A' },
+                { value: 'asc', label: 'Terlama / A - Z' },
               ]}
             />
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 space-y-2">
-            <Button
-              variant="outline"
-              className="w-full"
-              icon={<FileSpreadsheet size={16} />}
-              loading={exporting}
-              onClick={() => {
-                setShowFilter(false);
-                handleExportExcel();
-              }}
-              style={{
-                borderColor: 'var(--module-primary)',
-                color: 'var(--module-primary)',
-              }}
-            >
-              Export Excel
-            </Button>
           </div>
         </div>
       </Drawer>
 
-      {/* EDIT MODAL FORM (UI KIT & GRID 2 KOLOM) */}
+      {/* Modal Create / Edit Bundle */}
       <Modal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Konfigurasi Target Standar IKU 5"
-        size="lg"
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingBundle ? 'Ubah Info Bundle Target IKU 5' : 'Buat Bundle Target IKU 5 Tahunan'}
+        size="md"
       >
-        {selectedProdi && (
-          <div className="space-y-4">
-            <div className="p-3 rounded-xl bg-purple-50 border border-purple-100 text-xs text-purple-900 space-y-0.5">
-              <div className="font-black text-sm">{selectedProdi.nama_prodi}</div>
-              <div className="text-purple-700">{selectedProdi.fakultas}</div>
-            </div>
-
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Target Artikel Scopus"
-                  type="number"
-                  error={errors.target_scopus?.message}
-                  {...register('target_scopus', { valueAsNumber: true })}
-                />
-
-                <Input
-                  label="Target Artikel Sinta"
-                  type="number"
-                  error={errors.target_sinta?.message}
-                  {...register('target_sinta', { valueAsNumber: true })}
-                />
-
-                <Input
-                  label="Target Hibah DIKTI"
-                  type="number"
-                  error={errors.target_dikti?.message}
-                  {...register('target_dikti', { valueAsNumber: true })}
-                />
-
-                <Input
-                  label="Target Hibah Internal"
-                  type="number"
-                  error={errors.target_internal?.message}
-                  {...register('target_internal', { valueAsNumber: true })}
-                />
-
-                <Input
-                  label="Target HKI & Paten"
-                  type="number"
-                  error={errors.target_hki?.message}
-                  {...register('target_hki', { valueAsNumber: true })}
-                />
-
-                <Input
-                  label="Target Min Capaian (%)"
-                  type="number"
-                  error={errors.min_capaian_iku?.message}
-                  {...register('min_capaian_iku', { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={submitting}
-                >
-                  Simpan Standar IKU 5
-                </Button>
-              </div>
-            </form>
+        <form onSubmit={handleSubmit(onSubmitBundle)} className="space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-relaxed">
+            Saat bundle dibuat, sistem otomatis memasukkan seluruh Program Studi aktif dari SIAKAD. Target tiap prodi perlu diisi terlebih dahulu sebelum bundle dapat dipublikasikan.
           </div>
-        )}
+
+          <div className="grid grid-cols-1 gap-4">
+            <Controller
+              name="tahun_akademik"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  label="Tahun Akademik"
+                  required
+                  placeholder="Pilih Tahun Akademik (s.d. 2035/2036)"
+                  options={selectableYearOptions}
+                  value={field.value}
+                  onChange={(val) => {
+                    const nextYear = String(val || '');
+                    field.onChange(nextYear);
+                    const currentName = (getValues('nama_bundle') || '').trim();
+                    if (!editingBundle && (!currentName || currentName.startsWith('Target IKU 5 TA '))) {
+                      setValue('nama_bundle', `Target IKU 5 TA ${nextYear}`, { shouldValidate: true });
+                    }
+                  }}
+                  error={errors.tahun_akademik?.message}
+                />
+              )}
+            />
+
+            <Input
+              label="Nama Bundle Target"
+              required
+              placeholder="Contoh: Target IKU 5 TA 2025/2026"
+              error={errors.nama_bundle?.message}
+              {...register('nama_bundle')}
+            />
+
+            <Textarea
+              label="Keterangan / Catatan Kebijakan (Opsional)"
+              placeholder="Catatan pedoman atau dasar penetapan target..."
+              error={errors.keterangan?.message}
+              {...register('keterangan')}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" variant="primary" isLoading={submitting}>
+              {editingBundle ? 'Simpan Perubahan' : 'Buat Bundle & Isi Prodi'}
+            </Button>
+          </div>
+        </form>
       </Modal>
+
+      {/* Confirm Publish / Unpublish */}
+      <ConfirmDialog
+        isOpen={publishDialog.open}
+        onClose={() => setPublishDialog({ open: false, item: null, action: 'publish', loading: false })}
+        onConfirm={handleConfirmPublishToggle}
+        isLoading={publishDialog.loading}
+        title={publishDialog.action === 'publish' ? 'Publish Bundle Target IKU 5' : 'Kembalikan Bundle ke Draft'}
+        message={
+          publishDialog.action === 'publish' ? (
+            <span>
+              Publikasikan <strong>{publishDialog.item?.nama_bundle}</strong> agar dapat dipantau oleh seluruh Admin SIPPM Program Studi?
+            </span>
+          ) : (
+            <span>
+              Kembalikan <strong>{publishDialog.item?.nama_bundle}</strong> ke status Draft? Selama berstatus Draft, bundle tidak akan tampil ke Admin Prodi.
+            </span>
+          )
+        }
+        confirmText={publishDialog.action === 'publish' ? 'Publish Sekarang' : 'Kembalikan ke Draft'}
+        cancelText="Batal"
+        variant={publishDialog.action === 'publish' ? 'primary' : 'warning'}
+      />
+
+      {/* Confirm Delete */}
+      <ConfirmDialog
+        isOpen={deleteDialog.open}
+        onClose={() => setDeleteDialog({ open: false, item: null, loading: false })}
+        onConfirm={handleConfirmDelete}
+        isLoading={deleteDialog.loading}
+        title="Hapus Bundle Target IKU 5"
+        message={
+          <span>
+            Apakah Anda yakin ingin menghapus bundle <strong>{deleteDialog.item?.nama_bundle}</strong> beserta seluruh konfigurasi target prodi di dalamnya?
+          </span>
+        }
+        confirmText="Hapus"
+        cancelText="Batal"
+        variant="danger"
+      />
     </div>
   );
 }

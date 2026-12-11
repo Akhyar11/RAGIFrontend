@@ -39,10 +39,13 @@ export function downloadBlobFile(blob: Blob, filename: string): void {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
+  anchor.style.display = 'none';
   document.body.appendChild(anchor);
   anchor.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(anchor);
+  window.setTimeout(() => {
+    window.URL.revokeObjectURL(url);
+    anchor.remove();
+  }, 1000);
 }
 
 /**

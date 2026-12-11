@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, Save, ShieldAlert } from 'lucide-react';
@@ -81,6 +81,11 @@ export default function EditHkiPage() {
       proposal_id: null,
       pegawai_id: null,
     },
+  });
+
+  const watchedSdgFields = useWatch({
+    control,
+    name: ['judul', 'jenis_luaran', 'penerbit_lembaga', 'keterangan'],
   });
 
   useEffect(() => {
@@ -350,7 +355,7 @@ export default function EditHkiPage() {
                 <SdgGoalSelector
                   value={sdgGoals}
                   onChange={setSdgGoals}
-                  suggestionTexts={[item.judul || item.judul_hki, item.jenis_luaran, item.penerbit_lembaga, item.keterangan]}
+                  suggestionTexts={watchedSdgFields}
                 />
               </div>
             </div>

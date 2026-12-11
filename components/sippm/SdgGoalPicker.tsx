@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Globe, Sparkles, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { sippmService } from '@/services/sippm.service';
 import {
@@ -105,7 +106,15 @@ export function SdgGoalSelector({
     const suggested = suggestInitialSdgsFromText(...suggestionTexts);
     if (suggested.length > 0) {
       onChange(suggested);
+      toast.success(
+        `Terdeteksi ${suggested.length} SDG awal: ${suggested.map((n) => `SDG ${n}`).join(', ')}`
+      );
+      return;
     }
+
+    toast('Kata kunci belum cocok dengan aturan deteksi otomatis. Silakan pilih SDG secara manual.', {
+      icon: 'ℹ️',
+    });
   };
 
   return (

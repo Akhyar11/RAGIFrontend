@@ -1,8 +1,8 @@
 import { exportToExcel } from '@/lib/excel';
 
-export async function fetchAllPaginated<T = any>(
-  fetcher: (params: Record<string, any>) => Promise<any>,
-  baseParams: Record<string, any> = {},
+export async function fetchAllPaginated<T = Record<string, unknown>>(
+  fetcher: (params: Record<string, unknown>) => Promise<unknown>,
+  baseParams: Record<string, unknown> = {},
   maxPages = 25
 ): Promise<T[]> {
   const allRows: T[] = [];
@@ -10,12 +10,15 @@ export async function fetchAllPaginated<T = any>(
   let lastPage = 1;
 
   do {
-    const res: any = await fetcher({
+    const res = (await fetcher({
       ...baseParams,
       page,
       per_page: 100,
       limit: 100,
-    });
+    })) as {
+      data?: T[] | { data?: T[]; meta?: { last_page?: number }; last_page?: number };
+      meta?: { last_page?: number };
+    };
 
     const payload = res?.data;
     const rows: T[] = Array.isArray(payload)
@@ -23,12 +26,12 @@ export async function fetchAllPaginated<T = any>(
       : Array.isArray(payload?.data)
         ? payload.data
         : Array.isArray(res)
-          ? res
+          ? (res as unknown as T[])
           : [];
 
     allRows.push(...rows);
 
-    const meta = res?.meta || payload?.meta || (payload && !Array.isArray(payload) ? payload : null);
+    const meta = res?.meta || (!Array.isArray(payload) ? payload?.meta || payload : null);
     lastPage = Number(meta?.last_page || 1);
     page += 1;
   } while (page <= lastPage && page <= maxPages);
@@ -39,12 +42,14 @@ export async function fetchAllPaginated<T = any>(
 export async function exportSippmExcel(
   filenamePrefix: string,
   sheetName: string,
-  rows: Record<string, any>[]
+  rows: Record<string, unknown>[]
 ): Promise<void> {
   const dateTag = new Date().toISOString().slice(0, 10);
-  await exportToExcel(`${filenamePrefix}_${dateTag}.xlsx`, [
+  const safeFilePrefix = filenamePrefix.replace(/[\\/?*[\]:]+/g, '-');
+  const safeSheetName = sheetName.replace(/[\\/?*[\]:]/g, '-').trim().slice(0, 31) || 'Data';
+  await exportToExcel(`${safeFilePrefix}_${dateTag}.xlsx`, [
     {
-      name: sheetName,
+      name: safeSheetName,
       data: rows,
     },
   ]);

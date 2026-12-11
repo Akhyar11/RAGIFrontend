@@ -6,6 +6,9 @@ export interface IamApiIntegration {
   http_method: string;
   description: string | null;
   expected_schema: Record<string, any> | null;
+  /** Prompt serah-terima untuk tim sistem sumber (diisi seeder); null bila belum ada. */
+  source_prompt?: string | null;
+  display_module?: string | null;
   source_type: 'pddikti' | 'custom_api' | 'sister';
   supported_sources: Array<'pddikti' | 'custom_api' | 'sister'>;
   source_schemas: Partial<Record<'pddikti' | 'custom_api' | 'sister', Record<string, unknown>>>;
@@ -47,7 +50,36 @@ export interface TestApiIntegrationResult {
   headers: Record<string, any>;
   response_sample: any;
   expected_schema: any;
+  field_check?: FieldCheckResult | null;
 }
+
+export interface FieldCheckResult {
+  status: 'cocok' | 'sebagian' | 'tidak_cocok' | 'tidak_ada_data';
+  rows_checked: number;
+  expected_fields: string[];
+  required_fields: string[];
+  matched_fields: string[];
+  missing_required: string[];
+  missing_optional: string[];
+  extra_fields: string[];
+  type_mismatches: { field: string; expected: string; actual: string }[];
+  message: string;
+}
+
+/** Label & warna badge status kecocokan field (closed-set dari backend ApiIntegrationFieldChecker). */
+export const FIELD_CHECK_STATUS_LABELS: Record<FieldCheckResult['status'], string> = {
+  cocok: 'Cocok',
+  sebagian: 'Sebagian Cocok',
+  tidak_cocok: 'Tidak Cocok',
+  tidak_ada_data: 'Belum Ada Data',
+};
+
+export const FIELD_CHECK_STATUS_VARIANTS: Record<FieldCheckResult['status'], 'success' | 'warning' | 'danger' | 'gray'> = {
+  cocok: 'success',
+  sebagian: 'warning',
+  tidak_cocok: 'danger',
+  tidak_ada_data: 'gray',
+};
 
 export interface ApiIntegrationSyncResult {
   preview?: boolean;

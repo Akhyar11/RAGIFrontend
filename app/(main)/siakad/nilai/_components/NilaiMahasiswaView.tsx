@@ -1,14 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Award, BookOpen, Download, GraduationCap, TrendingUp } from 'lucide-react';
+import { Award, BookOpen, Check, Download, Filter, GraduationCap, RotateCcw, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Drawer } from '@/components/ui/Drawer';
+import { Select } from '@/components/ui/Select';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { siakadService } from '@/services/siakad.service';
+
+/** Sentinel filter "semua semester" (bukan entitas master). */
+const SEMESTER_ALL = 'all';
 
 interface TranskripItem {
   semester_label?: string;
@@ -83,6 +88,9 @@ export function NilaiMahasiswaView() {
   const [ringkasan, setRingkasan] = useState<TranskripRingkasan>({});
   const [isLoading, setIsLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [semesterFilter, setSemesterFilter] = useState<string>(SEMESTER_ALL); // filter yang diterapkan
+  const [draftSemester, setDraftSemester] = useState<string>(SEMESTER_ALL); // pilihan di dalam drawer
+  const [showFilter, setShowFilter] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -137,6 +145,18 @@ export function NilaiMahasiswaView() {
       .sort((a, b) => a.semester - b.semester);
   }, [items]);
 
+  const semesterOptions = useMemo(
+    () => [
+      { value: SEMESTER_ALL, label: 'Semua Semester' },
+      ...groups.map((g) => ({ value: g.key, label: `${g.semester !== 999 ? `Semester ${g.semester} • ` : ''}${g.label}` })),
+    ],
+    [groups],
+  );
+  const visibleGroups = useMemo(
+    () => (semesterFilter === SEMESTER_ALL ? groups : groups.filter((g) => g.key === semesterFilter)),
+    [groups, semesterFilter],
+  );
+
   const stat = [
     { label: 'IPK', value: Number(ringkasan.ipk ?? 0).toFixed(2), icon: <TrendingUp size={18} />, hint: ringkasan.predikat || '' },
     { label: 'Total SKS', value: String(ringkasan.total_sks ?? 0), icon: <BookOpen size={18} />, hint: 'SKS ditempuh' },
@@ -151,9 +171,21 @@ export function NilaiMahasiswaView() {
         description="Riwayat nilai per semester beserta IPS dan IPK Anda."
         breadcrumbs={[{ label: 'SIAKAD', href: '/siakad' }, { label: 'Nilai' }]}
         action={
-          <Button variant="primary" icon={<Download size={16} />} onClick={handleDownloadTranskrip} loading={downloading}>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<Filter size={16} />}
+              onClick={() => {
+                setDraftSemester(semesterFilter);
+                setShowFilter(true);
+              }}
+            >
+              Filter
+            </Button>
+            <Button variant="primary" icon={<Download size={16} />} onClick={handleDownloadTranskrip} loading={downloading}>
             Download Transkrip
-          </Button>
+            </Button>
+          </div>
         }
       />
 
@@ -179,7 +211,7 @@ export function NilaiMahasiswaView() {
         </Card>
       )}
 
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <Card key={group.key}>
           <CardHeader className="p-4 flex flex-row items-center justify-between border-b border-slate-200">
             <div>
@@ -196,6 +228,49 @@ export function NilaiMahasiswaView() {
           </CardBody>
         </Card>
       ))}
+      <Drawer
+        position="right"
+        open={showFilter}
+        onClose={() => setShowFilter(false)}
+        title="Filter Nilai"
+        width="400px"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <Button
+              variant="outline"
+              className="w-1/2"
+              icon={<RotateCcw size={16} />}
+              onClick={() => {
+                setDraftSemester(SEMESTER_ALL);
+                setSemesterFilter(SEMESTER_ALL);
+                setShowFilter(false);
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              variant="primary"
+              className="w-1/2 font-bold"
+              icon={<Check size={16} />}
+              onClick={() => {
+                setSemesterFilter(draftSemester);
+                setShowFilter(false);
+              }}
+            >
+              Terapkan
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label="Semester"
+            options={semesterOptions}
+            value={draftSemester}
+            onChange={(v) => setDraftSemester(v || SEMESTER_ALL)}
+          />
+        </div>
+      </Drawer>
     </div>
   );
 }

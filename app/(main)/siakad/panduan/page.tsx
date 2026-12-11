@@ -220,7 +220,6 @@ const GUIDES: GuideSection[] = [
     steps: [
       'Pemantauan OBE (/siakad/obe): ringkasan CPL, audit kesiapan MK, RPS — untuk Kaprodi & BAAK.',
       'CPL & Kurikulum (/siakad/obe/cpl): rumuskan CPL, matriks CPL↔MK, Profil Lulusan, Bahan Kajian.',
-      'CPMK (/siakad/obe/cpmk): petakan CPMK per MK hingga total bobot 100% — untuk dosen & kaprodi.',
       'RPS (/siakad/obe/rps): dosen menyusun RPS 16 minggu, Kaprodi memverifikasi (Setujui/Minta Revisi).',
       'Ketertiban Dosen (/siakad/obe/kepatuhan): pantau dosen yang terlambat input nilai — untuk Kaprodi & BAAK.',
       'Alur wajib sebelum nilai dibuka: RPS terisi → bobot 100% → input nilai → publikasi Final.',

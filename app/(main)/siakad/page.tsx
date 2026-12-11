@@ -203,7 +203,7 @@ export default function SiakadDashboardPage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <StatusBadge active={true} />
                 <Badge variant="blue">
-                  Semester: {krs?.tahun_akademik?.nama || '2026/2027 Ganjil'}
+                  Semester: {krs?.tahun_akademik?.nama || '-'}
                 </Badge>
                 {isTransfer && (
                   <Badge variant="amber">
@@ -216,14 +216,14 @@ export default function SiakadDashboardPage() {
               </div>
 
               <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white mt-1">
-                {mhs?.nama_lengkap || user?.username || 'Ahmad Fadillah'}
+                {mhs?.nama_lengkap || user?.name || user?.username || '-'}
               </h2>
               <p className="text-xs text-slate-300 font-mono">
-                NIM: {mhs?.nim || user?.username || '2301001001'} • Program Studi {mhs?.program_studi?.nama || 'Teknik Informatika (S1)'} • Angkatan {mhs?.angkatan || 2026}
+                NIM: {mhs?.nim || '-'} • Program Studi {mhs?.program_studi?.nama || '-'} • Angkatan {mhs?.angkatan || '-'}
               </p>
               <p className="text-xs text-slate-300 flex items-center gap-1.5 font-medium pt-1">
                 <UserCheck size={14} className="text-primary-400" />
-                Dosen Pembimbing Akademik (PA): <strong className="text-white">{mhs?.dosen_wali?.nama_lengkap || 'Dr. Budi Utomo, M.Kom'}</strong>
+                Dosen Pembimbing Akademik (PA): <strong className="text-white">{mhs?.dosen_wali?.nama_lengkap || 'Belum ditetapkan'}</strong>
               </p>
             </div>
 
@@ -236,8 +236,12 @@ export default function SiakadDashboardPage() {
               <div className="h-8 w-px bg-white/20" />
               <div className="text-center px-1">
                 <span className="text-2xs text-slate-300 block font-semibold">Status SPP</span>
-                {krs?.locked_by_keuangan ? (
-                  <Badge variant="rose" className="mt-1 font-bold">Belum Lunas</Badge>
+                {studentData?.keuangan_status?.has_unpaid_bills ? (
+                  studentData.keuangan_status.has_approved_dispensasi ? (
+                    <Badge variant="amber" className="mt-1 font-bold">Dispensasi</Badge>
+                  ) : (
+                    <Badge variant="rose" className="mt-1 font-bold">Belum Lunas</Badge>
+                  )
                 ) : (
                   <Badge variant="green" className="mt-1 font-bold">Lunas (SIKEU)</Badge>
                 )}
@@ -315,7 +319,7 @@ export default function SiakadDashboardPage() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="text-2xl font-bold text-slate-900 font-mono">{krs?.total_sks_diambil || 0} SKS</div>
-                  <div className="text-xs text-slate-500 font-medium">Maksimal Beban: 24 SKS</div>
+                  <div className="text-xs text-slate-500 font-medium">Maksimal Beban: {studentData?.max_sks ?? '-'} SKS</div>
                 </div>
               </div>
 
@@ -331,7 +335,7 @@ export default function SiakadDashboardPage() {
                 <div className="flex flex-col gap-1">
                   <div className="text-2xl font-bold text-slate-900 font-mono">{akademik.total_sks_lulus || 0} SKS</div>
                   <div className="text-xs text-emerald-600 font-semibold">
-                    {isTransfer ? 'Termasuk SKS Penyetaraan' : 'Target: 144 SKS Kelulusan'}
+                    {isTransfer ? 'Termasuk SKS Penyetaraan' : (studentData?.target_sks_lulus ? `Target: ${studentData.target_sks_lulus} SKS Kelulusan` : 'Target SKS belum ditetapkan')}
                   </div>
                 </div>
               </div>
@@ -349,7 +353,7 @@ export default function SiakadDashboardPage() {
           const ipkNum = parseFloat(akademik.ipk) || 0;
           const ipsNum = parseFloat(akademik.ips) || 0;
           const sksLulus = Number(akademik.total_sks_lulus || 0);
-          const targetSks = 144;
+          const targetSks = Number(studentData?.target_sks_lulus) || 0;
           return (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="card p-5 space-y-3">
@@ -357,10 +361,10 @@ export default function SiakadDashboardPage() {
                 <Donut
                   segments={[
                     { value: sksLulus, color: '#10b981', label: 'SKS lulus' },
-                    { value: Math.max(0, targetSks - sksLulus), color: '#e2e8f0', label: 'Sisa target' },
+                    ...(targetSks > 0 ? [{ value: Math.max(0, targetSks - sksLulus), color: '#e2e8f0', label: 'Sisa target' }] : []),
                   ]}
                   centerTop={`${sksLulus}`}
-                  centerBottom={`/ ${targetSks} SKS`}
+                  centerBottom={targetSks > 0 ? `/ ${targetSks} SKS` : 'SKS'}
                 />
               </div>
               <div className="card p-5 space-y-4">
@@ -458,11 +462,11 @@ export default function SiakadDashboardPage() {
                       </td>
                       <td className="py-3 px-3">
                         <Badge variant="blue" className="inline-flex items-center gap-1">
-                          <MapPin size={10} /> {detail.kelas?.ruangan?.nama || 'Ruang Kuliah'}
+                          <MapPin size={10} /> {detail.kelas?.ruangan?.nama || '-'}
                         </Badge>
                       </td>
                       <td className="py-3 px-3 text-slate-700 font-medium">
-                        {detail.kelas?.dosen_pengampu?.[0]?.dosen?.nama_lengkap || 'Dosen Pengampu'}
+                        {detail.kelas?.dosen_pengampu?.[0]?.dosen?.nama_lengkap || '-'}
                       </td>
                     </tr>
                   ))

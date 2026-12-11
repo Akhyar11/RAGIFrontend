@@ -13,6 +13,8 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { adminService } from '@/services/admin.service';
 import { moduleService } from '@/services/module.service';
+import { darkenHex, hexToRgba } from '@/lib/theme';
+import { FIELD_CHECK_STATUS_LABELS, FIELD_CHECK_STATUS_VARIANTS } from '@/types/api-integration.types';
 import type {
   IamApiIntegration,
   UpdateApiIntegrationPayload,
@@ -156,6 +158,7 @@ export default function ApiSettingsPage() {
   const canManage = hasPermission('iam.api_integration.manage');
 
   const [items, setItems] = useState<IamApiIntegration[]>([]);
+  const [moduleColors, setModuleColors] = useState<Record<string, string>>({});
   const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
   const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(15);
@@ -244,6 +247,20 @@ export default function ApiSettingsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Warna badge modul mengikuti Master Modul (primary_color per kode modul).
+  useEffect(() => {
+    moduleService
+      .getModuleThemes()
+      .then((mods) => {
+        const map: Record<string, string> = {};
+        mods.forEach((m) => {
+          if (m.primary_color) map[m.code.toLowerCase()] = m.primary_color;
+        });
+        setModuleColors(map);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const loadModuleOptions = useCallback(async (searchQuery: string) => {
     try {
@@ -431,6 +448,11 @@ Ketentuan:
       prompt = `Kontrak Data Integrasi API (${item.name}):\n${JSON.stringify(item.expected_schema, null, 2)}`;
     }
 
+    // Prompt milik sistem (seeder, kolom source_prompt) selalu diutamakan atas template bawaan di atas.
+    if (item.source_prompt) {
+      prompt = item.source_prompt;
+    }
+
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard tidak didukung oleh browser ini.');
@@ -545,9 +567,27 @@ Ketentuan:
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
               <span className="font-bold text-gray-900 text-xs">{row.name}</span>
-              <span className="px-2 py-0.5 text-2xs font-mono font-bold uppercase rounded bg-gray-100 text-gray-800 border border-gray-300">
-                {row.module}
-              </span>
+              {(() => {
+                // Kode badge datang dari backend (display_module, mis. integrasi OBE); selain itu modul induk.
+                const code = String(row.display_module || row.module || '').toLowerCase();
+                const color = moduleColors[code];
+                return (
+                  <Badge
+                    className="font-mono uppercase"
+                    style={
+                      color
+                        ? {
+                            backgroundColor: hexToRgba(color, 0.12),
+                            color: darkenHex(color, 0.25),
+                            borderColor: hexToRgba(color, 0.4),
+                          }
+                        : undefined
+                    }
+                  >
+                    {code}
+                  </Badge>
+                );
+              })()}
             </div>
             <span className="text-2xs text-gray-600 font-mono mt-0.5 font-medium">{row.key}</span>
           </div>
@@ -1130,6 +1170,35 @@ Ketentuan:
                     Durasi: <span className="font-mono font-bold">{testResult.duration_ms}ms</span>
                   </div>
                 </div>
+
+                {testResult.field_check && (
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">Kecocokan Field dengan Kontrak</span>
+                      <Badge variant={FIELD_CHECK_STATUS_VARIANTS[testResult.field_check.status]}>
+                        {FIELD_CHECK_STATUS_LABELS[testResult.field_check.status]}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400">{testResult.field_check.message}</p>
+                    {testResult.field_check.missing_required.length > 0 && (
+                      <p><span className="font-semibold text-red-600">Wajib belum dikirim:</span> <span className="font-mono">{testResult.field_check.missing_required.join(', ')}</span></p>
+                    )}
+                    {testResult.field_check.missing_optional.length > 0 && (
+                      <p><span className="font-semibold text-amber-600">Opsional belum dikirim:</span> <span className="font-mono">{testResult.field_check.missing_optional.join(', ')}</span></p>
+                    )}
+                    {testResult.field_check.type_mismatches.length > 0 && (
+                      <p><span className="font-semibold text-amber-600">Tipe tidak sesuai:</span>{' '}
+                        <span className="font-mono">{testResult.field_check.type_mismatches.map((m) => `${m.field} (harus ${m.expected}, dikirim ${m.actual})`).join(', ')}</span>
+                      </p>
+                    )}
+                    {testResult.field_check.extra_fields.length > 0 && (
+                      <p><span className="font-semibold text-slate-500">Field tambahan di luar kontrak:</span> <span className="font-mono">{testResult.field_check.extra_fields.join(', ')}</span></p>
+                    )}
+                    {testResult.field_check.matched_fields.length > 0 && (
+                      <p><span className="font-semibold text-emerald-600">Cocok:</span> <span className="font-mono">{testResult.field_check.matched_fields.join(', ')}</span></p>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">

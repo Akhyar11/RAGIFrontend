@@ -62,6 +62,21 @@ const changePasswordSchema = z
 
 type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
+// Schema edit profil
+const profileSchema = z.object({
+  name: z.string().trim().min(1, 'Nama lengkap wajib diisi').max(150, 'Nama lengkap maksimal 150 karakter'),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username minimal 3 karakter')
+    .max(60, 'Username maksimal 60 karakter')
+    .regex(/^[A-Za-z0-9._-]+$/, 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip'),
+  email: z.string().trim().min(1, 'Email wajib diisi').email('Format email tidak valid').max(191, 'Email maksimal 191 karakter'),
+  phone: z.string().trim().max(30, 'Nomor telepon maksimal 30 karakter').optional(),
+});
+
+type ProfileValues = z.infer<typeof profileSchema>;
+
 const payoutSchema = z.object({
   keterangan: z.string().max(255, 'Keterangan maksimal 255 karakter').optional(),
   nama_bank: z.string().min(1, 'Nama bank wajib diisi').max(100, 'Nama bank maksimal 100 karakter'),
@@ -259,6 +274,48 @@ export default function ProfilePage() {
       : '';
 
   const isMahasiswa = hasRole('mahasiswa');
+
+  const {
+    register: registerProfile,
+    handleSubmit: handleProfileSubmit,
+    reset: resetProfile,
+    setError: setProfileError,
+    formState: { errors: profileErrors, isSubmitting: savingProfile },
+  } = useForm<ProfileValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: '', username: '', email: '', phone: '' },
+  });
+
+  // Sinkronkan form saat data profil dimuat/berubah dari server
+  useEffect(() => {
+    if (!activeUser) return;
+    resetProfile({
+      name: activeUser.name || activeUser.nama_lengkap || '',
+      username: activeUser.username || '',
+      email: activeUser.email || '',
+      phone: activeUser.phone || '',
+    });
+  }, [activeUser?.id, activeUser?.name, activeUser?.username, activeUser?.email, activeUser?.phone, resetProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSaveProfile = async (values: ProfileValues) => {
+    try {
+      const res = await authService.updateProfile({ ...values, phone: values.phone || null });
+      const updated = res?.data as User | undefined;
+      if (updated) {
+        setProfileData(updated);
+        setUser(updated);
+      }
+      toast.success('Profil berhasil diperbarui!');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
+      const fieldErrors = err?.response?.data?.errors;
+      if (fieldErrors) {
+        Object.entries(fieldErrors).forEach(([k, v]) => setProfileError(k as keyof ProfileValues, { message: v[0] }));
+      }
+      toast.error(err?.response?.data?.message || 'Gagal memperbarui profil.');
+    }
+  };
+
 
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -462,26 +519,27 @@ export default function ProfilePage() {
             <div className="card-body flex flex-col gap-4">
               <Input
                 label="Nama Lengkap"
-                value={fullName}
-                disabled
+                {...registerProfile('name')}
                 prefixIcon={<UserIcon size={16} />}
-                hint="Nama lengkap akun resmi pengguna di SSO"
+                hint="Nama lengkap akun pengguna di SSO"
+                error={profileErrors.name?.message}
               />
 
               <Input
                 label="Username"
-                value={displayUser.username}
-                disabled
+                {...registerProfile('username')}
                 prefixIcon={<UserIcon size={16} />}
-                hint="Username dikelola oleh Sistem Kepegawaian/Akademik"
+                hint="Huruf, angka, titik, garis bawah, dan strip (min. 3 karakter)"
+                error={profileErrors.username?.message}
               />
 
               <Input
                 label="Email Resmi Kampus"
-                value={displayUser.email}
-                disabled
+                type="email"
+                {...registerProfile('email')}
                 prefixIcon={<Mail size={16} />}
-                hint="Alamat email terdaftar di SSO"
+                hint="Mengubah email akan mengharuskan verifikasi ulang"
+                error={profileErrors.email?.message}
               />
 
               {/* Input Kode Referal Unik yang Rapi & Sejajar */}
@@ -509,7 +567,8 @@ export default function ProfilePage() {
 
               <Input
                 label="Nomor Telepon / WhatsApp"
-                defaultValue={displayUser.phone || '081234567890'}
+                {...registerProfile('phone')}
+                error={profileErrors.phone?.message}
                 prefixIcon={<Phone size={16} />}
               />
 
@@ -521,7 +580,7 @@ export default function ProfilePage() {
               />
 
               <div className="mt-2">
-                <Button variant="primary" icon={<Save size={16} />} onClick={() => toast.success('Data telepon berhasil disimpan!')}>
+                <Button variant="primary" icon={<Save size={16} />} loading={savingProfile} onClick={handleProfileSubmit(handleSaveProfile)}>
                   Simpan Perubahan
                 </Button>
               </div>

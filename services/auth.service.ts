@@ -6,6 +6,7 @@ import type {
   ResetPasswordRequest,
   MfaVerifyRequest,
   ChangePasswordRequest,
+  UpdateProfileRequest,
   User,
 } from '@/types/auth.types';
 import type { ApiResponse } from '@/types/api.types';
@@ -118,6 +119,15 @@ export const authService = {
    */
   disableMfa: async (payload: { password: string }): Promise<ApiResponse<null>> => {
     const { data } = await apiClient.post<ApiResponse<null>>('/auth/mfa/disable', payload);
+    return data;
+  },
+
+  /**
+   * PUT /auth/profile
+   * Perbarui nama lengkap, username, email, dan telepon user yang login
+   */
+  updateProfile: async (payload: UpdateProfileRequest): Promise<ApiResponse<User>> => {
+    const { data } = await apiClient.put<ApiResponse<User>>('/auth/profile', payload);
     return data;
   },
 

@@ -208,6 +208,13 @@ export interface MfaVerifyRequest {
   user_id: number;
 }
 
+export interface UpdateProfileRequest {
+  name: string;
+  username: string;
+  email: string;
+  phone?: string | null;
+}
+
 export interface ChangePasswordRequest {
   current_password: string;
   password: string;

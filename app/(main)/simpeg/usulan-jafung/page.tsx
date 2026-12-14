@@ -21,10 +21,22 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function JabatanAkademikDosenPage() {
-  const { isAdmin, hasPermission } = useAuth();
-  const canAccess = isAdmin || hasPermission('simpeg.usulan_jafung.verify') || hasPermission('simpeg.usulan_jafung.manage');
-  const canRead = hasPermission('simpeg.usulan_jafung.read') || hasPermission('simpeg.usulan_jafung.request') || hasPermission('simpeg.usulan_jafung.verify');
-  const canCreate = hasPermission('simpeg.usulan_jafung.create') || hasPermission('simpeg.usulan_jafung.request');
+  const { isAdmin, isAdminSimpeg, hasPermission } = useAuth();
+  const canAccess =
+    isAdmin ||
+    isAdminSimpeg ||
+    hasPermission('simpeg.usulan_jafung.verify') ||
+    hasPermission('simpeg.usulan_jafung.manage') ||
+    hasPermission('simpeg.usulan_jafung.update') ||
+    hasPermission('simpeg.pegawai.manage');
+  const canRead =
+    canAccess ||
+    hasPermission('simpeg.usulan_jafung.read') ||
+    hasPermission('simpeg.usulan_jafung.request');
+  const canCreate =
+    canAccess ||
+    hasPermission('simpeg.usulan_jafung.create') ||
+    hasPermission('simpeg.usulan_jafung.request');
   const canDelete = hasPermission('simpeg.usulan_jafung.delete') || canAccess;
 
   const [loading, setLoading] = useState(true);

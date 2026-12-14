@@ -21,7 +21,13 @@ import type { Pegawai, UnitKerja } from '@/types/simpeg.types';
 import { useAuth } from '@/hooks/useAuth';
 
 const pegawaiSchema = z.object({
-  nama_lengkap: z.string().optional(),
+  nama_lengkap: z
+    .string()
+    .min(2, 'Nama lengkap minimal 2 karakter')
+    .max(255, 'Nama lengkap maksimal 255 karakter')
+    .refine((val) => val === val.toUpperCase(), {
+      message: 'Nama lengkap harus menggunakan huruf KAPITAL semua',
+    }),
   gelar_depan: z.string().optional().nullable(),
   gelar_belakang: z.string().optional().nullable(),
   nidn: z.string().optional().nullable(),
@@ -229,7 +235,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
             sister_id_sdm: peg.sister_id_sdm || '',
             nip: peg.nip || '',
             nik: peg.nik || '',
-            nama_lengkap: peg.nama_lengkap || '',
+            nama_lengkap: canManage ? (peg.nama_lengkap || '') : (peg.nama_lengkap || '').toUpperCase(),
             gelar_depan: peg.gelar_depan || '',
             gelar_belakang: peg.gelar_belakang || '',
             tanggal_masuk: peg.tanggal_masuk ? peg.tanggal_masuk.slice(0, 10) : '',
@@ -284,8 +290,12 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
       let payload: Record<string, unknown>;
 
       if (!canManage) {
-        // Pegawai Mandiri: HANYA perbarui data kontak, rekening bank, dan data personal dasar
+        // Pegawai Mandiri: perbarui nama (KAPITAL), gelar, tanggal masuk, kontak, rekening bank, dan biodata dasar
         payload = {
+          nama_lengkap: values.nama_lengkap.trim().toUpperCase(),
+          gelar_depan: values.gelar_depan || null,
+          gelar_belakang: values.gelar_belakang || null,
+          tanggal_masuk: values.tanggal_masuk || null,
           tempat_lahir: values.tempat_lahir || null,
           tanggal_lahir: values.tanggal_lahir || null,
           jenis_kelamin: values.jenis_kelamin,
@@ -389,7 +399,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
               </div>
               <div className="text-xs text-amber-900 leading-relaxed">
                 <p className="font-bold text-sm">Mode Pembaruan Mandiri Pegawai</p>
-                <p>Data identitas institusional resmi (NIP, NIDN, Unit Kerja, Jabatan Fungsional, Status Kepegawaian, Peran SSO, dan Jadwal Shift) dikunci dan dikelola terpusat oleh <strong>Bagian Kepegawaian / SDM</strong>. Anda dapat memperbarui data kontak pribadi, rekening bank penerimaan gaji, dan alamat domisili di bawah ini.</p>
+                <p>Data identitas &amp; penugasan institusional (NIP, NIDN, NUPTK, ID SISTER, NIK, Unit Kerja, Jabatan Fungsional, Status Kepegawaian, Peran SSO, dan Jadwal Shift) dikelola terpusat oleh <strong>Bagian Kepegawaian / SDM</strong>. Anda dapat memperbarui Nama Lengkap (wajib huruf KAPITAL), Gelar, Tanggal Masuk, kontak pribadi, rekening gaji, dan biodata domisili di bawah ini.</p>
               </div>
             </div>
           )}
@@ -400,24 +410,33 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
               <Input
                 label="Gelar Depan (Opsional)"
                 placeholder="Contoh: Dr., Prof."
-                disabled={!canManage}
                 error={errors.gelar_depan?.message}
                 {...register('gelar_depan')}
               />
 
-              <Input
-                label="Nama Lengkap"
-                required={canManage}
-                disabled={!canManage}
-                placeholder="Contoh: Wasis Utama"
-                error={errors.nama_lengkap?.message}
-                {...register('nama_lengkap')}
+              <Controller
+                name="nama_lengkap"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    label="Nama Lengkap (Wajib Huruf KAPITAL)"
+                    required
+                    placeholder="Contoh: WASIS UTAMA"
+                    hint="Nama lengkap otomatis diformat menggunakan huruf KAPITAL semua."
+                    className="uppercase"
+                    error={errors.nama_lengkap?.message}
+                    value={field.value || ''}
+                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                )}
               />
 
               <Input
                 label="Gelar Belakang (Opsional)"
                 placeholder="Contoh: M.Kom., Ph.D."
-                disabled={!canManage}
                 error={errors.gelar_belakang?.message}
                 {...register('gelar_belakang')}
               />
@@ -457,7 +476,6 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
               <Input
                 type="date"
                 label="Tanggal Masuk"
-                disabled={!canManage}
                 error={errors.tanggal_masuk?.message}
                 {...register('tanggal_masuk')}
               />

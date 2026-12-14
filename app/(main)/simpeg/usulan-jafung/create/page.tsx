@@ -31,10 +31,19 @@ type JadCreateFormValues = z.infer<typeof jadCreateSchema>;
 
 export default function CreateUsulanJafungPage() {
   const router = useRouter();
-  const { isAdmin, hasPermission } = useAuth();
+  const { isAdmin, isAdminSimpeg, is_loading, hasPermission } = useAuth();
 
-  const canAccess = isAdmin || hasPermission('simpeg.usulan_jafung.verify') || hasPermission('simpeg.usulan_jafung.manage');
-  const canCreate = hasPermission('simpeg.usulan_jafung.create') || hasPermission('simpeg.usulan_jafung.request');
+  const canAccess =
+    isAdmin ||
+    isAdminSimpeg ||
+    hasPermission('simpeg.usulan_jafung.verify') ||
+    hasPermission('simpeg.usulan_jafung.manage') ||
+    hasPermission('simpeg.usulan_jafung.update') ||
+    hasPermission('simpeg.pegawai.manage');
+  const canCreate =
+    canAccess ||
+    hasPermission('simpeg.usulan_jafung.create') ||
+    hasPermission('simpeg.usulan_jafung.request');
 
   const [jafungList, setJafungList] = useState<JabatanFungsionalAkademik[]>([]);
   const [loadingMaster, setLoadingMaster] = useState(true);
@@ -49,7 +58,6 @@ export default function CreateUsulanJafungPage() {
     handleSubmit,
     control,
     setValue,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<JadCreateFormValues>({
     resolver: zodResolver(jadCreateSchema),
@@ -90,29 +98,42 @@ export default function CreateUsulanJafungPage() {
     }
   };
 
-  // Inisialisasi pegawai (jika dosen mandiri / non-verifier)
+  // Inisialisasi pegawai (hanya jika dosen mandiri / non-admin)
   useEffect(() => {
-    if (!canAccess && canCreate) {
+    if (is_loading || canAccess || !canCreate) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadSelfPegawai = async () => {
       setIsCheckingPegawai(true);
-      simpegService
-        .getPegawaiMe()
-        .then((resMe) => {
-          if (resMe.data) {
-            const me = resMe.data;
-            setSelectedPegawai(me);
-            setValue('pegawai_id', String(me.id), { shouldValidate: true });
-            fetchRecordedJafungIds(me.id);
-          }
-        })
-        .catch((err) => {
+      try {
+        const resMe = await simpegService.getPegawaiMe();
+        if (!cancelled && resMe.data) {
+          const me = resMe.data;
+          setSelectedPegawai(me);
+          setValue('pegawai_id', String(me.id), { shouldValidate: true });
+          await fetchRecordedJafungIds(me.id);
+        }
+      } catch (err) {
+        if (!cancelled) {
           console.error('Gagal mengambil data profil pegawai', err);
           toast.error('Akun Anda belum terhubung dengan data Pegawai.');
-        })
-        .finally(() => {
+        }
+      } finally {
+        if (!cancelled) {
           setIsCheckingPegawai(false);
-        });
-    }
-  }, [canAccess, canCreate, setValue]);
+        }
+      }
+    };
+
+    void loadSelfPegawai();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [is_loading, canAccess, canCreate, setValue]);
 
   // Server-side async loader untuk memilih dosen
   const loadDosenOptions = useCallback(async (inputValue: string) => {

@@ -12,19 +12,13 @@ import {
   AlertTriangle,
   Trash2,
   Calendar,
-  RefreshCw,
   Eye,
-  Check,
-  UserX,
   Clock,
   Layers,
   SlidersHorizontal,
-  Pencil,
   RotateCcw,
   History,
   CalendarDays,
-  FileSpreadsheet,
-  ScanFace,
   Copy,
   UserCheck,
   ShieldAlert,
@@ -33,7 +27,6 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { exportToExcel } from '@/lib/excel';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -73,16 +66,6 @@ const cutoffFormSchema = z.object({
 });
 type CutoffFormValues = z.infer<typeof cutoffFormSchema>;
 
-
-const editLogFormSchema = z.object({
-  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD').optional().nullable(),
-  jam_masuk: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Format jam HH:MM / HH:MM:SS').optional().nullable(),
-  jam_keluar: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Format jam HH:MM / HH:MM:SS').optional().nullable(),
-  status: z.enum(['hadir', 'terlambat', 'menunggu_approval', 'ditolak', 'izin', 'sakit', 'dinas', 'alfa']).optional().nullable(),
-  catatan: z.string().max(1000, 'Catatan maksimal 1000 karakter').optional().nullable(),
-});
-type EditLogFormValues = z.infer<typeof editLogFormSchema>;
-
 const KETERANGAN_OPTIONS = [
   { value: 'izin', label: 'Izin' },
   { value: 'sakit', label: 'Sakit' },
@@ -90,21 +73,10 @@ const KETERANGAN_OPTIONS = [
   { value: 'alfa', label: 'Alpa (Tanpa Keterangan)' },
 ];
 
-const EDIT_STATUS_OPTIONS = [
-  { value: '', label: '-- Biarkan --' },
-  { value: 'hadir', label: 'Hadir' },
-  { value: 'terlambat', label: 'Terlambat' },
-  { value: 'menunggu_approval', label: 'Menunggu Approval' },
-  { value: 'ditolak', label: 'Ditolak' },
-  { value: 'izin', label: 'Izin' },
-  { value: 'sakit', label: 'Sakit' },
-  { value: 'dinas', label: 'Dinas Luar' },
-  { value: 'alfa', label: 'Alpa' },
-];
-
 const RIWAYAT_STATUS_FILTER_OPTIONS = [
   { value: '', label: 'Semua Status' },
   { value: 'hadir', label: 'Hadir (Tepat Waktu)' },
+  { value: 'tidak_absen_masuk', label: 'Tidak Absen Masuk' },
   { value: 'terlambat', label: 'Terlambat' },
   { value: 'menunggu_approval', label: 'Menunggu Approval' },
   { value: 'ditolak', label: 'Ditolak' },
@@ -169,6 +141,7 @@ const SP_MONTH_COLUMNS = [
 // Nilai status bersifat closed-set domain presensi; dideklarasikan terpusat di sini.
 const RIWAYAT_STATUS_META: Record<string, { label: string; variant: 'green' | 'amber' | 'red' | 'blue' | 'purple' }> = {
   hadir: { label: 'Tepat Waktu', variant: 'green' },
+  tidak_absen_masuk: { label: 'Tidak Absen Masuk', variant: 'amber' },
   approved: { label: 'Tepat Waktu', variant: 'green' },
   terlambat: { label: 'Terlambat', variant: 'amber' },
   ditolak: { label: 'Ditolak', variant: 'red' },
@@ -208,7 +181,6 @@ export default function PresensiPage() {
   const router = useRouter();
   const { user, hasPermission, isAdmin } = useAuth();
   const canManage = isAdmin || hasPermission('simpeg.presensi.manage');
-  const canDelete = isAdmin || hasPermission('simpeg.presensi.delete') || hasPermission('simpeg.presensi.manage');
 
   // Active View Tab: 'realtime' | 'bundle' | 'sp_monitoring'
   const [activeTab, setActiveTab] = useState<'realtime' | 'bundle' | 'sp_monitoring' | 'riwayat'>('realtime');
@@ -243,16 +215,9 @@ export default function PresensiPage() {
   const [limit, setLimit] = useState(10);
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
 
-  // Detail / Approval Modal
+  // Detail Modal
   const [selectedLog, setSelectedLog] = useState<any | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [approvingId, setApprovingId] = useState<number | null>(null);
-
-  // ── EDIT / RESET LOG STATE ────────────────────────────────
-  const [editingLog, setEditingLog] = useState<any | null>(null);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [resettingFaceId, setResettingFaceId] = useState<number | null>(null);
 
   // ── TAB 3: RIWAYAT & REKAP BULAN BERJALAN (§3.1–§3.2) ─────
   const nowDate = new Date();
@@ -341,11 +306,6 @@ export default function PresensiPage() {
       date: new Date().toISOString().substring(0, 10),
       unit_kerja_id: 0,
     },
-  });
-
-  const formEdit = useForm<EditLogFormValues>({
-    resolver: zodResolver(editLogFormSchema),
-    defaultValues: { tanggal: '', jam_masuk: '', jam_keluar: '', status: null, catatan: '' },
   });
 
   // ── FETCH HANDLERS ─────────────────────────────────────────
@@ -490,117 +450,6 @@ export default function PresensiPage() {
     }
   }, [activeTab, fetchLogPresensi, fetchBundleList, fetchSpMonitoring, fetchRiwayat, fetchRecap]);
 
-  // ── ACTION HANDLERS: LOG REALTIME ──────────────────────────
-
-  const handleApprovePresensi = async (id: number) => {
-    setApprovingId(id);
-    try {
-      const res = await simpegService.approvePresensi(id);
-      if (res.status === 'success') {
-        toast.success('Presensi berhasil disetujui secara manual');
-        fetchLogPresensi();
-        if (selectedLog && selectedLog.id === id) {
-          setShowDetailModal(false);
-        }
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal menyetujui presensi');
-    } finally {
-      setApprovingId(null);
-    }
-  };
-
-  const handleOpenEditModal = (log: any) => {
-    setEditingLog(log);
-    formEdit.reset({
-      tanggal: log.tanggal ? String(log.tanggal).substring(0, 10) : '',
-      jam_masuk: log.clock_in ? formatJamWIB(log.clock_in) : (log.jam_masuk ? String(log.jam_masuk).substring(0, 5) : ''),
-      jam_keluar: log.clock_out ? formatJamWIB(log.clock_out) : (log.jam_keluar ? String(log.jam_keluar).substring(0, 5) : ''),
-      status: (log.status || log.status_kehadiran || null) as any,
-      catatan: log.notes || log.catatan || '',
-    });
-    setShowEditModal(true);
-  };
-
-  const onSubmitEdit = async (values: EditLogFormValues) => {
-    if (!editingLog) return;
-    setSavingEdit(true);
-    try {
-      const res = await simpegService.updatePresensiLog(editingLog.id, {
-        tanggal: values.tanggal || undefined,
-        jam_masuk: values.jam_masuk || undefined,
-        jam_keluar: values.jam_keluar || undefined,
-        status: values.status || undefined,
-        catatan: values.catatan || undefined,
-      });
-      toast.success(res.message || 'Log presensi berhasil diperbarui');
-      setShowEditModal(false);
-      setShowDetailModal(false);
-      fetchLogPresensi();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Gagal memperbarui log presensi');
-    } finally {
-      setSavingEdit(false);
-    }
-  };
-
-  const handleAskResetClock = (log: any, field: 'in' | 'out') => {
-    const namaPegawai = log.employee?.nama_lengkap || `Pegawai #${log.pegawai_id}`;
-    const isMasuk = field === 'in';
-    setDeleteConfirm({
-      isOpen: true,
-      title: isMasuk ? 'Reset Scan Masuk' : 'Reset Scan Pulang',
-      message: `Reset ${isMasuk ? 'scan masuk' : 'scan pulang'} untuk ${namaPegawai} pada tanggal ${log.tanggal ? String(log.tanggal).substring(0, 10) : '-'}? Scan ${isMasuk ? 'pulang' : 'masuk'} yang tersisa tetap aman.`,
-      isLoading: false,
-      confirmText: 'Reset',
-      onConfirm: async () => {
-        try {
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: true }));
-          await simpegService.updatePresensiLog(log.id, isMasuk ? { reset_clock_in: true } : { reset_clock_out: true });
-          toast.success(isMasuk ? 'Scan masuk berhasil direset.' : 'Scan pulang berhasil direset.');
-          setDeleteConfirm((prev) => ({ ...prev, isOpen: false, isLoading: false }));
-          setShowDetailModal(false);
-          setShowEditModal(false);
-          fetchLogPresensi();
-        } catch (err: any) {
-          toast.error(err.response?.data?.message || 'Gagal mereset log presensi.');
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: false }));
-        }
-      },
-    });
-  };
-
-  const handleAskResetFace = (log: any) => {
-    const pegawaiId = log.pegawai_id || log.employee?.id;
-    const namaPegawai = log.employee?.nama_lengkap || `Pegawai #${pegawaiId || '-'}`;
-    if (!pegawaiId) {
-      toast.error('ID pegawai tidak ditemukan pada log ini.');
-      return;
-    }
-    setDeleteConfirm({
-      isOpen: true,
-      title: 'Reset Wajah Terdaftar',
-      message: `Hapus data wajah terdaftar milik ${namaPegawai}? Pegawai harus mendaftarkan ulang wajahnya via aplikasi presensi mobile. Gunakan bila verifikasi wajah sering gagal.`,
-      isLoading: false,
-      confirmText: 'Reset Wajah',
-      onConfirm: async () => {
-        try {
-          setResettingFaceId(pegawaiId);
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: true }));
-          const res = await simpegService.resetFaceBiometric(pegawaiId);
-          toast.success(res.message || 'Data wajah berhasil direset. Pegawai dapat mendaftar ulang.');
-          setDeleteConfirm((prev) => ({ ...prev, isOpen: false, isLoading: false }));
-          fetchLogPresensi();
-        } catch (err: any) {
-          toast.error(err.response?.data?.message || 'Gagal mereset data wajah.');
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: false }));
-        } finally {
-          setResettingFaceId(null);
-        }
-      },
-    });
-  };
-
   const loadPegawaiOptions = useCallback(async (inputValue: string) => {
     try {
       const res = await simpegService.getPegawaiList({
@@ -708,41 +557,6 @@ export default function PresensiPage() {
     });
   };
 
-  const handleDeleteLog = (log: any) => {
-    const namaPegawai = log.employee?.nama_lengkap || `Pegawai #${log.pegawai_id}`;
-    const tanggalFormatted = log.tanggal
-      ? new Date(log.tanggal).toLocaleDateString('id-ID', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
-      : '-';
-
-    setDeleteConfirm({
-      isOpen: true,
-      title: 'Hapus Log Presensi',
-      message: `Apakah Anda yakin ingin menghapus catatan presensi untuk ${namaPegawai} pada tanggal ${tanggalFormatted}? Tindakan ini tidak dapat dibatalkan.`,
-      isLoading: false,
-      confirmText: 'Hapus',
-      onConfirm: async () => {
-        try {
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: true }));
-          await simpegService.deletePresensiLog(log.id);
-          toast.success('Log presensi berhasil dihapus.');
-          setDeleteConfirm((prev) => ({ ...prev, isOpen: false, isLoading: false }));
-          setShowDetailModal(false);
-          fetchLogPresensi();
-        } catch (err: any) {
-          toast.error(err.response?.data?.message || 'Gagal menghapus log presensi.');
-          setDeleteConfirm((prev) => ({ ...prev, isLoading: false }));
-        }
-      },
-    });
-  };
-
-
-
   // ── TABLE COLUMNS: REALTIME LOG ────────────────────────────
 
   const logColumns: ColumnDef<any>[] = [
@@ -774,15 +588,24 @@ export default function PresensiPage() {
       key: 'status',
       label: 'Status Kehadiran',
       render: (row) => {
-        const st = (row.status || row.status_kehadiran || '').toLowerCase();
+        const rawSt = (row.status || row.status_kehadiran || '').toLowerCase();
+        const hasClockIn = Boolean(row.clock_in || row.jam_masuk);
+        const hasClockOut = Boolean(row.clock_out || row.jam_keluar);
+        const st =
+          rawSt === 'tidak_absen_masuk' ||
+          (!hasClockIn && hasClockOut && (rawSt === 'hadir' || rawSt === 'approved'))
+            ? 'tidak_absen_masuk'
+            : rawSt;
+
         let badgeVariant: 'green' | 'amber' | 'red' | 'blue' | 'purple' = 'green';
-        if (st === 'terlambat') badgeVariant = 'amber';
+        if (st === 'terlambat' || st === 'tidak_absen_masuk') badgeVariant = 'amber';
         else if (st === 'ditolak' || st === 'alfa') badgeVariant = 'red';
         else if (st === 'izin' || st === 'sakit' || st === 'dinas') badgeVariant = 'blue';
         else if (st === 'menunggu_approval') badgeVariant = 'purple';
 
         const statusLabels: Record<string, string> = {
           hadir: 'Hadir Tepat Waktu',
+          tidak_absen_masuk: 'Tidak Absen Masuk',
           approved: 'Hadir (Izin Disetujui)',
           dinas: 'Dinas Luar',
           menunggu_approval: 'Menunggu Approval',
@@ -868,67 +691,20 @@ export default function PresensiPage() {
       key: 'aksi',
       label: 'Aksi',
       align: 'right',
-      render: (row) => {
-        // Scan wajah sukses langsung hadir/terlambat tanpa approval.
-        // Approval hanya untuk menunggu_approval (scan hari libur) & ditolak (gagal berulang).
-        const statusVal = (row.status || row.status_kehadiran || '').toLowerCase();
-        const canApprove =
-          canManage && (statusVal === 'ditolak' || statusVal === 'menunggu_approval');
-        const items: DropdownMenuItem[] = [
-          {
-            label: 'Lihat Rincian',
-            icon: <Eye size={14} />,
-            onClick: () => {
-              setSelectedLog(row);
-              setShowDetailModal(true);
+      render: (row) => (
+        <DropdownMenu
+          items={[
+            {
+              label: 'Lihat Rincian',
+              icon: <Eye size={14} />,
+              onClick: () => {
+                setSelectedLog(row);
+                setShowDetailModal(true);
+              },
             },
-          },
-        ];
-        if (canApprove) {
-          items.push({
-            label: approvingId === row.id ? 'Menyetujui...' : 'Setujui Manual',
-            icon: <Check size={14} />,
-            disabled: approvingId === row.id,
-            onClick: () => handleApprovePresensi(row.id),
-          });
-        }
-        if (canManage) {
-          items.push({
-            label: 'Edit / Koreksi Jam',
-            icon: <Pencil size={14} />,
-            onClick: () => handleOpenEditModal(row),
-          });
-          if (row.clock_in || row.jam_masuk) {
-            items.push({
-              label: 'Reset Scan Masuk',
-              icon: <RotateCcw size={14} />,
-              onClick: () => handleAskResetClock(row, 'in'),
-            });
-          }
-          if (row.clock_out || row.jam_keluar) {
-            items.push({
-              label: 'Reset Scan Pulang',
-              icon: <RotateCcw size={14} />,
-              onClick: () => handleAskResetClock(row, 'out'),
-            });
-          }
-          items.push({
-            label: 'Reset Wajah Terdaftar',
-            icon: <ScanFace size={14} />,
-            disabled: resettingFaceId === (row.pegawai_id || row.employee?.id),
-            onClick: () => handleAskResetFace(row),
-          });
-        }
-        if (canDelete) {
-          items.push({
-            label: 'Hapus Log Presensi',
-            icon: <Trash2 size={14} />,
-            variant: 'danger',
-            onClick: () => handleDeleteLog(row),
-          });
-        }
-        return <DropdownMenu items={items} />;
-      },
+          ]}
+        />
+      ),
     },
   ];
 
@@ -1064,7 +840,14 @@ export default function PresensiPage() {
       key: 'status',
       label: 'Status',
       render: (row) => {
-        const st = String(row.status || row.status_kehadiran || '').toLowerCase();
+        const rawSt = String(row.status || row.status_kehadiran || '').toLowerCase();
+        const hasClockIn = Boolean(row.clock_in || row.jam_masuk);
+        const hasClockOut = Boolean(row.clock_out || row.jam_keluar);
+        const st =
+          rawSt === 'tidak_absen_masuk' ||
+          (!hasClockIn && hasClockOut && (rawSt === 'hadir' || rawSt === 'approved'))
+            ? 'tidak_absen_masuk'
+            : rawSt;
         const meta = RIWAYAT_STATUS_META[st];
         return (
           <div className="space-y-1">
@@ -2053,46 +1836,6 @@ export default function PresensiPage() {
         open={showDetailModal}
         onClose={() => setShowDetailModal(false)}
         title="Detail Log Presensi Pegawai"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setShowDetailModal(false)}>
-              Tutup
-            </Button>
-            {canManage && selectedLog && ['ditolak', 'menunggu_approval'].includes(String(selectedLog.status || selectedLog.status_kehadiran || '').toLowerCase()) && (
-              <Button
-                loading={approvingId === selectedLog.id}
-                disabled={approvingId === selectedLog.id}
-                onClick={() => handleApprovePresensi(selectedLog.id)}
-              >
-                Setujui Manual
-              </Button>
-            )}
-            {canManage && selectedLog && (
-              <Button variant="outline" onClick={() => handleOpenEditModal(selectedLog)}>
-                Edit Jam
-              </Button>
-            )}
-            {canManage && selectedLog && (
-              <Button
-                variant="outline"
-                icon={<ScanFace size={16} />}
-                loading={resettingFaceId === (selectedLog.pegawai_id || selectedLog.employee?.id)}
-                disabled={resettingFaceId === (selectedLog.pegawai_id || selectedLog.employee?.id)}
-                onClick={() => handleAskResetFace(selectedLog)}
-              >
-                Reset Wajah
-              </Button>
-            )}
-            {canDelete && selectedLog && (
-              <Button
-                variant="danger"
-                onClick={() => handleDeleteLog(selectedLog)}
-              >
-                Hapus Log
-              </Button>
-            )}
-          </>
-        }
       >
         {selectedLog && (
           <div className="space-y-4 text-xs">
@@ -2307,116 +2050,6 @@ export default function PresensiPage() {
       </Modal>
 
 
-
-      {/* ── MODAL: EDIT / RESET LOG PRESENSI ── */}
-      <Modal
-        open={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        title={`Koreksi Log Presensi${editingLog?.employee?.nama_lengkap ? ` — ${editingLog.employee.nama_lengkap}` : ''}`}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setShowEditModal(false)} disabled={savingEdit}>
-              Batal
-            </Button>
-            <Button type="submit" loading={savingEdit} disabled={savingEdit} form="edit-log-form">
-              Simpan Koreksi
-            </Button>
-          </>
-        }
-      >
-        <form id="edit-log-form" onSubmit={formEdit.handleSubmit(onSubmitEdit)} noValidate className="space-y-4">
-          <p className="text-xs text-slate-500">
-            Jam diisi dalam WIB (misal 07:41). Kosongkan jam bila ingin membiarkan nilai lama. Untuk salah tekan scan pulang, gunakan tombol reset di bawah tanpa menghapus scan masuk.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Controller
-              control={formEdit.control}
-              name="tanggal"
-              render={({ field }) => (
-                <Input
-                  label="Tanggal Dinas"
-                  type="date"
-                  error={formEdit.formState.errors.tanggal?.message}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-            <Controller
-              control={formEdit.control}
-              name="status"
-              render={({ field }) => (
-                <Select
-                  label="Status Kehadiran"
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                  options={EDIT_STATUS_OPTIONS}
-                  error={formEdit.formState.errors.status?.message}
-                />
-              )}
-            />
-            <Controller
-              control={formEdit.control}
-              name="jam_masuk"
-              render={({ field }) => (
-                <Input
-                  label="Jam Masuk (WIB)"
-                  type="time"
-                  error={formEdit.formState.errors.jam_masuk?.message}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-            <Controller
-              control={formEdit.control}
-              name="jam_keluar"
-              render={({ field }) => (
-                <Input
-                  label="Jam Pulang (WIB)"
-                  type="time"
-                  error={formEdit.formState.errors.jam_keluar?.message}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-          </div>
-          <Controller
-            control={formEdit.control}
-            name="catatan"
-            render={({ field }) => (
-              <Input
-                label="Catatan koreksi (opsional)"
-                placeholder="Alasan koreksi HR..."
-                error={formEdit.formState.errors.catatan?.message}
-                value={field.value || ''}
-                onChange={field.onChange}
-              />
-            )}
-          />
-          {editingLog && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                icon={<RotateCcw size={14} />}
-                onClick={() => editingLog && handleAskResetClock(editingLog, 'in')}
-              >
-                Reset Scan Masuk Saja
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                icon={<RotateCcw size={14} />}
-                onClick={() => editingLog && handleAskResetClock(editingLog, 'out')}
-              >
-                Reset Scan Pulang Saja
-              </Button>
-            </div>
-          )}
-        </form>
-      </Modal>
 
       {/* ── CONFIRM DIALOG ── */}
       <ConfirmDialog

@@ -206,6 +206,13 @@ export const adminService = {
     return data;
   },
 
+  getIntegrationPrerequisites: async (
+    id: number | string
+  ): Promise<ApiResponse<import('@/types/api-integration.types').ApiIntegrationPrerequisite[]>> => {
+    const { data } = await apiClient.get<ApiResponse<import('@/types/api-integration.types').ApiIntegrationPrerequisite[]>>(`/admin/api-integrations/${id}/prerequisites`);
+    return data;
+  },
+
   getIntegrationSyncProgress: async (progressId: string): Promise<ApiResponse<import('@/types/api-integration.types').ApiIntegrationProgress>> => {
     const { data } = await apiClient.get<ApiResponse<import('@/types/api-integration.types').ApiIntegrationProgress>>(`/admin/api-integrations/student-sync-progress/${progressId}`);
     return data;

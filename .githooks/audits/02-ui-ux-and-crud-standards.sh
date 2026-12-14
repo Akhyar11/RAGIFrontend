@@ -80,6 +80,8 @@ Evaluasi HANYA baris baru (+) yang ditambahkan atau diubah. Abaikan baris kontek
     - Tampilkan skema auth dengan header yang benar (`Authorization: Bearer` vs `X-API-KEY`) agar admin dapat mencocokkan kontrak sumber.
     - Bedakan Uji Koneksi (read-only) dari Jalankan Sync (menulis target). Sync harus melalui service API backend yang dikonfigurasi, memberi konfirmasi/loading/anti-double-submit, lalu menampilkan fetched/created/updated/skipped beserta alasan skip dan error aman. Jangan mengklaim sync sukses dari ping HTTP saja.
 
+    - Informasi data prasyarat WAJIB tampil sebelum sync dijalankan: modal sync memakai `SyncPrerequisitePanel` (data dari endpoint prerequisites backend) yang membedakan data Wajib vs Opsional, dan tombol yang menulis data dinonaktifkan selama prasyarat wajib belum siap. Berlaku bila diff menambah modal/tombol sync baru atau mengubah modal sync; dilarang menulis aturan prasyarat hardcoded di frontend.
+
 ========================================================================================
 
 Catatan Penilaian:

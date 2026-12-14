@@ -26,6 +26,12 @@ Use this workflow for **Admin > Pengaturan Integrasi API** and its frontend serv
 - When an upstream response is 401, surface a safe explanation to check the selected authentication scheme and source permissions. Never display request headers or token values.
 - Use the established UI kit (`Modal`, `Button`, `Input`, `Select`, `Badge`, `DropdownMenu`) and responsive design-system utilities. Keep the token status understandable at mobile widths.
 
+## Data Prerequisites Before Sync
+
+- Every sync must tell the user which data is **required** and which is only **recommended** before it runs. Render it with `_components/SyncPrerequisitePanel` in the sync modal; rules come from `GET /admin/api-integrations/{id}/prerequisites`, never from frontend constants keyed by integration.
+- Disable every button that writes data while a required prerequisite is not ready. The backend still enforces it (422).
+- A new sync whose endpoint returns no prerequisite list must have that declared in the backend first.
+
 ## Required Verification
 
 - Type-check the frontend and lint touched files; distinguish baseline lint findings from newly introduced ones.

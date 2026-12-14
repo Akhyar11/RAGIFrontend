@@ -12,6 +12,7 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { adminService } from '@/services/admin.service';
+import { SyncPrerequisitePanel } from './_components/SyncPrerequisitePanel';
 import { moduleService } from '@/services/module.service';
 import { darkenHex, hexToRgba } from '@/lib/theme';
 import { FIELD_CHECK_STATUS_LABELS, FIELD_CHECK_STATUS_VARIANTS } from '@/types/api-integration.types';
@@ -185,6 +186,7 @@ export default function ApiSettingsPage() {
   const [testResult, setTestResult] = useState<TestApiIntegrationResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [syncItem, setSyncItem] = useState<IamApiIntegration | null>(null);
+  const [prerequisiteBlocked, setPrerequisiteBlocked] = useState(false);
   const [syncResult, setSyncResult] = useState<ApiIntegrationSyncResult | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isPreviewing, setIsPreviewing] = useState<boolean>(false);
@@ -712,6 +714,7 @@ Ketentuan:
             disabled: !row.is_active || isMissingCustomUrl || isMissingSisterConfig,
             onClick: () => {
               setSyncItem(row);
+              setPrerequisiteBlocked(true);
               setSyncResult(null);
               setIsPreviewing(false);
               setIsSyncing(false);
@@ -1251,6 +1254,8 @@ Ketentuan:
                 : 'Data akan diambil dari endpoint sumber dan diterapkan pada master tujuan. Status aktif/nonaktif mengikuti sumber; data nonaktif tidak tampil pada daftar aktif. Data yang tidak lolos validasi akan dilewati dan dirinci setelah proses.'}
             </div>
 
+            <SyncPrerequisitePanel key={syncItem.id} integrationId={syncItem.id} onBlockedChange={setPrerequisiteBlocked} />
+
               {(isPreviewing || isSyncing || syncProgress) && (
                 <div role="status" aria-live="polite" className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
                   {syncProgress ? (
@@ -1429,7 +1434,7 @@ Ketentuan:
                   icon={isSyncing ? undefined : <Check size={16} />}
                   onClick={() => handleRunSync(false)}
                   isLoading={isSyncing}
-                  disabled={!syncItem.is_active || isPreviewing}
+                  disabled={prerequisiteBlocked || !syncItem.is_active || isPreviewing}
                 >
                   Terapkan Sinkronisasi
                 </Button>
@@ -1439,7 +1444,7 @@ Ketentuan:
                   icon={isSyncing ? undefined : <Check size={16} />}
                   onClick={() => handleRunSync(false)}
                   isLoading={isSyncing}
-                  disabled={isPreviewing || !syncItem.is_active || (!sourceUsesManagedConnection(syncItem, syncItem.source_type || 'custom_api') && !syncItem.url_api) || (syncItem.source_type === 'sister' && !syncItem.token_configured)}
+                  disabled={prerequisiteBlocked || isPreviewing || !syncItem.is_active || (!sourceUsesManagedConnection(syncItem, syncItem.source_type || 'custom_api') && !syncItem.url_api) || (syncItem.source_type === 'sister' && !syncItem.token_configured)}
                 >
                   Mulai Sinkronisasi
                 </Button>

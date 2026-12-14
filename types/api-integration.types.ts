@@ -81,6 +81,34 @@ export const FIELD_CHECK_STATUS_VARIANTS: Record<FieldCheckResult['status'], 'su
   tidak_ada_data: 'gray',
 };
 
+export interface ApiIntegrationPrerequisite {
+  key: string;
+  name: string;
+  required: boolean;
+  ready: boolean;
+  running: boolean;
+  data_count: number;
+  last_status: string | null;
+  last_synced_at: string | null;
+}
+
+export type PrerequisiteState = 'ready' | 'running' | 'missing' | 'recommended';
+
+/** Label & warna badge status prasyarat sync (diturunkan dari flag backend). */
+export const PREREQUISITE_STATE_LABELS: Record<PrerequisiteState, string> = {
+  ready: 'Siap',
+  running: 'Sedang Berjalan',
+  missing: 'Wajib Sync',
+  recommended: 'Disarankan',
+};
+
+export const PREREQUISITE_STATE_VARIANTS: Record<PrerequisiteState, 'success' | 'warning' | 'danger' | 'gray'> = {
+  ready: 'success',
+  running: 'warning',
+  missing: 'danger',
+  recommended: 'gray',
+};
+
 export interface ApiIntegrationSyncResult {
   preview?: boolean;
   read_only?: boolean;

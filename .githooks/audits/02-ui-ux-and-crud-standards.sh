@@ -82,6 +82,9 @@ Evaluasi HANYA baris baru (+) yang ditambahkan atau diubah. Abaikan baris kontek
 
     - Informasi data prasyarat WAJIB tampil sebelum sync dijalankan: modal sync memakai `SyncPrerequisitePanel` (data dari endpoint prerequisites backend) yang membedakan data Wajib vs Opsional, dan tombol yang menulis data dinonaktifkan selama prasyarat wajib belum siap. Berlaku bila diff menambah modal/tombol sync baru atau mengubah modal sync; dilarang menulis aturan prasyarat hardcoded di frontend.
 
+6. KELOMPOK MENU SIDEBAR (bila diff mengubah Sidebar/menu):
+    - Judul kelompok berasal dari `menu.section` backend (dilarang daftar kelompok atau penyaringan role hardcoded di frontend), berupa teks yang TIDAK bisa diklik (bukan button/Link), hanya tampil bila ada grup di bawahnya, dan berwarna `--module-primary`.
+
 ========================================================================================
 
 Catatan Penilaian:

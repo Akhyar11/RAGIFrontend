@@ -1516,6 +1516,16 @@ body.sidebar-resizing {
   padding: 0.625rem 0.75rem 0.125rem;
 }
 
+.sidebar-section-title {
+  padding: 0.875rem 0.75rem 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--module-primary);
+  user-select: none;
+}
+
 .sidebar-panel-item {
   display: flex;
   align-items: center;

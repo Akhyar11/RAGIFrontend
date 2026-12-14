@@ -5,6 +5,7 @@ export interface Menu {
   url: string;
   icon: string;
   module: string;
+  section?: string | null;
   permission_id: number | null;
   order_index: number;
   is_active: boolean;

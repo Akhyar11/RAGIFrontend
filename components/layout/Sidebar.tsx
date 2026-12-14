@@ -476,8 +476,17 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
     if (!q && favoriteLinks.length > 0) {
       nodes.push(renderGroup('fav', 'Favorit', favoriteLinks));
     }
+    // Judul kelompok (mis. Mahasiswa, Dosen) di atas grup pertamanya; bukan tombol.
+    let lastSection: string | null = null;
     for (const menu of processedMenus) {
       const kids = menu.children || [];
+      const visible = !q || menu.name.toLowerCase().includes(q) || kids.some((c) => c.name.toLowerCase().includes(q));
+      if (visible && menu.section && menu.section !== lastSection) {
+        lastSection = menu.section;
+        nodes.push(
+          <div key={`s:${menu.section}`} className="sidebar-section-title">{menu.section}</div>
+        );
+      }
       if (menu.url.startsWith('#')) {
         const shown = q ? kids.filter((c) => c.name.toLowerCase().includes(q)) : kids;
         if (shown.length > 0) nodes.push(renderGroup(`g:${menu.id}`, menu.name, shown, !!q));

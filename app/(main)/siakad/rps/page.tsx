@@ -10,6 +10,7 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
+import { Pagination } from '@/components/ui/Pagination';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { siakadService } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,6 +49,10 @@ const SORT_DIR_OPTIONS: SelectOption[] = [
   { value: 'desc', label: 'Menurun (Z-A)' },
 ];
 
+// Bawa tahun ajaran baris agar RPS baru tercatat pada periode yang sedang dilihat
+const createUrl = (row: any) =>
+  `/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}&tahun_ajaran=${encodeURIComponent(String(row.tahun_ajaran || '').slice(0, 9))}&from=/siakad/rps`;
+
 function SiakadDosenRpsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -63,7 +68,7 @@ function SiakadDosenRpsPage() {
   const [meta, setMeta] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
+  const limit = 50;
 
   const [showFilter, setShowFilter] = useState(false);
   const [filterSearch, setFilterSearch] = useState('');
@@ -99,6 +104,7 @@ function SiakadDosenRpsPage() {
     try {
       setLoading(true);
       const params: Record<string, any> = {
+        saya: 1, // server menyaring penugasan dosen login sebelum paginasi
         page,
         per_page: limit,
         sort_by: appliedFilters.sortBy,
@@ -131,7 +137,7 @@ function SiakadDosenRpsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, appliedFilters, obeSettings?.tahun_akademik_id, paramMkId]);
+  }, [page, appliedFilters, obeSettings?.tahun_akademik_id, paramMkId]);
 
   useEffect(() => {
     fetchData();
@@ -167,64 +173,6 @@ function SiakadDosenRpsPage() {
     setShowFilter(false);
   };
 
-  // Filter:
-  // 1. Tahun Akademik sesuai filter setting OBE (jika tersetting)
-  // 2. Dosen anggota id / dosen koordinator id sama dengan user id yang aktif login (atau dosen id tertaut)
-  const filteredItems = useMemo(() => {
-    if (!items || items.length === 0) return [];
-    const activeUserId = Number(user?.id);
-    const activeDosenId = Number((user as any)?.dosen?.id || (user as any)?.pegawai?.id || 0);
-    const filterTaId = appliedFilters.tahunAkademikId
-      ? Number(appliedFilters.tahunAkademikId)
-      : (obeSettings?.tahun_akademik_id ? Number(obeSettings.tahun_akademik_id) : null);
-
-    return items.filter((row: any) => {
-      // 1. Cek kesesuaian Tahun Akademik
-      if (filterTaId) {
-        const rowTaId = row.tahun_akademik_id ? Number(row.tahun_akademik_id) : null;
-        if (rowTaId && rowTaId !== filterTaId) {
-          return false;
-        }
-      }
-
-      // 2. Cek apakah user aktif adalah dosen koordinator atau anggota di RPS
-      if (!activeUserId) return true;
-
-      // Cek dosen_koordinator_id
-      if (Number(row.dosen_koordinator_id) === activeUserId) return true;
-      if (activeDosenId && Number(row.dosen_koordinator_id) === activeDosenId) return true;
-
-      // Cek dosen_koordinator objek
-      if (row.dosen_koordinator) {
-        const kId = Number(row.dosen_koordinator.id || 0);
-        const kUserId = Number(row.dosen_koordinator.user_id || 0);
-        if (kId === activeUserId || kUserId === activeUserId) return true;
-        if (activeDosenId && kId === activeDosenId) return true;
-      }
-
-      // Cek dosen_anggota_ids (array id)
-      if (Array.isArray(row.dosen_anggota_ids)) {
-        const ids = row.dosen_anggota_ids.map(Number);
-        if (ids.includes(activeUserId)) return true;
-        if (activeDosenId && ids.includes(activeDosenId)) return true;
-      }
-
-      // Cek dosen_anggotas & dosen_anggota_details
-      const anggotas: any[] = [
-        ...(Array.isArray(row.dosen_anggotas) ? row.dosen_anggotas : []),
-        ...(Array.isArray(row.dosen_anggota_details) ? row.dosen_anggota_details : []),
-      ];
-
-      return anggotas.some((a: any) => {
-        const aId = Number(a.id || a.dosen_id || 0);
-        const aUserId = Number(a.user_id || 0);
-        if (aId === activeUserId || aUserId === activeUserId) return true;
-        if (activeDosenId && aId === activeDosenId) return true;
-        return false;
-      });
-    });
-  }, [items, user, appliedFilters.tahunAkademikId, obeSettings?.tahun_akademik_id]);
-
   const taLabel =
     obeSettings?.tahun_akademik_label ||
     (appliedFilters.tahunAkademikId
@@ -232,6 +180,18 @@ function SiakadDosenRpsPage() {
       : (obeSettings?.tahun_akademik_id ? `Tahun Akademik #${obeSettings.tahun_akademik_id}` : 'Semua Tahun Akademik'));
 
   const semesterLabel = obeSettings?.semester || (appliedFilters.semester ? `Semester ${appliedFilters.semester}` : 'Semua Semester');
+
+  // Satu kartu per program studi; server sudah mengurutkan per prodi
+  const prodiGroups = useMemo(() => {
+    const groups = new Map<number, { id: number; nama: string; rows: any[] }>();
+    items.forEach((row) => {
+      const id = Number(row.program_studi_id || 0);
+      const group: { id: number; nama: string; rows: typeof items } = groups.get(id) ?? { id, nama: row.program_studi_nama || 'Program Studi', rows: [] };
+      group.rows.push(row);
+      groups.set(id, group);
+    });
+    return Array.from(groups.values());
+  }, [items]);
 
   const columns: ColumnDef<any>[] = useMemo(
     () => [
@@ -242,21 +202,11 @@ function SiakadDosenRpsPage() {
           const mk = row.mata_kuliah || row.mataKuliah;
           const kodeMk = mk?.kode_mk || mk?.kode || '-';
           const namaMk = mk?.nama || 'Tanpa Nama Mata Kuliah';
-          const prodiName =
-            row.program_studi_nama ||
-            mk?.kurikulum?.program_studi?.nama ||
-            row.program_studi?.nama;
-
           return (
             <div>
               <span className="font-bold text-slate-900 text-xs tracking-tight uppercase block font-mono">
                 {kodeMk} - {namaMk}
               </span>
-              {prodiName && (
-                <span className="text-2xs text-slate-500 font-medium block mt-0.5">
-                  Prodi: {prodiName}
-                </span>
-              )}
             </div>
           );
         },
@@ -279,13 +229,14 @@ function SiakadDosenRpsPage() {
         key: 'dosen',
         label: 'Dosen',
         render: (row) => {
-          const dosenList: any[] = [];
-          if (row.dosen_koordinator) {
+          const timRps: any[] = Array.isArray(row.tim_rps) ? row.tim_rps : [];
+          const dosenList: any[] = [...timRps];
+          if (!timRps.length && row.dosen_koordinator) {
             dosenList.push(row.dosen_koordinator);
           }
           const anggotaDetails = Array.isArray(row.dosen_anggota_details) ? row.dosen_anggota_details : [];
           const anggotas = Array.isArray(row.dosen_anggotas) ? row.dosen_anggotas : [];
-          const rawAnggotaList = anggotaDetails.length > 0 ? anggotaDetails : anggotas;
+          const rawAnggotaList = timRps.length ? [] : anggotaDetails.length > 0 ? anggotaDetails : anggotas;
 
           rawAnggotaList.forEach((a: any) => {
             const aName = a.nama_lengkap || a.nama || a.name || a.dosen_nama;
@@ -394,7 +345,7 @@ function SiakadDosenRpsPage() {
                   if (row.has_rps && row.id) {
                     router.push(`/siakad/obe/rps/${row.id}/edit?from=/siakad/rps`);
                   } else {
-                    router.push(`/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}&from=/siakad/rps`);
+                    router.push(createUrl(row));
                   }
                 },
               },
@@ -405,7 +356,7 @@ function SiakadDosenRpsPage() {
                   if (row.has_rps && row.id) {
                     router.push(`/siakad/obe/rps/${row.id}?from=/siakad/rps`);
                   } else {
-                    router.push(`/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}&from=/siakad/rps`);
+                    router.push(createUrl(row));
                   }
                 },
               },
@@ -494,20 +445,34 @@ function SiakadDosenRpsPage() {
       </div>
 
       {/* Tabel RPS per Program Studi via DataTable Standar */}
-      <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
-        <DataTable
-          columns={columns}
-          data={filteredItems}
-          isLoading={loading}
-          meta={meta}
-          onPageChange={setPage}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
-          emptyMessage="Tidak ditemukan data RPS pengampu Anda untuk periode ini. Pastikan Anda telah di-ploting pada distribusi mengajar atau gunakan Filter untuk menyesuaikan periode."
-        />
-      </div>
+      {loading || prodiGroups.length === 0 ? (
+        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+          <DataTable
+            columns={columns}
+            data={[]}
+            isLoading={loading}
+            emptyMessage="Tidak ditemukan data RPS pengampu Anda untuk periode ini. Pastikan Anda telah di-ploting pada distribusi mengajar atau gunakan Filter untuk menyesuaikan periode."
+          />
+        </div>
+      ) : (
+        prodiGroups.map((group) => (
+          <section key={group.id} className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 border-t-2 border-t-[var(--module-primary)]">
+              <h2 className="text-sm font-bold text-slate-800">{group.nama}</h2>
+              <span className="text-2xs font-semibold text-slate-500">{group.rows.length} mata kuliah</span>
+            </div>
+            <DataTable columns={columns} data={group.rows} keyExtractor={(row) => row.distribusi_id} />
+          </section>
+        ))
+      )}
+
+      <Pagination
+        currentPage={page}
+        totalPages={meta?.last_page}
+        onPageChange={setPage}
+        disabled={loading}
+        className="justify-end"
+      />
 
       {/* Drawer Filter Terstandarisasi */}
       <Drawer

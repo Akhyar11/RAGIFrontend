@@ -43,6 +43,7 @@ export default function CreateRpsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramMkId = searchParams.get('mata_kuliah_id');
+  const paramTahunAjaran = searchParams.get('tahun_ajaran') || '';
   const fromParam = searchParams.get('from');
   const backUrl = fromParam || '/siakad/obe/rps/kelola';
 
@@ -204,7 +205,9 @@ export default function CreateRpsPage() {
         kode_rps: values.kode_rps,
         tanggal_penyusunan: values.tanggal_penyusunan,
         semester: values.semester_rps,
-        tahun_ajaran: `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`,
+        tahun_ajaran: /^\d{4}\/\d{4}$/.test(paramTahunAjaran)
+          ? paramTahunAjaran
+          : `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`,
         dosen_bisa_edit: values.dosen_bisa_edit,
         deskripsi_singkat: values.deskripsi_singkat?.trim() || `RPS untuk mata kuliah ${selectedMk?.nama || ''}`,
         bahan_kajian_mk: values.bahan_kajian_mk?.trim() || undefined,

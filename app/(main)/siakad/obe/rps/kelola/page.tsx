@@ -662,6 +662,8 @@ export default function RpsKelolaPage() {
         columns={columns}
         data={items}
         isLoading={loading}
+        // Satu baris = satu distribusi mengajar; beberapa distribusi bisa berbagi RPS yang sama.
+        keyExtractor={(row) => row.distribusi_id}
         meta={meta}
         onPageChange={setPage}
         onLimitChange={(l) => {

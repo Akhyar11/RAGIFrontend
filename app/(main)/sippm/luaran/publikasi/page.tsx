@@ -41,6 +41,7 @@ import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
 import { SDG_CATALOG } from '@/lib/sippm-sdg-constants';
 import { useAuth } from '@/hooks/useAuth';
 import { sippmService } from '@/services/sippm.service';
+import { formatDate } from '@/lib/utils';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { PublikasiIlmiah, StatusVerifikasiLuaran } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -429,15 +430,19 @@ export default function PublikasiRegistryPage() {
       },
     },
     {
-      key: 'tahun',
-      label: 'Tahun',
+      key: 'tgl_terbit',
+      label: 'Tanggal',
       render: (item: PublikasiIlmiah) => {
-        const displayTahun =
-          item.tahun ||
-          (item.volume_issue_tahun
-            ? item.volume_issue_tahun.match(/\((20\d\d)\)/)?.[1] || item.volume_issue_tahun
-            : '2026');
-        return <span className="font-bold text-slate-700 text-xs">{displayTahun}</span>;
+        const rawDate = item.tgl_terbit ? String(item.tgl_terbit).trim() : '';
+        const normalizedDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : rawDate;
+        const displayTanggal = normalizedDate
+          ? formatDate(normalizedDate, { day: '2-digit', month: 'short', year: 'numeric' })
+          : '-';
+        return (
+          <span className={displayTanggal === '-' ? 'text-xs text-slate-400 font-mono' : 'font-medium text-slate-700 text-xs whitespace-nowrap'}>
+            {displayTanggal}
+          </span>
+        );
       },
     },
     {

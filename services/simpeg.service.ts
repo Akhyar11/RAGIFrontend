@@ -199,6 +199,16 @@ export const simpegService = {
     return data;
   },
 
+  getProgramStudiOptions: async (
+    search?: string
+  ): Promise<ApiResponse<{ id: number; kode_prodi?: string; nama: string; jenjang?: string }[]>> => {
+    const { data } = await apiClient.get<ApiResponse<{ id: number; kode_prodi?: string; nama: string; jenjang?: string }[]>>(
+      '/simpeg/pegawai/program-studi',
+      { params: search ? { search } : undefined }
+    );
+    return data;
+  },
+
   getDashboardStats: async (): Promise<ApiResponse<{
     total_pegawai: number;
     total_dosen: number;

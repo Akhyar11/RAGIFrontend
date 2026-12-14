@@ -163,7 +163,8 @@ export interface Pegawai {
     gelar_depan?: string | null;
     gelar_belakang?: string | null;
     nama_gelar?: string | null;
-    program_studi?: { id: number; nama: string; kode?: string; jenjang?: string; } | null;
+    program_studi_id?: number | null;
+    program_studi?: { id: number; nama: string; kode?: string; kode_prodi?: string; jenjang?: string; } | null;
   } | null;
   nama_lengkap: string;
   tanggal_lahir?: string | null;

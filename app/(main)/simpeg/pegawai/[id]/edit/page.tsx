@@ -43,6 +43,7 @@ const pegawaiSchema = z.object({
     }),
   tanggal_masuk: z.string().optional().nullable(),
   unit_kerja_id: z.string().optional().nullable(),
+  program_studi_id: z.string().optional().nullable(),
   role_ids: z.array(z.string().or(z.number())).optional(),
   status_kepegawaian: z.string().optional(),
   status: z.string().optional(),
@@ -75,6 +76,13 @@ const pegawaiSchema = z.object({
 
 type PegawaiFormValues = z.infer<typeof pegawaiSchema>;
 
+const formatProdiLabel = (ps: { kode?: string; kode_prodi?: string; nama: string; jenjang?: string }) => {
+  const code = ps.kode_prodi || ps.kode;
+  const prefix = code ? `[${code}] ` : '';
+  const suffix = ps.jenjang ? ` (${ps.jenjang})` : '';
+  return `${prefix}${ps.nama}${suffix}`;
+};
+
 export default function EditPegawaiPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const pegawaiId = Number(resolvedParams.id);
@@ -88,6 +96,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [selectedUnitOption, setSelectedUnitOption] = useState<{ value: string; label: string } | null>(null);
+  const [selectedProdiOption, setSelectedProdiOption] = useState<{ value: string; label: string } | null>(null);
   const [selectedJafungOption, setSelectedJafungOption] = useState<{ value: string; label: string } | null>(null);
   const [selectedShiftOption, setSelectedShiftOption] = useState<{ value: string; label: string } | null>(null);
   const [selectedRoleOptions, setSelectedRoleOptions] = useState<{ value: string; label: string }[]>([]);
@@ -125,6 +134,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
       nik: '',
       tanggal_masuk: '',
       unit_kerja_id: '',
+      program_studi_id: '',
       jabatan_fungsional_id: '',
       role_ids: [],
       status_kepegawaian: 'tetap_yayasan',
@@ -194,6 +204,20 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
     }
   }, []);
 
+  const loadProgramStudiOptions = useCallback(async (inputValue: string) => {
+    try {
+      const res = await simpegService.getProgramStudiOptions(inputValue || undefined);
+      const list = res.data || [];
+      return list.map((ps) => ({
+        value: ps.id.toString(),
+        label: formatProdiLabel(ps),
+      }));
+    } catch (err) {
+      console.error('Gagal memuat opsi program studi', err);
+      return [];
+    }
+  }, []);
+
   const loadShiftOptions = useCallback(async (inputValue: string) => {
     try {
       const res = await simpegService.getShiftTemplates();
@@ -230,6 +254,11 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
 
           const formVals: PegawaiFormValues = {
             unit_kerja_id: peg.unit_kerja_id ? String(peg.unit_kerja_id) : '',
+            program_studi_id: peg.dosen?.program_studi?.id
+              ? String(peg.dosen.program_studi.id)
+              : peg.dosen?.program_studi_id
+              ? String(peg.dosen.program_studi_id)
+              : '',
             nidn: peg.nidn || '',
             nuptk: peg.nuptk || '',
             sister_id_sdm: peg.sister_id_sdm || '',
@@ -262,6 +291,14 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
               label: `[${peg.unit_kerja.kode}] ${peg.unit_kerja.nama}`,
             });
           }
+          if (peg.dosen?.program_studi) {
+            setSelectedProdiOption({
+              value: String(peg.dosen.program_studi.id),
+              label: formatProdiLabel(peg.dosen.program_studi),
+            });
+          } else {
+            setSelectedProdiOption(null);
+          }
           if (peg.jabatan_fungsional) {
             setSelectedJafungOption({
               value: String(peg.jabatan_fungsional.id),
@@ -284,18 +321,26 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
     fetchData();
   }, [pegawaiId, reset]);
 
+  const isDosenPegawai =
+    Boolean(pegawaiData?.dosen) ||
+    selectedRoleOptions.some((r) => r.label.toLowerCase().includes('dosen')) ||
+    (pegawaiData?.jenis_pegawai || '').toLowerCase().includes('dosen');
+
   const onSubmit = async (values: PegawaiFormValues) => {
     setIsSubmitting(true);
     try {
       let payload: Record<string, unknown>;
 
       if (!canManage) {
-        // Pegawai Mandiri: perbarui nama (KAPITAL), gelar, tanggal masuk, kontak, rekening bank, dan biodata dasar
+        // Pegawai Mandiri: perbarui nama (KAPITAL), gelar, tanggal masuk, prodi (jika dosen), kontak, rekening bank, dan biodata dasar
         payload = {
           nama_lengkap: values.nama_lengkap.trim().toUpperCase(),
           gelar_depan: values.gelar_depan || null,
           gelar_belakang: values.gelar_belakang || null,
           tanggal_masuk: values.tanggal_masuk || null,
+          ...(isDosenPegawai
+            ? { program_studi_id: values.program_studi_id ? Number(values.program_studi_id) : null }
+            : {}),
           tempat_lahir: values.tempat_lahir || null,
           tanggal_lahir: values.tanggal_lahir || null,
           jenis_kelamin: values.jenis_kelamin,
@@ -310,6 +355,9 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
         // Administrator Kepegawaian / SDM: Akses penuh
         payload = {
           unit_kerja_id: values.unit_kerja_id ? Number(values.unit_kerja_id) : null,
+          ...(isDosenPegawai
+            ? { program_studi_id: values.program_studi_id ? Number(values.program_studi_id) : null }
+            : {}),
           nidn: values.nidn || null,
           nuptk: values.nuptk || null,
           sister_id_sdm: values.sister_id_sdm || null,
@@ -399,7 +447,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
               </div>
               <div className="text-xs text-amber-900 leading-relaxed">
                 <p className="font-bold text-sm">Mode Pembaruan Mandiri Pegawai</p>
-                <p>Data identitas &amp; penugasan institusional (NIP, NIDN, NUPTK, ID SISTER, NIK, Unit Kerja, Jabatan Fungsional, Status Kepegawaian, Peran SSO, dan Jadwal Shift) dikelola terpusat oleh <strong>Bagian Kepegawaian / SDM</strong>. Anda dapat memperbarui Nama Lengkap (wajib huruf KAPITAL), Gelar, Tanggal Masuk, kontak pribadi, rekening gaji, dan biodata domisili di bawah ini.</p>
+                <p>Data identitas &amp; penugasan institusional (NIP, NIDN, NUPTK, ID SISTER, NIK, Unit Kerja, Jabatan Fungsional, Status Kepegawaian, Peran SSO, dan Jadwal Shift) dikelola terpusat oleh <strong>Bagian Kepegawaian / SDM</strong>. Anda dapat memperbarui Nama Lengkap (wajib huruf KAPITAL), Gelar, Tanggal Masuk, Program Studi Homebase (khusus Dosen), kontak pribadi, rekening gaji, dan biodata domisili di bawah ini.</p>
               </div>
             </div>
           )}
@@ -576,7 +624,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
                 )}
               />
 
-              <div className="lg:col-span-3">
+              <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Controller
                   name="unit_kerja_id"
                   control={control}
@@ -593,6 +641,31 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
                       }}
                       isClearable
                       error={errors.unit_kerja_id?.message}
+                    />
+                  )}
+                />
+
+                <Controller
+                  name="program_studi_id"
+                  control={control}
+                  render={({ field }) => (
+                    <AsyncSelect
+                      label="Program Studi (Homebase Dosen)"
+                      placeholder={isDosenPegawai ? 'Cari Program Studi...' : 'Khusus pegawai dengan peran Dosen'}
+                      hint={
+                        isDosenPegawai
+                          ? 'Menentukan homebase Program Studi dosen pada SIAKAD & SIPPM.'
+                          : 'Aktif hanya apabila pegawai memiliki peran/status Dosen.'
+                      }
+                      isDisabled={!isDosenPegawai}
+                      loadOptions={loadProgramStudiOptions}
+                      value={selectedProdiOption || (field.value ? { value: field.value, label: field.value } : null)}
+                      onChange={(opt) => {
+                        setSelectedProdiOption(opt);
+                        field.onChange(opt ? opt.value : '');
+                      }}
+                      isClearable
+                      error={errors.program_studi_id?.message}
                     />
                   )}
                 />

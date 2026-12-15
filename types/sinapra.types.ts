@@ -159,7 +159,8 @@ export interface LaboranProdi {
     name: string;
     email: string;
     username?: string;
-    pegawai?: { id: number; nama_lengkap: string; nip?: string };
+    pegawai?: { id: number; nama_lengkap: string; nip?: string; nidn?: string };
+    roles?: { id: number; name: string; slug: string }[];
   };
   program_studi?: {
     id: number;
@@ -170,6 +171,15 @@ export interface LaboranProdi {
   };
   created_at?: string;
   updated_at?: string;
+}
+
+export interface EligibleSinapraUser {
+  id: number;
+  name: string;
+  username: string;
+  email?: string;
+  identifier?: string;
+  homebase?: string;
 }
 
 export interface AssignLaboranPayload {
@@ -712,6 +722,10 @@ export interface UpdateStatusPengadaanPayload {
 // ------------------------------------------------------------
 export interface SinapraFilterParams extends PaginationParams {
   limit?: number;
+  sort_order?: 'asc' | 'desc';
+  parent_id?: number;
+  masa_manfaat_tahun?: number;
+  tarif_penyusutan_persen?: number;
   status?: string;
   tipe?: string;
   tipe_ruangan_id?: number;

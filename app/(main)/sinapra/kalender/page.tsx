@@ -716,19 +716,17 @@ export default function KalenderRuanganPage() {
 
       {/* ── TAB 2: DAFTAR AGENDA (DATA TABLE VIEW) ── */}
       {activeTab === 'agenda' && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4 shadow-sm">
-          <DataTable
-            columns={agendaColumns}
-            data={pagedAgendaEvents}
-            isLoading={isLoading}
-            meta={agendaMeta}
-            onPageChange={(p) => setAgendaPage(p)}
-            onLimitChange={(l) => {
-              setAgendaLimit(l);
-              setAgendaPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={agendaColumns}
+          data={pagedAgendaEvents}
+          isLoading={isLoading}
+          meta={agendaMeta}
+          onPageChange={(p) => setAgendaPage(p)}
+          onLimitChange={(l) => {
+            setAgendaLimit(l);
+            setAgendaPage(1);
+          }}
+        />
       )}
 
       {/* ── DRAWER FILTER (Standard SSO/IAM Slide Kanan-ke-Kiri) ── */}

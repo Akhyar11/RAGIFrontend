@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { SinapraImportModal } from '@/components/sinapra/SinapraImportModal';
 import { sinapraService } from '@/services/sinapra.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type { KategoriAset, KategoriAsetFormPayload } from '@/types/sinapra.types';
 import type { PaginationMeta } from '@/types/api.types';
 
@@ -92,32 +93,26 @@ export default function MasterKategoriAsetPage() {
       const res: any = await sinapraService.getKategoriList({
         page,
         per_page: limit,
+        limit,
         search: activeSearch,
+        parent_id: parentFilter ? Number(parentFilter.value) : undefined,
+        masa_manfaat_tahun: masaManfaatFilter ? Number(masaManfaatFilter) : undefined,
+        tarif_penyusutan_persen: tarifFilter ? Number(tarifFilter) : undefined,
         sort_by: sortBy,
+        sort_order: sortDir,
         sort_dir: sortDir,
       });
 
-      const items: KategoriAset[] = Array.isArray(res?.data)
-        ? res.data
-        : (res?.data as any)?.items || [];
-
+      const { items, meta: metaData } = extractPaginatedResponse<KategoriAset>(res, limit, page);
       setDataList(items);
-
-      if (res?.meta) {
-        setMeta({
-          current_page: res.meta.current_page || 1,
-          per_page: res.meta.per_page || limit,
-          total: res.meta.total || items.length,
-          last_page: res.meta.last_page || 1,
-        });
-      }
+      setMeta(metaData);
     } catch {
       toast.error('Gagal memuat master kategori aset');
       setDataList([]);
     } finally {
       setIsLoading(false);
     }
-  }, [page, limit, kodeFilter, namaFilter, sortBy, sortDir]);
+  }, [page, limit, kodeFilter, namaFilter, parentFilter, masaManfaatFilter, tarifFilter, sortBy, sortDir]);
 
   useEffect(() => {
     fetchData();
@@ -240,12 +235,12 @@ export default function MasterKategoriAsetPage() {
       key: 'nama',
       label: 'KODE & NAMA KATEGORI',
       render: (item) => (
-        <div className="flex flex-col">
-          <span className="text-xs font-bold text-slate-800 tracking-tight">
-            {item.nama}
-          </span>
-          <span className="text-2xs font-mono text-slate-500 font-medium">
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs uppercase">
             {item.kode}
+          </span>
+          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs block">
+            {item.nama}
           </span>
         </div>
       ),

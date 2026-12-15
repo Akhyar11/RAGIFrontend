@@ -24,6 +24,7 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { SinapraImportModal } from '@/components/sinapra/SinapraImportModal';
 import { sinapraService } from '@/services/sinapra.service';
 import { referensiService } from '@/services/referensi.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type { MasterVendor } from '@/types/sinapra.types';
 import type { PaginationMeta } from '@/types/api.types';
 
@@ -88,10 +89,9 @@ export default function MasterVendorPage() {
         sort_order: sortDir,
       });
 
-      setDataList(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) {
-        setMeta(res.meta);
-      }
+      const { items, meta: metaData } = extractPaginatedResponse<MasterVendor>(res, limit, page);
+      setDataList(items);
+      setMeta(metaData);
     } catch {
       toast.error('Gagal mengambil daftar master vendor / rekanan');
     } finally {
@@ -140,36 +140,44 @@ export default function MasterVendorPage() {
   const getJenisRekananBadge = (jenis: string) => {
     switch (jenis) {
       case 'laboratorium_kalibrasi':
-        return <Badge variant="info">Lab Kalibrasi</Badge>;
+        return <Badge variant="info" className="text-2xs">Lab Kalibrasi</Badge>;
       case 'penyedia_barang':
-        return <Badge variant="success">Penyedia Barang</Badge>;
+        return <Badge variant="success" className="text-2xs">Penyedia Barang</Badge>;
       case 'jasa_maintenance':
-        return <Badge variant="warning">Maintenance</Badge>;
+        return <Badge variant="warning" className="text-2xs">Maintenance</Badge>;
       case 'kontraktor':
-        return <Badge variant="secondary">Kontraktor</Badge>;
+        return <Badge variant="secondary" className="text-2xs">Kontraktor</Badge>;
       default:
-        return <Badge variant="secondary">Umum</Badge>;
+        return <Badge variant="secondary" className="text-2xs">Umum</Badge>;
     }
   };
 
   const columns: ColumnDef<MasterVendor>[] = [
     {
-      key: 'no',
-      label: 'NO',
-      render: (_item: MasterVendor, index?: number) => (
-        <span className="text-slate-500 text-xs font-semibold">{((page - 1) * limit) + (index ?? 0) + 1}</span>
+      key: 'kode',
+      label: 'KODE & IDENTITAS',
+      render: (item: MasterVendor) => (
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs uppercase">
+            {item.kode}
+          </span>
+          <span className="text-2xs text-slate-400 font-mono block">
+            ID #{item.id}
+          </span>
+        </div>
       ),
     },
     {
-      key: 'kode',
-      label: 'KODE & NAMA REKANAN',
+      key: 'nama',
+      label: 'NAMA REKANAN & ALAMAT',
       render: (item: MasterVendor) => (
-        <div className="flex flex-col">
-          <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">{item.kode}</span>
-          <span className="text-xs text-slate-600 font-medium">{item.nama}</span>
-          {item.alamat && (
-            <span className="text-2xs text-slate-400 line-clamp-1">{item.alamat}</span>
-          )}
+        <div>
+          <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+            {item.nama}
+          </div>
+          <div className="text-2xs text-slate-400 line-clamp-1">
+            {item.alamat || 'Alamat belum diisi'}
+          </div>
         </div>
       ),
     },
@@ -182,10 +190,10 @@ export default function MasterVendorPage() {
       key: 'pic',
       label: 'PIC / KONTAK',
       render: (item: MasterVendor) => (
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold text-slate-800">{item.pic_nama || '-'}</span>
+        <div>
+          <span className="text-xs font-medium text-slate-800 block">{item.pic_nama || '-'}</span>
           {item.pic_kontak && (
-            <span className="text-2xs text-slate-500">{item.pic_kontak}</span>
+            <span className="text-2xs text-slate-400 block">{item.pic_kontak}</span>
           )}
         </div>
       ),
@@ -194,10 +202,10 @@ export default function MasterVendorPage() {
       key: 'telepon',
       label: 'TELEPON & EMAIL',
       render: (item: MasterVendor) => (
-        <div className="flex flex-col">
-          <span className="text-xs text-slate-700">{item.telepon || '-'}</span>
+        <div>
+          <span className="text-xs text-slate-700 block">{item.telepon || '-'}</span>
           {item.email && (
-            <span className="text-2xs text-slate-500">{item.email}</span>
+            <span className="text-2xs text-slate-400 block">{item.email}</span>
           )}
         </div>
       ),
@@ -206,14 +214,14 @@ export default function MasterVendorPage() {
       key: 'urutan',
       label: 'URUTAN',
       render: (item: MasterVendor) => (
-        <span className="text-xs font-bold text-slate-700">{item.urutan}</span>
+        <span className="text-xs font-semibold text-slate-700">{item.urutan}</span>
       ),
     },
     {
       key: 'status',
       label: 'STATUS',
       render: (item: MasterVendor) => (
-        <Badge variant={item.is_active ? 'success' : 'secondary'}>
+        <Badge variant={item.is_active ? 'success' : 'secondary'} className="text-2xs">
           {item.is_active ? 'Aktif' : 'Non-aktif'}
         </Badge>
       ),
@@ -223,26 +231,28 @@ export default function MasterVendorPage() {
       label: 'AKSI',
       align: 'right',
       render: (item: MasterVendor) => (
-        <DropdownMenu
-          items={[
-            {
-              label: 'Lihat Detail',
-              icon: <Eye size={14} />,
-              onClick: () => router.push(`/sinapra/master/vendor/${item.id}`),
-            },
-            {
-              label: 'Edit Vendor',
-              icon: <Edit2 size={14} />,
-              onClick: () => router.push(`/sinapra/master/vendor/${item.id}/edit`),
-            },
-            {
-              label: 'Hapus Vendor',
-              icon: <Trash2 size={14} className="text-rose-500" />,
-              variant: 'danger',
-              onClick: () => setDeletingItem(item),
-            },
-          ]}
-        />
+        <div className="flex justify-end">
+          <DropdownMenu
+            items={[
+              {
+                label: 'Lihat Detail',
+                icon: <Eye size={14} />,
+                onClick: () => router.push(`/sinapra/master/vendor/${item.id}`),
+              },
+              {
+                label: 'Edit Vendor',
+                icon: <Edit2 size={14} />,
+                onClick: () => router.push(`/sinapra/master/vendor/${item.id}/edit`),
+              },
+              {
+                label: 'Hapus Vendor',
+                icon: <Trash2 size={14} className="text-rose-500" />,
+                variant: 'danger',
+                onClick: () => setDeletingItem(item),
+              },
+            ]}
+          />
+        </div>
       ),
     },
   ];
@@ -273,19 +283,17 @@ export default function MasterVendorPage() {
         }
       />
 
-      <div className="card">
-        <DataTable
-          columns={columns}
-          data={dataList}
-          isLoading={isLoading}
-          meta={meta}
-          onPageChange={(p) => setPage(p)}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        data={dataList}
+        isLoading={isLoading}
+        meta={meta}
+        onPageChange={(p) => setPage(p)}
+        onLimitChange={(l) => {
+          setLimit(l);
+          setPage(1);
+        }}
+      />
 
       {/* FILTER DRAWER — Paritas 1:1 Seluruh Kolom Informasi Tabel */}
       <Drawer

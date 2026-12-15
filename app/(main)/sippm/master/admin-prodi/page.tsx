@@ -24,6 +24,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { SippmReviewerTab } from '@/components/sippm/SippmReviewerTab';
 import { sippmService } from '@/services/sippm.service';
 import type { SippmAdminProdiItem } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -69,6 +70,10 @@ export default function MasterSippmAdminProdiPage() {
     hasPermission('sippm.master.update') || hasPermission('sippm.proposal.finalize');
   const canDelete =
     hasPermission('sippm.master.delete') || hasPermission('sippm.proposal.finalize');
+
+  const [activeTab, setActiveTab] = useState<'admin-prodi' | 'reviewer-sippm'>('admin-prodi');
+  const [showReviewerFilter, setShowReviewerFilter] = useState(false);
+  const [reviewerModalOpen, setReviewerModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<SippmAdminProdiItem[]>([]);
@@ -371,8 +376,8 @@ export default function MasterSippmAdminProdiPage() {
   return (
     <div className="animate-fade-in space-y-6 w-full pb-12">
       <PageHeader
-        title="Master Admin SIPPM Program Studi"
-        description="Atur akun admin SIPPM untuk masing-masing Program Studi agar Evaluasi Reviewer otomatis terfilter sesuai prodi."
+        title="Master Admin SIPPM Prodi & Reviewer"
+        description="Atur akun Admin SIPPM per Program Studi serta penugasan role Reviewer SIPPM yang tersinkron ke SSO."
         action={
           <div className="flex items-center gap-2">
             <Button
@@ -383,53 +388,105 @@ export default function MasterSippmAdminProdiPage() {
                 color: 'var(--module-primary, #0d9488)',
               }}
               onClick={() => {
-                setDraftFilter(appliedFilter);
-                setShowFilter(true);
+                if (activeTab === 'admin-prodi') {
+                  setDraftFilter(appliedFilter);
+                  setShowFilter(true);
+                } else {
+                  setShowReviewerFilter(true);
+                }
               }}
             >
               Filter
             </Button>
             {canCreate && (
-              <Button icon={<Plus size={16} />} onClick={openCreateModal}>
-                Tambah Admin Prodi
+              <Button
+                icon={<Plus size={16} />}
+                onClick={() => {
+                  if (activeTab === 'admin-prodi') {
+                    openCreateModal();
+                  } else {
+                    setReviewerModalOpen(true);
+                  }
+                }}
+              >
+                {activeTab === 'admin-prodi' ? 'Tambah Admin Prodi' : 'Tambah Reviewer'}
               </Button>
             )}
           </div>
         }
       />
 
-      <div
-        className="rounded-xl border px-4 py-3 flex items-start gap-3"
-        style={{
-          borderColor: 'var(--module-primary, #0d9488)',
-          backgroundColor: 'var(--module-primary-subtle, rgba(13,148,136,0.06))',
-        }}
-      >
-        <UserCog
-          size={18}
-          className="shrink-0 mt-0.5"
-          style={{ color: 'var(--module-primary, #0d9488)' }}
-        />
-        <p className="text-2xs text-slate-600 leading-relaxed">
-          Setiap akun yang ditetapkan di sini otomatis mendapat hak akses{' '}
-          <strong>Admin SIPPM Prodi</strong> dan ketika membuka halaman{' '}
-          <strong>Evaluasi Reviewer</strong> hanya akan melihat proposal dari{' '}
-          <strong>Program Studi</strong> yang ditetapkan.
-        </p>
+      <div className="flex items-center gap-1 border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => setActiveTab('admin-prodi')}
+          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'admin-prodi'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Admin SIPPM Prodi
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reviewer-sippm')}
+          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'reviewer-sippm'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Reviewer SIPPM (SSO)
+        </button>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={rows}
-        isLoading={loading}
-        meta={meta}
-        onPageChange={(newPage) => setPage(newPage)}
-        onLimitChange={(newLimit) => {
-          setLimit(newLimit);
-          setPage(1);
-        }}
-        emptyMessage="Belum ada akun Admin SIPPM Prodi yang terdaftar."
-      />
+      {activeTab === 'reviewer-sippm' ? (
+        <SippmReviewerTab
+          canRead={canRead}
+          canCreate={canCreate}
+          canDelete={canDelete}
+          showFilter={showReviewerFilter}
+          setShowFilter={setShowReviewerFilter}
+          modalOpen={reviewerModalOpen}
+          setModalOpen={setReviewerModalOpen}
+        />
+      ) : (
+        <>
+          <div
+            className="rounded-xl border px-4 py-3 flex items-start gap-3"
+            style={{
+              borderColor: 'var(--module-primary, #0d9488)',
+              backgroundColor: 'var(--module-primary-subtle, rgba(13,148,136,0.06))',
+            }}
+          >
+            <UserCog
+              size={18}
+              className="shrink-0 mt-0.5"
+              style={{ color: 'var(--module-primary, #0d9488)' }}
+            />
+            <p className="text-2xs text-slate-600 leading-relaxed">
+              Setiap akun yang ditetapkan di sini otomatis mendapat role SSO{' '}
+              <strong>Admin SIPPM Prodi</strong> (tanpa menghapus role lama seperti <strong>Dosen</strong>)
+              dan ketika membuka halaman <strong>Evaluasi Reviewer</strong> hanya akan melihat proposal dari{' '}
+              <strong>Program Studi</strong> yang ditetapkan.
+            </p>
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={rows}
+            isLoading={loading}
+            meta={meta}
+            onPageChange={(newPage) => setPage(newPage)}
+            onLimitChange={(newLimit) => {
+              setLimit(newLimit);
+              setPage(1);
+            }}
+            emptyMessage="Belum ada akun Admin SIPPM Prodi yang terdaftar."
+          />
+        </>
+      )}
 
       {/* FILTER DRAWER */}
       <Drawer

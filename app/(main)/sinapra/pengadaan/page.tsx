@@ -28,7 +28,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, extractPaginatedResponse } from '@/lib/utils';
 import { sinapraService } from '@/services/sinapra.service';
 import type {
   PengajuanPengadaan,
@@ -83,29 +83,11 @@ export default function PengadaanPage() {
         search,
         status: statusFilter || undefined,
         sort_by: sortBy || undefined,
+        sort_order: sortDir || undefined,
         sort_dir: sortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<PengajuanPengadaan>(res, limit, page);
       setPengadaanList(items);
       setMeta(metaData);
     } catch {
@@ -227,7 +209,7 @@ export default function PengadaanPage() {
             {row.status?.replace('_', ' ')}
           </Badge>
           {row.sikeu_pencairan_id && (
-            <span className="text-3xs text-emerald-600 font-semibold flex items-center gap-2">
+            <span className="text-2xs text-emerald-600 font-semibold flex items-center gap-2">
               <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
               SIKEU Terhubung
             </span>

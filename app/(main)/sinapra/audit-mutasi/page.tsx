@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { sinapraService } from '@/services/sinapra.service';
 import { referensiService } from '@/services/referensi.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api.types';
 import type {
   StockOpname,
@@ -263,9 +264,10 @@ export default function AuditMutasiPage() {
         sort_by: opnameOrderBy,
         sort_dir: opnameOrderDir,
       });
-      setOpnameList(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) {
-        setOpnameMeta(res.meta);
+      const parsed = extractPaginatedResponse<StockOpname>(res, opnameLimit, opnamePage);
+      setOpnameList(parsed.items);
+      if (parsed.meta) {
+        setOpnameMeta(parsed.meta);
       }
     } catch {
       toast.error('Gagal mengambil daftar audit stock opname');
@@ -289,9 +291,10 @@ export default function AuditMutasiPage() {
         sort_by: mutasiOrderBy,
         sort_dir: mutasiOrderDir,
       });
-      setMutasiList(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) {
-        setMutasiMeta(res.meta);
+      const parsed = extractPaginatedResponse<MutasiAset>(res, mutasiLimit, mutasiPage);
+      setMutasiList(parsed.items);
+      if (parsed.meta) {
+        setMutasiMeta(parsed.meta);
       }
     } catch {
       toast.error('Gagal mengambil daftar mutasi aset');
@@ -314,9 +317,10 @@ export default function AuditMutasiPage() {
         sort_by: disposalOrderBy,
         sort_dir: disposalOrderDir,
       });
-      setDisposalList(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) {
-        setDisposalMeta(res.meta);
+      const parsed = extractPaginatedResponse<DisposalAset>(res, disposalLimit, disposalPage);
+      setDisposalList(parsed.items);
+      if (parsed.meta) {
+        setDisposalMeta(parsed.meta);
       }
     } catch {
       toast.error('Gagal mengambil daftar penghapusan aset');
@@ -505,9 +509,11 @@ export default function AuditMutasiPage() {
       key: 'kode_opname',
       label: 'KODE & SESI OPNAME',
       render: (row: StockOpname) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-xs text-slate-900">{row.kode_opname}</span>
-          <span className="text-2xs text-slate-500">Mulai: {row.tanggal_mulai}</span>
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs">
+            {row.kode_opname}
+          </span>
+          <span className="text-2xs text-slate-400 block">Mulai: {row.tanggal_mulai}</span>
         </div>
       ),
     },
@@ -515,9 +521,11 @@ export default function AuditMutasiPage() {
       key: 'ruangan',
       label: 'LOKASI RUANGAN / LAB',
       render: (row: StockOpname) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-xs text-slate-800">{row.ruangan?.nama || '-'}</span>
-          <span className="text-2xs text-slate-500">
+        <div>
+          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs block">
+            {row.ruangan?.nama || '-'}
+          </span>
+          <span className="text-2xs text-slate-400 block">
             {row.ruangan?.kode || '-'} ({row.ruangan?.gedung?.nama || 'Gedung'})
           </span>
         </div>
@@ -527,9 +535,9 @@ export default function AuditMutasiPage() {
       key: 'petugas',
       label: 'PETUGAS AUDITOR',
       render: (row: StockOpname) => (
-        <div className="flex flex-col">
-          <span className="text-xs text-slate-800">{row.petugas?.name || '-'}</span>
-          <span className="text-2xs text-slate-500">{row.petugas?.email || '-'}</span>
+        <div>
+          <span className="text-xs font-medium text-slate-800 block">{row.petugas?.name || '-'}</span>
+          <span className="text-2xs text-slate-400 block">{row.petugas?.email || '-'}</span>
         </div>
       ),
     },
@@ -539,16 +547,16 @@ export default function AuditMutasiPage() {
       render: (row: StockOpname) => {
         if (row.status === 'selesai') {
           return (
-            <Badge variant="success">
-              <span className="inline-flex items-center gap-2">
+            <Badge variant="success" className="text-2xs">
+              <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 size={12} /> Selesai Disinkron
               </span>
             </Badge>
           );
         }
         return (
-          <Badge variant="warning">
-            <span className="inline-flex items-center gap-2">
+          <Badge variant="warning" className="text-2xs">
+            <span className="inline-flex items-center gap-1.5">
               <AlertCircle size={12} /> Sedang Berlangsung
             </span>
           </Badge>
@@ -558,16 +566,19 @@ export default function AuditMutasiPage() {
     {
       key: 'aksi',
       label: 'AKSI',
+      align: 'right',
       render: (row: StockOpname) => (
-        <DropdownMenu
-          items={[
-            {
-              label: 'Periksa Checklist Fisik',
-              icon: <Eye size={14} />,
-              onClick: () => router.push(`/sinapra/audit-mutasi/opname/${row.id}`),
-            },
-          ]}
-        />
+        <div className="flex justify-end">
+          <DropdownMenu
+            items={[
+              {
+                label: 'Periksa Checklist Fisik',
+                icon: <Eye size={14} />,
+                onClick: () => router.push(`/sinapra/audit-mutasi/opname/${row.id}`),
+              },
+            ]}
+          />
+        </div>
       ),
     },
   ];
@@ -578,9 +589,13 @@ export default function AuditMutasiPage() {
       key: 'aset',
       label: 'BARANG / ASET',
       render: (row: MutasiAset) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-xs text-slate-900">{row.aset?.nama || '-'}</span>
-          <span className="text-2xs text-slate-500">Kode: {row.aset?.kode_aset || '-'}</span>
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs">
+            {row.aset?.kode_aset || '-'}
+          </span>
+          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs block">
+            {row.aset?.nama || '-'}
+          </span>
         </div>
       ),
     },
@@ -588,13 +603,13 @@ export default function AuditMutasiPage() {
       key: 'lokasi',
       label: 'LOKASI ASAL -> TUJUAN',
       render: (row: MutasiAset) => (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-2 text-xs text-slate-800">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
             <span>{row.ruanganAsal?.nama || '-'}</span>
             <ArrowRight size={14} className="text-slate-400" />
             <span>{row.ruanganTujuan?.nama || '-'}</span>
           </div>
-          <span className="text-2xs text-slate-500">Alasan: {row.alasan}</span>
+          <span className="text-2xs text-slate-400 block line-clamp-1">Alasan: {row.alasan}</span>
         </div>
       ),
     },
@@ -602,9 +617,9 @@ export default function AuditMutasiPage() {
       key: 'pemohon',
       label: 'PEMOHON & TANGGAL',
       render: (row: MutasiAset) => (
-        <div className="flex flex-col">
-          <span className="text-xs text-slate-800">{row.pemohon?.name || '-'}</span>
-          <span className="text-2xs text-slate-500">{row.tanggal_pengajuan}</span>
+        <div>
+          <span className="text-xs font-medium text-slate-800 block">{row.pemohon?.name || '-'}</span>
+          <span className="text-2xs text-slate-400 block">{row.tanggal_pengajuan}</span>
         </div>
       ),
     },
@@ -614,8 +629,8 @@ export default function AuditMutasiPage() {
       render: (row: MutasiAset) => {
         if (row.status === 'disetujui') {
           return (
-            <Badge variant="success">
-              <span className="inline-flex items-center gap-2">
+            <Badge variant="success" className="text-2xs">
+              <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 size={12} /> Disetujui
               </span>
             </Badge>
@@ -623,16 +638,16 @@ export default function AuditMutasiPage() {
         }
         if (row.status === 'ditolak') {
           return (
-            <Badge variant="danger">
-              <span className="inline-flex items-center gap-2">
+            <Badge variant="danger" className="text-2xs">
+              <span className="inline-flex items-center gap-1.5">
                 <XCircle size={12} /> Ditolak
               </span>
             </Badge>
           );
         }
         return (
-          <Badge variant="warning">
-            <span className="inline-flex items-center gap-2">
+          <Badge variant="warning" className="text-2xs">
+            <span className="inline-flex items-center gap-1.5">
               <AlertCircle size={12} /> Menunggu Penerimaan
             </span>
           </Badge>
@@ -642,6 +657,7 @@ export default function AuditMutasiPage() {
     {
       key: 'aksi',
       label: 'AKSI',
+      align: 'right',
       render: (row: MutasiAset) => {
         const items = [];
         if (row.status === 'diajukan') {
@@ -654,7 +670,11 @@ export default function AuditMutasiPage() {
             },
           });
         }
-        return <DropdownMenu items={items.length > 0 ? items : [{ label: 'Detail Pengajuan', onClick: () => {} }]} />;
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={items.length > 0 ? items : [{ label: 'Detail Pengajuan', onClick: () => {} }]} />
+          </div>
+        );
       },
     },
   ];
@@ -665,9 +685,11 @@ export default function AuditMutasiPage() {
       key: 'nomor_bap',
       label: 'NOMOR BAP & TANGGAL',
       render: (row: DisposalAset) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-xs text-slate-900">{row.nomor_bap || '-'}</span>
-          <span className="text-2xs text-slate-500">{row.tanggal_disposal}</span>
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs">
+            {row.nomor_bap || '-'}
+          </span>
+          <span className="text-2xs text-slate-400 block">{row.tanggal_disposal}</span>
         </div>
       ),
     },
@@ -675,9 +697,11 @@ export default function AuditMutasiPage() {
       key: 'aset',
       label: 'NAMA ASET',
       render: (row: DisposalAset) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-xs text-slate-900">{row.aset?.nama || '-'}</span>
-          <span className="text-2xs text-slate-500">
+        <div>
+          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs block">
+            {row.aset?.nama || '-'}
+          </span>
+          <span className="text-2xs text-slate-400 block">
             {row.aset?.kode_aset || '-'} ({row.aset?.ruangan?.nama || 'Tanpa Ruang'})
           </span>
         </div>
@@ -687,11 +711,11 @@ export default function AuditMutasiPage() {
       key: 'metode',
       label: 'METODE & RESIDU',
       render: (row: DisposalAset) => (
-        <div className="flex flex-col">
-          <span className="text-xs uppercase font-medium text-slate-800">
+        <div>
+          <span className="text-xs uppercase font-medium text-slate-800 block">
             {row.metode_disposal.replace('_', ' ')}
           </span>
-          <span className="text-2xs text-slate-600 font-medium">
+          <span className="text-2xs text-slate-400 font-medium block">
             Residu: Rp {Number(row.nilai_residu || 0).toLocaleString('id-ID')}
           </span>
         </div>
@@ -703,8 +727,8 @@ export default function AuditMutasiPage() {
       render: (row: DisposalAset) => {
         if (row.status === 'disetujui') {
           return (
-            <Badge variant="success">
-              <span className="inline-flex items-center gap-2">
+            <Badge variant="success" className="text-2xs">
+              <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 size={12} /> Disetujui Dihapus
               </span>
             </Badge>
@@ -712,16 +736,16 @@ export default function AuditMutasiPage() {
         }
         if (row.status === 'ditolak') {
           return (
-            <Badge variant="danger">
-              <span className="inline-flex items-center gap-2">
+            <Badge variant="danger" className="text-2xs">
+              <span className="inline-flex items-center gap-1.5">
                 <XCircle size={12} /> Usulan Ditolak
               </span>
             </Badge>
           );
         }
         return (
-          <Badge variant="warning">
-            <span className="inline-flex items-center gap-2">
+          <Badge variant="warning" className="text-2xs">
+            <span className="inline-flex items-center gap-1.5">
               <AlertCircle size={12} /> Menunggu Persetujuan
             </span>
           </Badge>
@@ -731,6 +755,7 @@ export default function AuditMutasiPage() {
     {
       key: 'aksi',
       label: 'AKSI',
+      align: 'right',
       render: (row: DisposalAset) => {
         const items = [];
         if (row.status === 'diajukan') {
@@ -743,7 +768,11 @@ export default function AuditMutasiPage() {
             },
           });
         }
-        return <DropdownMenu items={items.length > 0 ? items : [{ label: 'Detail Usulan BAP', onClick: () => {} }]} />;
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={items.length > 0 ? items : [{ label: 'Detail Usulan BAP', onClick: () => {} }]} />
+          </div>
+        );
       },
     },
   ];
@@ -938,57 +967,51 @@ export default function AuditMutasiPage() {
           KONTEN TAB 1: STOCK OPNAME FISIK
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'opname' && (
-        <div className="bg-white rounded-b-xl border border-slate-200 shadow-sm p-4">
-          <DataTable
-            columns={opnameColumns}
-            data={opnameList}
-            isLoading={opnameLoading}
-            meta={opnameMeta}
-            onPageChange={(p) => setOpnamePage(p)}
-            onLimitChange={(l) => {
-              setOpnameLimit(l);
-              setOpnamePage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={opnameColumns}
+          data={opnameList}
+          isLoading={opnameLoading}
+          meta={opnameMeta}
+          onPageChange={(p) => setOpnamePage(p)}
+          onLimitChange={(l) => {
+            setOpnameLimit(l);
+            setOpnamePage(1);
+          }}
+        />
       )}
 
       {/* ─────────────────────────────────────────────────────────────
           KONTEN TAB 2: MUTASI ASET ANTAR-RUANGAN
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'mutasi' && (
-        <div className="bg-white rounded-b-xl border border-slate-200 shadow-sm p-4">
-          <DataTable
-            columns={mutasiColumns}
-            data={mutasiList}
-            isLoading={mutasiLoading}
-            meta={mutasiMeta}
-            onPageChange={(p) => setMutasiPage(p)}
-            onLimitChange={(l) => {
-              setMutasiLimit(l);
-              setMutasiPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={mutasiColumns}
+          data={mutasiList}
+          isLoading={mutasiLoading}
+          meta={mutasiMeta}
+          onPageChange={(p) => setMutasiPage(p)}
+          onLimitChange={(l) => {
+            setMutasiLimit(l);
+            setMutasiPage(1);
+          }}
+        />
       )}
 
       {/* ─────────────────────────────────────────────────────────────
           KONTEN TAB 3: DISPOSAL / PEMUTIHAN ASET
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'disposal' && (
-        <div className="bg-white rounded-b-xl border border-slate-200 shadow-sm p-4">
-          <DataTable
-            columns={disposalColumns}
-            data={disposalList}
-            isLoading={disposalLoading}
-            meta={disposalMeta}
-            onPageChange={(p) => setDisposalPage(p)}
-            onLimitChange={(l) => {
-              setDisposalLimit(l);
-              setDisposalPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={disposalColumns}
+          data={disposalList}
+          isLoading={disposalLoading}
+          meta={disposalMeta}
+          onPageChange={(p) => setDisposalPage(p)}
+          onLimitChange={(l) => {
+            setDisposalLimit(l);
+            setDisposalPage(1);
+          }}
+        />
       )}
 
       {/* ─────────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import {
   Building2,
   Info,
   RotateCcw,
+  Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -22,7 +23,9 @@ import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
+import { SinapraLaboranProdiTab } from '@/components/sinapra/SinapraLaboranProdiTab';
 import { sinapraService } from '@/services/sinapra.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type {
   SinapraProdiRoleItem,
   SinapraAvailableRole,
@@ -30,6 +33,10 @@ import type {
 import type { PaginationMeta } from '@/types/api.types';
 
 export default function PlottingRoleProdiPage() {
+  const [activeTab, setActiveTab] = useState<'plotting-role' | 'personel-prodi'>('plotting-role');
+  const [showPersonelFilter, setShowPersonelFilter] = useState(false);
+  const [personelModalOpen, setPersonelModalOpen] = useState(false);
+
   const [dataList, setDataList] = useState<SinapraProdiRoleItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
@@ -66,27 +73,7 @@ export default function PlottingRoleProdiPage() {
         sort_order: sortOrder || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-        metaData = res.meta;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<SinapraProdiRoleItem>(res, limit, page);
       setDataList(items);
       setMeta(metaData);
     } catch {
@@ -251,47 +238,95 @@ export default function PlottingRoleProdiPage() {
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
-        title="Plotting Role Program Studi"
-        description="Pemetaan wewenang role laboran pengampu sarana, prasarana, & laboratorium per program studi (Data live dari SIAKAD)"
+        title="Plotting Role & Personel Program Studi"
+        description="Pemetaan wewenang role laboran dan penugasan personel penanggung jawab per program studi (tersinkron ke SSO)"
         action={
           <div className="flex gap-2">
             <Button
               variant="outline"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
               icon={<Filter size={16} />}
-              onClick={() => setShowFilterDrawer(true)}
+              onClick={() => {
+                if (activeTab === 'plotting-role') {
+                  setShowFilterDrawer(true);
+                } else {
+                  setShowPersonelFilter(true);
+                }
+              }}
             >
               Filter
             </Button>
+            {activeTab === 'personel-prodi' && (
+              <Button
+                icon={<Plus size={16} />}
+                onClick={() => setPersonelModalOpen(true)}
+              >
+                Tugaskan Personel
+              </Button>
+            )}
           </div>
         }
       />
 
-      {/* INFORMATIONAL NOTICE BANNER */}
-      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex items-start gap-3">
-        <Info size={18} className="text-[var(--module-primary)] shrink-0 mt-0.5" />
-        <div className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          <span className="font-bold text-slate-800 dark:text-slate-200">Integrasi Terpusat Modul SIAKAD:</span>{' '}
-          Seluruh data Program Studi pada tabel ini merujuk langsung secara dinamis ke master data SIAKAD. Apabila terdapat program studi baru atau perubahan nama di SIAKAD, data akan otomatis ter-update di SINAPRA. Admin SINAPRA berfokus menentukan role laboran pengampu operasional pada masing-masing prodi.
-        </div>
+      <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setActiveTab('plotting-role')}
+          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'plotting-role'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Plotting Role Program Studi
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('personel-prodi')}
+          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'personel-prodi'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Penugasan Personel Prodi (SSO)
+        </button>
       </div>
 
-      {/* DATA TABLE (Standard SIMPEG: bg-white Solid, Server-side pagination) */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-        <DataTable
-          columns={columns}
-          data={dataList}
-          isLoading={isLoading}
-          meta={meta}
-          onPageChange={(p) => setPage(p)}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
-          keyExtractor={(row) => row.id}
-          emptyMessage="Tidak ada data program studi ditemukan."
+      {activeTab === 'personel-prodi' ? (
+        <SinapraLaboranProdiTab
+          showFilter={showPersonelFilter}
+          setShowFilter={setShowPersonelFilter}
+          modalOpen={personelModalOpen}
+          setModalOpen={setPersonelModalOpen}
         />
-      </div>
+      ) : (
+        <>
+          {/* INFORMATIONAL NOTICE BANNER */}
+          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex items-start gap-3">
+            <Info size={18} className="text-[var(--module-primary)] shrink-0 mt-0.5" />
+            <div className="text-2xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <span className="font-bold text-slate-800 dark:text-slate-200">Integrasi Terpusat Modul SIAKAD:</span>{' '}
+              Seluruh data Program Studi pada tabel ini merujuk langsung secara dinamis ke master data SIAKAD. Apabila terdapat program studi baru atau perubahan nama di SIAKAD, data akan otomatis ter-update di SINAPRA. Admin SINAPRA berfokus menentukan role laboran pengampu operasional pada masing-masing prodi.
+            </div>
+          </div>
+
+          {/* DATA TABLE (Standard SIMPEG: bg-white Solid, Server-side pagination) */}
+          <DataTable
+            columns={columns}
+            data={dataList}
+            isLoading={isLoading}
+            meta={meta}
+            onPageChange={(p) => setPage(p)}
+            onLimitChange={(l) => {
+              setLimit(l);
+              setPage(1);
+            }}
+            keyExtractor={(row) => row.id}
+            emptyMessage="Tidak ada data program studi ditemukan."
+          />
+        </>
+      )}
 
       {/* ------------------------------------------------------------ */}
       {/* FILTER DRAWER (Standard SSO/IAM Kanan ke Kiri) */}

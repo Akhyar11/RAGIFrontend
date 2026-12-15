@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import type { PaginationMeta } from '@/types/api.types';
 
 // ============================================================
 // cn — Utility untuk menggabungkan class Tailwind
@@ -344,4 +345,87 @@ export function getApiErrorMessage(err: any, fallbackMessage = 'Terjadi kesalaha
 
   return message || err.message || fallbackMessage;
 }
+
+// ============================================================
+// extractPaginatedResponse — Normalisasi response pagination dari berbagai format Backend
+// ============================================================
+export function extractPaginatedResponse<T = any>(
+  res: any,
+  fallbackLimit: number = 15,
+  fallbackPage: number = 1
+): { items: T[]; meta: PaginationMeta | undefined } {
+  const normalizeMeta = (raw: any, count: number): PaginationMeta => {
+    const perPage = Number(raw?.per_page) || fallbackLimit;
+    const currentPage = Number(raw?.current_page) || fallbackPage;
+    const total = raw?.total !== undefined && raw?.total !== null ? Number(raw.total) : count;
+    const lastPage = Number(raw?.last_page) || Math.max(1, Math.ceil(total / perPage));
+    const from =
+      raw?.from !== undefined && raw?.from !== null
+        ? Number(raw.from)
+        : count > 0
+          ? (currentPage - 1) * perPage + 1
+          : 0;
+    const to =
+      raw?.to !== undefined && raw?.to !== null
+        ? Number(raw.to)
+        : count > 0
+          ? (currentPage - 1) * perPage + count
+          : 0;
+
+    return {
+      current_page: currentPage,
+      last_page: lastPage,
+      per_page: perPage,
+      total,
+      from,
+      to,
+    };
+  };
+
+  // Format 1: { status: 'success', data: T[], meta: { current_page, ... } }
+  if (res && Array.isArray(res.data) && res.meta && typeof res.meta === 'object') {
+    return {
+      items: res.data,
+      meta: normalizeMeta(res.meta, res.data.length),
+    };
+  }
+
+  // Format 2: Laravel raw paginator { data: T[], current_page, last_page, ... }
+  if (res && Array.isArray(res.data) && 'current_page' in res) {
+    return {
+      items: res.data,
+      meta: normalizeMeta(res, res.data.length),
+    };
+  }
+
+  // Format 3: Nested wrapper { data: { items: T[], meta: {...} } }
+  if (res && res.data && Array.isArray(res.data.items)) {
+    const items = res.data.items;
+    return {
+      items,
+      meta: res.data.meta ? normalizeMeta(res.data.meta, items.length) : undefined,
+    };
+  }
+
+  // Format 4: Nested Laravel data.data paginator { data: { data: T[], current_page, ... } }
+  if (res && res.data && Array.isArray(res.data.data)) {
+    const items = res.data.data;
+    const metaSource = res.data.meta || ('current_page' in res.data ? res.data : res.meta);
+    return {
+      items,
+      meta: metaSource ? normalizeMeta(metaSource, items.length) : undefined,
+    };
+  }
+
+  if (Array.isArray(res?.data)) {
+    return { items: res.data, meta: undefined };
+  }
+
+  if (Array.isArray(res)) {
+    return { items: res, meta: undefined };
+  }
+
+  return { items: [], meta: undefined };
+}
+
 

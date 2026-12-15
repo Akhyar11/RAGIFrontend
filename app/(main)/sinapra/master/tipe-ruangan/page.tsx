@@ -29,6 +29,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { SinapraImportModal } from '@/components/sinapra/SinapraImportModal';
 import { sinapraService } from '@/services/sinapra.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type { MasterTipeRuangan } from '@/types/sinapra.types';
 import type { PaginationMeta } from '@/types/api.types';
 
@@ -99,10 +100,9 @@ export default function MasterTipeRuanganPage() {
         sort_order: sortDir,
       });
 
-      setDataList(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) {
-        setMeta(res.meta);
-      }
+      const { items, meta: metaData } = extractPaginatedResponse<MasterTipeRuangan>(res, limit, page);
+      setDataList(items);
+      setMeta(metaData);
     } catch {
       toast.error('Gagal mengambil daftar master tipe ruangan');
     } finally {
@@ -171,43 +171,45 @@ export default function MasterTipeRuanganPage() {
 
   const columns: ColumnDef<MasterTipeRuangan>[] = [
     {
-      key: 'no',
-      label: 'NO',
-      render: (_item: MasterTipeRuangan, index: number) => (
-        <span className="text-slate-500 text-xs font-semibold">{((page - 1) * limit) + (index ?? 0) + 1}</span>
-      ),
-    },
-    {
       key: 'kode',
-      label: 'KODE & NAMA TIPE',
+      label: 'KODE & IDENTITAS',
       render: (item: MasterTipeRuangan) => (
-        <div className="flex flex-col">
-          <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">{item.kode}</span>
-          <span className="text-xs text-slate-600 font-medium">{item.nama}</span>
+        <div>
+          <span className="font-mono font-bold text-[var(--module-primary)] block text-xs uppercase">
+            {item.kode}
+          </span>
+          <span className="text-2xs text-slate-400 font-mono block">
+            ID #{item.id}
+          </span>
         </div>
       ),
     },
     {
-      key: 'deskripsi',
-      label: 'DESKRIPSI FASILITAS',
+      key: 'nama',
+      label: 'NAMA TIPE & DESKRIPSI',
       render: (item: MasterTipeRuangan) => (
-        <span className="text-xs text-slate-600 line-clamp-2">
-          {item.deskripsi || <span className="text-slate-400 italic">Tidak ada deskripsi</span>}
-        </span>
+        <div>
+          <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+            {item.nama}
+          </div>
+          <div className="text-2xs text-slate-400 line-clamp-1">
+            {item.deskripsi || 'Tidak ada deskripsi fasilitas'}
+          </div>
+        </div>
       ),
     },
     {
       key: 'urutan',
       label: 'URUTAN',
       render: (item: MasterTipeRuangan) => (
-        <span className="text-xs font-bold text-slate-700">{item.urutan}</span>
+        <span className="text-xs font-semibold text-slate-700">{item.urutan}</span>
       ),
     },
     {
       key: 'status',
       label: 'STATUS',
       render: (item: MasterTipeRuangan) => (
-        <Badge variant={item.is_active ? 'success' : 'secondary'}>
+        <Badge variant={item.is_active ? 'success' : 'secondary'} className="text-2xs">
           {item.is_active ? 'Aktif' : 'Non-aktif'}
         </Badge>
       ),
@@ -217,21 +219,23 @@ export default function MasterTipeRuanganPage() {
       label: 'AKSI',
       align: 'right',
       render: (item: MasterTipeRuangan) => (
-        <DropdownMenu
-          items={[
-            {
-              label: 'Edit Tipe Ruangan',
-              icon: <Edit2 size={14} />,
-              onClick: () => handleOpenEditModal(item),
-            },
-            {
-              label: 'Hapus Tipe Ruangan',
-              icon: <Trash2 size={14} className="text-rose-500" />,
-              variant: 'danger',
-              onClick: () => setDeletingItem(item),
-            },
-          ]}
-        />
+        <div className="flex justify-end">
+          <DropdownMenu
+            items={[
+              {
+                label: 'Edit Tipe Ruangan',
+                icon: <Edit2 size={14} />,
+                onClick: () => handleOpenEditModal(item),
+              },
+              {
+                label: 'Hapus Tipe Ruangan',
+                icon: <Trash2 size={14} className="text-rose-500" />,
+                variant: 'danger',
+                onClick: () => setDeletingItem(item),
+              },
+            ]}
+          />
+        </div>
       ),
     },
   ];
@@ -262,19 +266,17 @@ export default function MasterTipeRuanganPage() {
         }
       />
 
-      <div className="card">
-        <DataTable
-          columns={columns}
-          data={dataList}
-          isLoading={isLoading}
-          meta={meta}
-          onPageChange={(p) => setPage(p)}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        data={dataList}
+        isLoading={isLoading}
+        meta={meta}
+        onPageChange={(p) => setPage(p)}
+        onLimitChange={(l) => {
+          setLimit(l);
+          setPage(1);
+        }}
+      />
 
       {/* FILTER DRAWER */}
       <Drawer

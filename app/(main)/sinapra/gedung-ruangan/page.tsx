@@ -34,6 +34,7 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { SinapraImportModal } from '@/components/sinapra/SinapraImportModal';
 import { sinapraService } from '@/services/sinapra.service';
 import { siakadService } from '@/services/siakad.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type {
   Gedung,
   GedungFormPayload,
@@ -124,29 +125,11 @@ export default function GedungRuanganPage() {
         search: gedungSearch,
         status: gedungStatusFilter || undefined,
         sort_by: gedungSortBy || undefined,
+        sort_order: gedungSortDir || undefined,
         sort_dir: gedungSortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<Gedung>(res, gedungLimit, gedungPage);
       setGedungList(items);
       setGedungMeta(metaData);
     } catch {
@@ -170,29 +153,11 @@ export default function GedungRuanganPage() {
         status: ruanganStatusFilter || undefined,
         gedung_id: ruanganGedungFilterObj ? parseInt(ruanganGedungFilterObj.value) : undefined,
         sort_by: ruanganSortBy || undefined,
+        sort_order: ruanganSortDir || undefined,
         sort_dir: ruanganSortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<Ruangan>(res, ruanganLimit, ruanganPage);
       setRuanganList(items);
       setRuanganMeta(metaData);
     } catch {
@@ -721,6 +686,12 @@ export default function GedungRuanganPage() {
             setGedungLimit(l);
             setGedungPage(1);
           }}
+          emptyMessage={
+            <div className="p-8 text-center text-slate-400">
+              <Building2 size={48} className="mx-auto mb-4 opacity-40" />
+              <p>Tidak ada data gedung ditemukan.</p>
+            </div>
+          }
         />
       ) : (
         <DataTable
@@ -733,6 +704,12 @@ export default function GedungRuanganPage() {
             setRuanganLimit(l);
             setRuanganPage(1);
           }}
+          emptyMessage={
+            <div className="p-8 text-center text-slate-400">
+              <Home size={48} className="mx-auto mb-4 opacity-40" />
+              <p>Tidak ada data ruangan ditemukan.</p>
+            </div>
+          }
         />
       )}
 

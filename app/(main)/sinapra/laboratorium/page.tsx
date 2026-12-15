@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { sinapraService } from '@/services/sinapra.service';
+import { extractPaginatedResponse } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api.types';
 import type {
   LabBhp,
@@ -244,12 +245,12 @@ export default function SinapraLaboratoriumPage() {
         satuan_id: bhpSatuanId ? Number(bhpSatuanId) : undefined,
         status_stok: bhpStatusStok || undefined,
         sort_by: bhpOrderBy,
+        sort_order: bhpOrderDir,
         sort_dir: bhpOrderDir,
       });
-      const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
-      setBhpList(items);
-      if (res?.data?.meta) setBhpMeta(res.data.meta);
-      else if (res?.meta) setBhpMeta(res.meta);
+      const parsed = extractPaginatedResponse<LabBhp>(res, bhpLimit, bhpPage);
+      setBhpList(parsed.items);
+      if (parsed.meta) setBhpMeta(parsed.meta);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal memuat data BHP laboratorium');
     } finally {
@@ -269,12 +270,12 @@ export default function SinapraLaboratoriumPage() {
         catatan: sbtCatatan || undefined,
         tanggal_pengajuan: sbtTanggalPengajuan || undefined,
         sort_by: sbtOrderBy,
+        sort_order: sbtOrderDir,
         sort_dir: sbtOrderDir,
       });
-      const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
-      setSbtList(items);
-      if (res?.data?.meta) setSbtMeta(res.data.meta);
-      else if (res?.meta) setSbtMeta(res.meta);
+      const parsed = extractPaginatedResponse<BebasTanggungan>(res, sbtLimit, sbtPage);
+      setSbtList(parsed.items);
+      if (parsed.meta) setSbtMeta(parsed.meta);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal memuat surat bebas tanggungan');
     } finally {
@@ -299,12 +300,12 @@ export default function SinapraLaboratoriumPage() {
         status_kelayakan: kalibrasiStatus || undefined,
         mendekati_kadaluarsa: kalibrasiMendekati || undefined,
         sort_by: kalibrasiOrderBy,
+        sort_order: kalibrasiOrderDir,
         sort_dir: kalibrasiOrderDir,
       });
-      const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
-      setKalibrasiList(items);
-      if (res?.data?.meta) setKalibrasiMeta(res.data.meta);
-      else if (res?.meta) setKalibrasiMeta(res.meta);
+      const parsed = extractPaginatedResponse<AlatKalibrasi>(res, kalibrasiLimit, kalibrasiPage);
+      setKalibrasiList(parsed.items);
+      if (parsed.meta) setKalibrasiMeta(parsed.meta);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal memuat data kalibrasi alat');
     } finally {
@@ -1056,57 +1057,51 @@ export default function SinapraLaboratoriumPage() {
       {/* KONTEN TAB 1: BAHAN HABIS PAKAI (BHP) */}
       {/* ───────────────────────────────────────────────────────────── */}
       {activeTab === 'bhp' && (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-          <DataTable
-            columns={bhpColumns}
-            data={bhpList}
-            isLoading={bhpLoading}
-            meta={bhpMeta}
-            onPageChange={(p) => setBhpPage(p)}
-            onLimitChange={(l) => {
-              setBhpLimit(l);
-              setBhpPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={bhpColumns}
+          data={bhpList}
+          isLoading={bhpLoading}
+          meta={bhpMeta}
+          onPageChange={(p) => setBhpPage(p)}
+          onLimitChange={(l) => {
+            setBhpLimit(l);
+            setBhpPage(1);
+          }}
+        />
       )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* KONTEN TAB 2: SURAT BEBAS TANGGUNGAN */}
       {/* ───────────────────────────────────────────────────────────── */}
       {activeTab === 'bebas_tanggungan' && (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-          <DataTable
-            columns={sbtColumns}
-            data={sbtList}
-            isLoading={sbtLoading}
-            meta={sbtMeta}
-            onPageChange={(p) => setSbtPage(p)}
-            onLimitChange={(l) => {
-              setSbtLimit(l);
-              setSbtPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={sbtColumns}
+          data={sbtList}
+          isLoading={sbtLoading}
+          meta={sbtMeta}
+          onPageChange={(p) => setSbtPage(p)}
+          onLimitChange={(l) => {
+            setSbtLimit(l);
+            setSbtPage(1);
+          }}
+        />
       )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* KONTEN TAB 3: KALIBRASI ALAT PRESISI */}
       {/* ───────────────────────────────────────────────────────────── */}
       {activeTab === 'kalibrasi' && (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-          <DataTable
-            columns={kalibrasiColumns}
-            data={kalibrasiList}
-            isLoading={kalibrasiLoading}
-            meta={kalibrasiMeta}
-            onPageChange={(p) => setKalibrasiPage(p)}
-            onLimitChange={(l) => {
-              setKalibrasiLimit(l);
-              setKalibrasiPage(1);
-            }}
-          />
-        </div>
+        <DataTable
+          columns={kalibrasiColumns}
+          data={kalibrasiList}
+          isLoading={kalibrasiLoading}
+          meta={kalibrasiMeta}
+          onPageChange={(p) => setKalibrasiPage(p)}
+          onLimitChange={(l) => {
+            setKalibrasiLimit(l);
+            setKalibrasiPage(1);
+          }}
+        />
       )}
 
       {/* ───────────────────────────────────────────────────────────── */}

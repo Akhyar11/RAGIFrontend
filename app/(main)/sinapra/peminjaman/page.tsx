@@ -29,7 +29,7 @@ import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
-import { formatDate } from '@/lib/utils';
+import { formatDate, extractPaginatedResponse } from '@/lib/utils';
 import { sinapraService } from '@/services/sinapra.service';
 import type {
   PeminjamanRuangan,
@@ -106,29 +106,11 @@ export default function PeminjamanPage() {
         search: ruanganSearch,
         status: ruanganStatusFilter || undefined,
         sort_by: ruanganSortBy || undefined,
+        sort_order: ruanganSortDir || undefined,
         sort_dir: ruanganSortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<PeminjamanRuangan>(res, ruanganLimit, ruanganPage);
       setRuanganList(items);
       setRuanganMeta(metaData);
     } catch {
@@ -148,29 +130,11 @@ export default function PeminjamanPage() {
         search: asetSearch,
         status: asetStatusFilter || undefined,
         sort_by: asetSortBy || undefined,
+        sort_order: asetSortDir || undefined,
         sort_dir: asetSortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<PeminjamanAset>(res, asetLimit, asetPage);
       setAsetList(items);
       setAsetMeta(metaData);
     } catch {

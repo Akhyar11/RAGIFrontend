@@ -7,6 +7,7 @@ import type {
   RuanganFormPayload,
   LaboranProdi,
   AssignLaboranProdiPayload,
+  EligibleSinapraUser,
   CheckKetersediaanPayload,
   CheckKetersediaanResponse,
   KategoriAset,
@@ -164,6 +165,11 @@ export const sinapraService = {
   // ── LABORAN PROGRAM STUDI ─────────────────────────────────────
   getLaboranProdiList: async (params?: any): Promise<PaginatedResponse<LaboranProdi>> => {
     const { data } = await apiClient.get<PaginatedResponse<LaboranProdi>>('/sinapra/laboran-prodi', { params });
+    return data;
+  },
+
+  getEligibleLaboranUsers: async (params?: Record<string, any>): Promise<PaginatedResponse<EligibleSinapraUser>> => {
+    const { data } = await apiClient.get<PaginatedResponse<EligibleSinapraUser>>('/sinapra/laboran-prodi/eligible-users', { params });
     return data;
   },
 

@@ -36,6 +36,7 @@ import type {
   MasterReferensiItem,
   SippmAdminProdiItem,
   EligibleSippmAdminUser,
+  SippmReviewerItem,
   EvaluateReviewerProposalPayload,
   ReviewerProposalsResponse,
   MasterTemplateDokumen,
@@ -1035,6 +1036,34 @@ export const sippmService = {
 
   destroySippmAdminProdi: async (id: number): Promise<ApiResponse<void>> => {
     const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/admin-prodi/${id}`);
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Master Reviewer SIPPM (SSO Role reviewer_sippm)
+  // ------------------------------------------------------------
+  getSippmReviewers: async (params?: Record<string, any>): Promise<PaginatedResponse<SippmReviewerItem>> => {
+    const { data } = await apiClient.get<PaginatedResponse<SippmReviewerItem>>('/sippm/master/reviewers', {
+      params,
+    });
+    return data;
+  },
+
+  getEligibleSippmReviewers: async (params?: Record<string, any>): Promise<PaginatedResponse<EligibleSippmAdminUser>> => {
+    const { data } = await apiClient.get<PaginatedResponse<EligibleSippmAdminUser>>(
+      '/sippm/master/reviewers/eligible-users',
+      { params }
+    );
+    return data;
+  },
+
+  storeSippmReviewer: async (payload: { user_id: number }): Promise<ApiResponse<SippmReviewerItem>> => {
+    const { data } = await apiClient.post<ApiResponse<SippmReviewerItem>>('/sippm/master/reviewers', payload);
+    return data;
+  },
+
+  destroySippmReviewer: async (userId: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/reviewers/${userId}`);
     return data;
   },
 

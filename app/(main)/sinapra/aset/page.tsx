@@ -35,7 +35,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { AsetLabelPrintModal } from '@/components/sinapra/AsetLabelPrintModal';
 import { SinapraImportModal } from '@/components/sinapra/SinapraImportModal';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, extractPaginatedResponse } from '@/lib/utils';
 import { sinapraService } from '@/services/sinapra.service';
 import { siakadService } from '@/services/siakad.service';
 import type {
@@ -228,29 +228,11 @@ export default function AsetPage() {
         kategori_id: kategoriFilterObj ? parseInt(kategoriFilterObj.value) : undefined,
         program_studi_id: prodiFilterObj ? parseInt(prodiFilterObj.value) : undefined,
         sort_by: sortBy || undefined,
+        sort_order: sortDir || undefined,
         sort_dir: sortDir || undefined,
       });
 
-      let items = [];
-      let metaData = undefined;
-
-      if (res && Array.isArray(res.data) && 'current_page' in res) {
-        items = res.data;
-        metaData = {
-          current_page: res.current_page,
-          last_page: res.last_page,
-          per_page: res.per_page,
-          total: res.total,
-          from: res.from,
-          to: res.to,
-        };
-      } else if (res && res.data && Array.isArray(res.data.items)) {
-        items = res.data.items;
-        metaData = res.data.meta;
-      } else if (res && Array.isArray(res.data)) {
-        items = res.data;
-      }
-
+      const { items, meta: metaData } = extractPaginatedResponse<Aset>(res, limit, page);
       setAsetList(items);
       setMeta(metaData);
     } catch {
@@ -263,9 +245,9 @@ export default function AsetPage() {
   const fetchKategori = async () => {
     setIsKategoriLoading(true);
     try {
-      const res: any = await sinapraService.getKategoriList();
-      let items = res?.data?.items || res?.data || res || [];
-      if (Array.isArray(items)) setKategoriList(items);
+      const res: any = await sinapraService.getKategoriList({ per_page: 100 });
+      const { items } = extractPaginatedResponse<KategoriAset>(res, 100, 1);
+      setKategoriList(items);
     } catch {
       toast.error('Gagal memuat kategori aset.');
     } finally {
@@ -628,6 +610,12 @@ export default function AsetPage() {
           setLimit(l);
           setPage(1);
         }}
+        emptyMessage={
+          <div className="p-8 text-center text-slate-400">
+            <Boxes size={48} className="mx-auto mb-4 opacity-40" />
+            <p>Tidak ada data inventaris aset ditemukan.</p>
+          </div>
+        }
       />
 
       {/* DELETE ASET CONFIRM DIALOG */}

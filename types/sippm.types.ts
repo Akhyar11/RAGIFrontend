@@ -1317,6 +1317,35 @@ export interface EligibleSippmAdminUser {
   homebase?: string;
 }
 
+export interface SippmReviewerItem {
+  id: number;
+  name: string;
+  username: string;
+  email?: string;
+  pegawai?: {
+    id: number;
+    nama_lengkap?: string;
+    nip?: string;
+    nidn?: string;
+  };
+  dosen?: {
+    id: number;
+    nidn?: string;
+    program_studi?: {
+      id: number;
+      kode_prodi?: string;
+      nama: string;
+      jenjang?: string;
+    };
+  };
+  roles?: {
+    id: number;
+    name: string;
+    slug: string;
+  }[];
+  created_at?: string;
+}
+
 export interface EvaluateReviewerProposalPayload {
   stage: 'kaprodi' | 'admin';
   scores: Record<number, number>;

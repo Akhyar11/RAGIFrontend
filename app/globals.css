@@ -1447,6 +1447,13 @@ body.sidebar-resizing {
   overflow: hidden;
 }
 
+/* Di layar kecil sidebar menjadi overlay: panel mengisi lebarnya. */
+@media (max-width: 1024px) {
+  .sidebar-panel {
+    width: 100%;
+  }
+}
+
 .sidebar-panel-brand-row {
   display: flex;
   align-items: center;

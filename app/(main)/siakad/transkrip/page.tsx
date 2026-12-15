@@ -23,6 +23,7 @@ import { Modal } from '@/components/ui/Modal';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { siakadService } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
+import { PenilaianBerlangsung, type MataKuliahDinilai } from '../nilai/_components/PenilaianDetail';
 import {
   SEMESTER_OPTIONS,
   TRANSKRIP_SORT_BY_OPTIONS,
@@ -68,6 +69,7 @@ interface TranskripItem {
 }
 
 interface TranskripData {
+  berlangsung?: MataKuliahDinilai[];
   mahasiswa?: TranskripMahasiswa;
   ringkasan?: TranskripRingkasan;
   items?: TranskripItem[];
@@ -474,6 +476,12 @@ function TranskripNilaiContent() {
           </div>
         </CardBody>
       </Card>
+
+      {isMahasiswaOnly && (
+        <div className="print:hidden">
+          <PenilaianBerlangsung items={transkripData?.berlangsung ?? []} />
+        </div>
+      )}
 
       {/* Tabel Transkrip Nilai */}
       <Card>

@@ -852,6 +852,11 @@ export const siakadService = {
     return response.data;
   },
 
+  getTranskripDetail: async (krsDetailId: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get(`/v1/siakad/perkuliahan/transkrip/detail/${krsDetailId}`);
+    return response.data;
+  },
+
   // OBE (Outcome-Based Education)
   getCpls: async (params?: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.get('/v1/siakad/obe/cpl', { params });
@@ -1398,6 +1403,40 @@ export const siakadService = {
 
   saveAbsensi: async (pertemuanId: number, payload: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.post(`/v1/siakad/perkuliahan/pertemuan/${pertemuanId}/absensi`, payload);
+    return response.data;
+  },
+
+  getNilaiDosenKelas: async (distribusiId: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas`);
+    return response.data;
+  },
+
+  getNilaiDosen: async (distribusiId: number, kelasId: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas/${kelasId}`);
+    return response.data;
+  },
+
+  saveNilaiDosen: async (distribusiId: number, kelasId: number, payload: { is_final: boolean; grades: any[] }): Promise<ApiResponse<any>> => {
+    const response = await apiClient.put(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas/${kelasId}`, payload);
+    return response.data;
+  },
+
+  clearNilaiDosen: async (distribusiId: number, kelasId: number): Promise<ApiResponse<any>> => {
+    const response = await apiClient.delete(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas/${kelasId}`);
+    return response.data;
+  },
+
+  uploadNilaiDosen: async (distribusiId: number, kelasId: number, file: File): Promise<ApiResponse<any>> => {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await apiClient.post(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas/${kelasId}/upload`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
+  downloadNilaiDosen: async (distribusiId: number, kelasId: number, jenis: 'template' | 'export'): Promise<Blob> => {
+    const response = await apiClient.get(`/v1/siakad/obe/nilai-dosen/${distribusiId}/kelas/${kelasId}/${jenis}`, { responseType: 'blob' });
     return response.data;
   },
 

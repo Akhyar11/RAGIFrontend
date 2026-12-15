@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { NilaiMahasiswaView } from './_components/NilaiMahasiswaView';
+import { RpsDosenList } from '../rps/_components/RpsDosenList';
 
 function SiakadNilaiPengelolaView() {
   const router = useRouter();
@@ -914,5 +915,7 @@ function SiakadNilaiPengelolaView() {
 export default function SiakadNilaiPortalPage() {
   const { hasRole, isSuperAdmin, hasPermission } = useAuth();
   const isMahasiswa = hasRole('mahasiswa') && !isSuperAdmin && !hasPermission('siakad.nilai.koreksi.approve');
-  return isMahasiswa ? <NilaiMahasiswaView /> : <SiakadNilaiPengelolaView />;
+  if (isMahasiswa) return <NilaiMahasiswaView />;
+  const isDosen = hasRole('dosen') && !isSuperAdmin && !hasPermission('siakad.nilai.koreksi.approve');
+  return isDosen ? <RpsDosenList mode="nilai" /> : <SiakadNilaiPengelolaView />;
 }

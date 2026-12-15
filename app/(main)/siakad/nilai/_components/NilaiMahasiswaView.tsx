@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Award, BookOpen, Check, Download, Filter, GraduationCap, RotateCcw, TrendingUp } from 'lucide-react';
+import { Award, BookOpen, Check, Download, Eye, Filter, GraduationCap, RotateCcw, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -10,12 +10,15 @@ import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
 import { Select } from '@/components/ui/Select';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
+import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { siakadService } from '@/services/siakad.service';
+import { DetailPenilaianModal, PenilaianBerlangsung, hurufVariant, type MataKuliahDinilai } from './PenilaianDetail';
 
 /** Sentinel filter "semua semester" (bukan entitas master). */
 const SEMESTER_ALL = 'all';
 
 interface TranskripItem {
+  krs_detail_id?: number;
   semester_label?: string;
   semester?: number | null;
   tahun_akademik_id?: number | null;
@@ -44,14 +47,6 @@ interface SemesterGroup {
   ips: number;
 }
 
-const hurufVariant = (huruf?: string | null): 'green' | 'blue' | 'amber' | 'red' | 'gray' => {
-  const h = String(huruf || '');
-  if (h.startsWith('A')) return 'green';
-  if (h.startsWith('B')) return 'blue';
-  if (h.startsWith('C')) return 'amber';
-  if (h) return 'red';
-  return 'gray';
-};
 
 const columns: ColumnDef<TranskripItem>[] = [
   {
@@ -92,6 +87,24 @@ export function NilaiMahasiswaView() {
   const [draftSemester, setDraftSemester] = useState<string>(SEMESTER_ALL); // pilihan di dalam drawer
   const [showFilter, setShowFilter] = useState(false);
 
+  const [dipilih, setDipilih] = useState<TranskripItem | null>(null);
+  const [berlangsung, setBerlangsung] = useState<MataKuliahDinilai[]>([]);
+
+  const kolomNilai: ColumnDef<TranskripItem>[] = [
+    ...columns,
+    {
+      key: 'aksi',
+      label: 'AKSI',
+      align: 'center',
+      render: (row) =>
+        row.krs_detail_id ? (
+          <DropdownMenu items={[{ label: 'Detail', icon: <Eye size={14} />, onClick: () => setDipilih(row) }]} />
+        ) : (
+          '-'
+        ),
+    },
+  ];
+
   useEffect(() => {
     let active = true;
     siakadService
@@ -100,6 +113,7 @@ export function NilaiMahasiswaView() {
         if (!active) return;
         setItems(Array.isArray(res?.data?.items) ? res.data.items : []);
         setRingkasan(res?.data?.ringkasan || {});
+        setBerlangsung(res?.data?.berlangsung || []);
       })
       .catch(() => toast.error('Gagal memuat nilai Anda'))
       .finally(() => active && setIsLoading(false));
@@ -205,11 +219,13 @@ export function NilaiMahasiswaView() {
       </div>
 
       {isLoading && <p className="text-xs text-slate-400 text-center py-6">Memuat nilai...</p>}
-      {!isLoading && groups.length === 0 && (
+      {!isLoading && groups.length === 0 && berlangsung.length === 0 && (
         <Card>
           <CardBody className="p-6 text-center text-xs text-slate-500">Belum ada nilai yang tercatat untuk Anda.</CardBody>
         </Card>
       )}
+
+      <PenilaianBerlangsung items={berlangsung} />
 
       {visibleGroups.map((group) => (
         <Card key={group.key}>
@@ -224,10 +240,11 @@ export function NilaiMahasiswaView() {
             <Badge variant="blue" className="text-2xs font-bold">IPS {group.ips.toFixed(2)}</Badge>
           </CardHeader>
           <CardBody className="p-0">
-            <DataTable columns={columns} data={group.items} emptyMessage="Tidak ada nilai." />
+            <DataTable columns={kolomNilai} data={group.items} emptyMessage="Tidak ada nilai." />
           </CardBody>
         </Card>
       ))}
+      <DetailPenilaianModal item={dipilih} onClose={() => setDipilih(null)} />
       <Drawer
         position="right"
         open={showFilter}

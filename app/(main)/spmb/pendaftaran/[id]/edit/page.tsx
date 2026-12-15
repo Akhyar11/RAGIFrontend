@@ -328,7 +328,11 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
           }));
         setNationalityOptions(nat);
 
-        const usage = (data.kode_diskon_usage as SpmbKodeDiskonUsage | null | undefined) ?? null;
+        const rawUsage = data.kode_diskon_usage as (Omit<SpmbKodeDiskonUsage, 'kode_diskon'> & { kode_diskon: string | { kode?: string } }) | null | undefined;
+        // Relasi kodeDiskon pada backend bernama sama dengan kolom, sehingga bisa terkirim sebagai objek.
+        const usage: SpmbKodeDiskonUsage | null = rawUsage
+          ? { ...rawUsage, kode_diskon: typeof rawUsage.kode_diskon === 'string' ? rawUsage.kode_diskon : String(rawUsage.kode_diskon?.kode ?? '') }
+          : null;
         setDiskonUsage(usage);
         setKodeDiskon(str(data.kode_diskon) || usage?.kode_diskon || '');
         const defaults = toDefaults(data);

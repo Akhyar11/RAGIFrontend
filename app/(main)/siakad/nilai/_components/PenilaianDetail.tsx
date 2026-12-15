@@ -16,6 +16,7 @@ export interface MataKuliahDinilai {
   kode_mk: string;
   nama_mk: string;
   sks: number;
+  ada_nilai?: boolean;
 }
 
 interface RincianIndikator {
@@ -34,11 +35,11 @@ interface DetailNilai {
   rincian: RincianIndikator[];
 }
 
-export const hurufVariant = (huruf?: string | null): 'green' | 'blue' | 'amber' | 'red' | 'gray' => {
+export const hurufVariant = (huruf?: string | null): 'green' | 'blue' | 'yellow' | 'red' | 'gray' => {
   const h = String(huruf || '');
   if (h.startsWith('A')) return 'green';
   if (h.startsWith('B')) return 'blue';
-  if (h.startsWith('C')) return 'amber';
+  if (h.startsWith('C')) return 'yellow';
   if (h) return 'red';
   return 'gray';
 };
@@ -64,7 +65,7 @@ function RincianPenilaian({ detail }: { detail: DetailNilai }) {
           <p className="text-2xs font-semibold uppercase tracking-wider text-slate-500">{detail.final ? 'Nilai Akhir' : 'Nilai Sementara'}</p>
           <p className="font-mono text-2xl font-black text-slate-900">{detail.nilai_angka ?? '-'}</p>
         </div>
-        <Badge variant={detail.final ? hurufVariant(detail.nilai_huruf) : 'amber'} className="font-mono text-sm font-bold">
+        <Badge variant={detail.final ? hurufVariant(detail.nilai_huruf) : 'yellow'} className="font-mono text-sm font-bold">
           {detail.final ? detail.nilai_huruf || '-' : 'Belum publish'}
         </Badge>
       </div>
@@ -159,7 +160,11 @@ export function PenilaianBerlangsung({ items }: { items: MataKuliahDinilai[] }) 
       ),
     },
     { key: 'sks', label: 'SKS', align: 'center', render: (row) => <span className="font-mono text-xs font-bold">{row.sks}</span> },
-    { key: 'status', label: 'STATUS', align: 'center', render: () => <Badge variant="amber" className="text-2xs font-bold">Belum publish</Badge> },
+    { key: 'status', label: 'STATUS', align: 'center', render: (row) => (
+      <Badge variant={row.ada_nilai ? 'yellow' : 'gray'} className="text-2xs font-bold" dot>
+        {row.ada_nilai ? 'Sedang dinilai' : 'Belum dinilai'}
+      </Badge>
+    ) },
     {
       key: 'aksi',
       label: 'AKSI',

@@ -73,6 +73,16 @@ const columns: ColumnDef<TranskripItem>[] = [
       </Badge>
     ),
   },
+  {
+    key: 'status',
+    label: 'STATUS',
+    align: 'center',
+    render: () => (
+      <Badge variant="green" className="text-2xs font-bold" dot>
+        Final
+      </Badge>
+    ),
+  },
   { key: 'mutu', label: 'MUTU', align: 'center', render: (row) => <span className="font-mono text-xs">{Number(row.bobot_mutu ?? 0).toFixed(2)}</span> },
   { key: 'mutu_sks', label: 'MUTU × SKS', align: 'center', render: (row) => <span className="font-mono text-xs">{Number(row.mutu_x_sks ?? 0).toFixed(2)}</span> },
 ];

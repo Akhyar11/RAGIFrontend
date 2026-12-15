@@ -1,47 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
-import { Eye, Filter, RotateCcw } from 'lucide-react';
+import { BookOpen, Eye, Filter, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 import { Select, type SelectOption } from '@/components/ui/Select';
-import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { siakadService } from '@/services/siakad.service';
 import { formatTahunAkademikLabel } from '@/lib/obe-settings';
-import type { PaginationMeta } from '@/types/api.types';
 
 interface RpsMahasiswaRow {
   tahun_akademik_id: number;
   tahun_akademik: { id: number; kode?: string; nama?: string };
   semester_anjuran?: number | null;
   mata_kuliah: { id: number; kode_mk: string; nama: string; total_sks: number };
-  kurikulum?: { kode?: string; nama?: string } | null;
-  rps: { id: number; kode_rps?: string | null; tahun_ajaran?: string | null; status?: string; dosen_pengembang?: string | null; koordinator?: string | null } | null;
-}
-
-interface SemesterOption {
-  value: number;
-  label: string;
+  program_studi_nama?: string | null;
+  dosen?: string[];
 }
 
 // Himpunan nilai tetap bawaan domain endpoint (bukan data entitas master).
-const STATUS_RPS_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Semua status' },
-  { value: 'tersedia', label: 'Tersedia (disetujui)' },
-  { value: 'belum', label: 'Belum tersedia' },
-];
 const SORT_BY_OPTIONS: SelectOption[] = [
-  { value: 'semester', label: 'Semester' },
   { value: 'nama', label: 'Nama Mata Kuliah' },
   { value: 'kode', label: 'Kode Mata Kuliah' },
 ];
@@ -51,26 +37,20 @@ const SORT_ORDER_OPTIONS: SelectOption[] = [
 ];
 
 const filterSchema = z.object({
-  semester: z.object({ value: z.number(), label: z.string() }).nullable(),
   search: z.string().max(150, 'Maksimal 150 karakter'),
-  kurikulum: z.string().max(100, 'Maksimal 100 karakter'),
   dosen: z.string().max(150, 'Maksimal 150 karakter'),
-  status_rps: z.enum(['', 'tersedia', 'belum'], { message: 'Status tidak valid' }),
-  sort_by: z.enum(['semester', 'nama', 'kode'], { message: 'Kolom urut tidak valid' }),
+  sort_by: z.enum(['nama', 'kode'], { message: 'Kolom urut tidak valid' }),
   sort_order: z.enum(['asc', 'desc'], { message: 'Arah urutan tidak valid' }),
 });
 type FilterForm = z.infer<typeof filterSchema>;
 
-const DEFAULT_FILTER: FilterForm = { semester: null, search: '', kurikulum: '', dosen: '', status_rps: '', sort_by: 'nama', sort_order: 'asc' };
+const DEFAULT_FILTER: FilterForm = { search: '', dosen: '', sort_by: 'nama', sort_order: 'asc' };
 
-/** Daftar mata kuliah pada KRS mahasiswa beserta akses baca RPS-nya, dengan filter semester. */
+/** Mata kuliah pada KRS semester aktif beserta akses baca RPS-nya. */
 export function RpsMahasiswaList() {
   const router = useRouter();
   const [rows, setRows] = useState<RpsMahasiswaRow[]>([]);
-  const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
 
   const [filter, setFilter] = useState<FilterForm>(DEFAULT_FILTER);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -86,37 +66,22 @@ export function RpsMahasiswaList() {
     let active = true;
     siakadService
       .getRpsSaya({
-        page,
-        per_page: limit,
-        tahun_akademik_id: filter.semester?.value,
+        per_page: 100,
         search: filter.search || undefined,
-        kurikulum: filter.kurikulum || undefined,
         dosen: filter.dosen || undefined,
-        status_rps: filter.status_rps || undefined,
         sort_by: filter.sort_by,
         sort_order: filter.sort_order,
       })
       .then((res) => {
         if (!active) return;
         setRows(Array.isArray(res?.data) ? res.data : []);
-        setMeta(res?.meta as PaginationMeta | undefined);
       })
       .catch(() => active && toast.error('Gagal memuat daftar RPS'))
       .finally(() => active && setIsLoading(false));
     return () => {
       active = false;
     };
-  }, [page, limit, filter]);
-
-  const loadSemesterOptions = useCallback(async (keyword: string): Promise<SemesterOption[]> => {
-    try {
-      const res = await siakadService.getTahunAkademiks({ search: keyword || undefined, per_page: 50 });
-      const list: { id: number; nama?: string; kode?: string; tahun_mulai?: number; tahun_selesai?: number }[] = Array.isArray(res?.data) ? res.data : res?.data?.items || [];
-      return list.map((ta) => ({ value: Number(ta.id), label: formatTahunAkademikLabel(ta) }));
-    } catch {
-      return [];
-    }
-  }, []);
+  }, [filter]);
 
   const openDrawer = () => {
     reset(filter);
@@ -125,14 +90,12 @@ export function RpsMahasiswaList() {
 
   const applyFilter = handleSubmit((values) => {
     setFilter(values);
-    setPage(1);
     setDrawerOpen(false);
   });
 
   const resetFilter = () => {
     reset(DEFAULT_FILTER);
     setFilter(DEFAULT_FILTER);
-    setPage(1);
     setDrawerOpen(false);
   };
 
@@ -141,64 +104,40 @@ export function RpsMahasiswaList() {
       key: 'mata_kuliah',
       label: 'Mata Kuliah',
       render: (row) => (
-        <div className="leading-snug">
-          <span className="font-mono font-bold text-slate-900 block text-xs">{row.mata_kuliah.kode_mk || '-'}</span>
-          <span className="text-xs text-slate-700 block uppercase font-medium">{row.mata_kuliah.nama || 'Tanpa Nama MK'}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'kurikulum',
-      label: 'Kurikulum',
-      render: (row) => (
-        <span className="text-xs font-semibold text-slate-700 block">{row.kurikulum?.kode || row.kurikulum?.nama || '-'}</span>
+        <span className="font-bold text-slate-900 text-xs tracking-tight uppercase block font-mono">
+          {row.mata_kuliah.kode_mk || '-'} - {row.mata_kuliah.nama || 'Tanpa Nama Mata Kuliah'}
+        </span>
       ),
     },
     {
       key: 'semester',
       label: 'Semester',
       align: 'center',
-      render: (row) => (
-        <div className="text-center">
-          <span className="text-xs font-bold text-slate-800 block">{formatTahunAkademikLabel(row.tahun_akademik) || '-'}</span>
-          <span className="font-mono text-2xs text-slate-500">{row.mata_kuliah.total_sks ?? 0} SKS</span>
-        </div>
-      ),
+      render: (row) => <span className="text-xs font-semibold text-slate-800">{row.semester_anjuran ?? '-'}</span>,
+    },
+    {
+      key: 'sks',
+      label: 'SKS',
+      align: 'center',
+      render: (row) => <span className="text-xs font-semibold text-slate-800">{row.mata_kuliah.total_sks ?? 0}</span>,
     },
     {
       key: 'dosen',
-      label: 'Dosen Koordinator / Pengembang',
-      render: (row) => {
-        if (!row.rps || (!row.rps.koordinator && !row.rps.dosen_pengembang)) {
-          return <span className="text-2xs text-slate-300 italic">Belum ditentukan</span>;
-        }
-        return (
-          <div className="space-y-1.5 text-2xs leading-snug">
-            {row.rps.koordinator && (
-              <div>
-                <span style={{ color: 'var(--module-primary)' }} className="font-bold block">Koordinator:</span>
-                <span className="text-slate-800 font-semibold">{row.rps.koordinator}</span>
-              </div>
-            )}
-            {row.rps.dosen_pengembang && (
-              <div>
-                <span className="text-slate-500 font-bold block">Pengembang:</span>
-                <span className="text-slate-700 font-semibold">{row.rps.dosen_pengembang}</span>
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'status_rps',
-      label: 'Status',
-      align: 'center',
+      label: 'Dosen',
       render: (row) =>
-        row.rps ? (
-          <Badge variant="green" className="text-2xs font-semibold">Disetujui</Badge>
+        row.dosen?.length ? (
+          <div className="flex flex-col items-start gap-1.5">
+            {row.dosen.map((nama, i) => (
+              <span
+                key={nama}
+                className={`inline-block px-3 py-0.5 rounded-full text-xs font-semibold shadow-2xs text-white ${i === 0 ? 'bg-sky-500' : 'bg-slate-800'}`}
+              >
+                {nama}
+              </span>
+            ))}
+          </div>
         ) : (
-          <span className="text-2xs text-slate-400 italic block">Belum tersedia</span>
+          <span className="text-slate-400 italic text-2xs">Belum ditentukan</span>
         ),
     },
     {
@@ -211,7 +150,6 @@ export function RpsMahasiswaList() {
             {
               label: 'Detail RPS',
               icon: <Eye size={14} />,
-              disabled: !row.rps,
               onClick: () => router.push(`/siakad/rps/mata-kuliah/${row.mata_kuliah.id}`),
             },
           ]}
@@ -220,36 +158,52 @@ export function RpsMahasiswaList() {
     },
   ];
 
+  const tahunAktif = rows[0] ? formatTahunAkademikLabel(rows[0].tahun_akademik) : null;
+  const namaProdi = rows[0]?.program_studi_nama || 'Program Studi';
+
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Rencana Pembelajaran Semester"
-        description="RPS dari mata kuliah yang tercatat pada KRS Anda. Hanya RPS yang sudah disetujui yang dapat dibuka."
-        breadcrumbs={[{ label: 'Portal SSO', href: '/dashboard' }, { label: 'SIAKAD', href: '/siakad' }, { label: 'RPS' }]}
+        description="RPS mata kuliah yang Anda ambil di KRS semester aktif."
+        breadcrumbs={[{ label: 'SIAKAD', href: '/siakad' }, { label: 'RPS' }]}
         action={
-          <Button
-            variant="outline"
-            icon={<Filter size={16} />}
-            onClick={openDrawer}
-            style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-          >
+          <Button variant="outline" size="sm" icon={<Filter size={16} />} onClick={openDrawer}>
             Filter
           </Button>
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={rows}
-        isLoading={isLoading}
-        meta={meta}
-        onPageChange={setPage}
-        onLimitChange={(next) => {
-          setLimit(next);
-          setPage(1);
-        }}
-        emptyMessage="Belum ada mata kuliah pada KRS Anda untuk filter ini."
-      />
+      {tahunAktif && (
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-primary-50 text-primary-600">
+            <BookOpen size={20} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold text-slate-800">Semester Aktif:</span>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-100 text-primary-800 border border-primary-200">
+                {tahunAktif}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">Menampilkan mata kuliah sesuai KRS yang Anda ambil.</p>
+          </div>
+        </div>
+      )}
+
+      <section className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 border-t-2 border-t-[var(--module-primary)]">
+          <h2 className="text-sm font-bold text-slate-800">{namaProdi}</h2>
+          <span className="text-2xs font-semibold text-slate-500">{rows.length} mata kuliah</span>
+        </div>
+        <DataTable
+          columns={columns}
+          data={rows}
+          isLoading={isLoading}
+          keyExtractor={(row) => row.mata_kuliah.id}
+          emptyMessage="Belum ada mata kuliah pada KRS semester aktif untuk filter ini."
+        />
+      </section>
 
       <Drawer
         isOpen={drawerOpen}
@@ -267,33 +221,8 @@ export function RpsMahasiswaList() {
         }
       >
         <form onSubmit={applyFilter} className="space-y-4 text-xs">
-          <Controller
-            control={control}
-            name="semester"
-            render={({ field }) => (
-              <AsyncSelect
-                label="Semester"
-                placeholder="Semua semester..."
-                loadOptions={loadSemesterOptions}
-                value={field.value}
-                onChange={(opt: { value?: number | string; label?: string } | null) =>
-                  field.onChange(opt?.value ? { value: Number(opt.value), label: String(opt.label ?? '') } : null)
-                }
-                isClearable
-                defaultOptions
-              />
-            )}
-          />
           <Input label="Mata Kuliah" placeholder="Cari nama atau kode mata kuliah..." error={errors.search?.message} {...register('search')} />
-          <Input label="Kurikulum" placeholder="Cari kode atau nama kurikulum..." error={errors.kurikulum?.message} {...register('kurikulum')} />
-          <Input label="Dosen Koordinator / Pengembang" placeholder="Cari nama dosen..." error={errors.dosen?.message} {...register('dosen')} />
-          <Controller
-            control={control}
-            name="status_rps"
-            render={({ field }) => (
-              <Select label="Status" options={STATUS_RPS_OPTIONS} value={field.value} onChange={field.onChange} error={errors.status_rps?.message} />
-            )}
-          />
+          <Input label="Dosen" placeholder="Cari nama dosen..." error={errors.dosen?.message} {...register('dosen')} />
           <div className="grid grid-cols-2 gap-4">
             <Controller
               control={control}

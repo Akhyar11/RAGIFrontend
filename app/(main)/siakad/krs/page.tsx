@@ -278,7 +278,8 @@ function KrsMandiriPortal() {
             {row.kelas?.mata_kuliah?.nama || row.mata_kuliah?.nama || row.nama_mata_kuliah || row.kelas?.nama_kelas || '-'}
           </span>
           <span className="font-mono text-2xs text-slate-500">
-            {row.kelas?.kode_kelas || row.kode_mk || '-'} • {row.kelas?.dosen_pengampu || row.dosen || 'Dosen Pengampu'}
+            {row.kelas?.kode_kelas || row.mata_kuliah?.kode_mk || row.kode_mk || '-'}
+            {row.master_kelas?.nama_kelas ? ` • ${row.master_kelas.nama_kelas}` : ''} • {row.kelas?.dosen_pengampu || row.dosen_nama || row.dosen || 'Dosen belum ditetapkan'}
           </span>
         </div>
       ),
@@ -288,7 +289,7 @@ function KrsMandiriPortal() {
       label: 'JADWAL & RUANG',
       render: (row) => (
         <span className="text-xs text-slate-700">
-          {row.kelas?.hari ? `${String(row.kelas.hari).toUpperCase()}, ${row.kelas.jam_mulai || ''} - ${row.kelas.jam_selesai || ''}` : '-'}
+          {row.kelas?.hari ? `${String(row.kelas.hari).toUpperCase()}, ${row.kelas.jam_mulai || ''} - ${row.kelas.jam_selesai || ''}` : 'Belum dijadwalkan'}
           {row.kelas?.ruangan ? ` (${row.kelas.ruangan})` : ''}
         </span>
       ),

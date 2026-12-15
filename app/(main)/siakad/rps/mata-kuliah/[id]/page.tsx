@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, BookOpen, FileText, Library, ListChecks } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookOpen, FileText, Library, ListChecks } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -30,6 +30,7 @@ interface RpsDetail {
   mata_kuliah: { id: number; kode_mk: string; nama: string; total_sks: number; semester_anjuran?: number | null };
   rps: {
     id: number;
+    status?: string | null;
     kode_rps?: string | null;
     tahun_ajaran?: string | null;
     semester?: number | null;
@@ -41,7 +42,7 @@ interface RpsDetail {
     jenis_pembelajaran?: string | null;
     pustaka_utama?: string | null;
     pustaka_pendukung?: string | null;
-  };
+  } | null;
   cpmk: { kode_cpmk: string; deskripsi: string }[];
   mingguan: Mingguan[];
 }
@@ -154,6 +155,22 @@ export default function RpsMahasiswaDetailPage() {
   }
 
   const { mata_kuliah: mk, rps } = data;
+  if (!rps) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={mk.nama}
+          description={`${mk.kode_mk} • ${mk.total_sks} SKS`}
+          breadcrumbs={[{ label: 'SIAKAD', href: '/siakad' }, { label: 'RPS', href: '/siakad/rps' }, { label: mk.nama }]}
+          action={kembali}
+        />
+        <Card>
+          <CardBody className="p-6 text-center text-xs text-slate-500">RPS mata kuliah ini belum disusun oleh dosen.</CardBody>
+        </Card>
+      </div>
+    );
+  }
+
   const info = [
     { label: 'Kode RPS', value: rps.kode_rps },
     { label: 'Tahun Ajaran', value: rps.tahun_ajaran },
@@ -172,11 +189,22 @@ export default function RpsMahasiswaDetailPage() {
         action={kembali}
       />
 
+      {rps.status !== 'disetujui' && (
+        <div role="alert" className="flex items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+          <AlertTriangle size={18} className="shrink-0 text-amber-600" />
+          <p className="text-xs sm:text-sm text-amber-900">
+            <strong className="font-bold">RPS masih draft.</strong> Isi dan bobot penilaian masih dapat berubah.
+          </p>
+        </div>
+      )}
+
       <Card>
         <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center gap-2">
           <FileText size={16} className="text-[var(--module-primary)]" />
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Identitas & Deskripsi</h2>
-          <Badge variant="green" className="text-2xs font-semibold ml-auto">Disetujui</Badge>
+          {rps.status === 'disetujui' && (
+            <Badge variant="green" className="text-2xs font-semibold ml-auto">Disetujui</Badge>
+          )}
         </CardHeader>
         <CardBody className="p-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

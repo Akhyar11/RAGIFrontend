@@ -420,6 +420,8 @@ export default function CreateManualPendaftaranPage() {
         gelombang_id: Number(selectedGelombang),
       });
       setDiskonCheck({ key: diskonKey, message: response.message, preview: response.data });
+      // Langsung terapkan ke nominal transfer yang harus diinput.
+      if (!getValues('nominal_bukti_transfer')) setValue('nominal_bukti_transfer', String(response.data.total_setelah_diskon));
     } catch (error: unknown) {
       const data = (error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }).response?.data;
       setDiskonCheck({ key: diskonKey, message: data?.errors?.kode_diskon?.[0] || data?.message || 'Kode diskon tidak dapat digunakan.' });
@@ -565,11 +567,11 @@ export default function CreateManualPendaftaranPage() {
           {currentDiskon && !currentDiskon.preview && <p className="text-xs font-semibold text-[var(--danger)]">{currentDiskon.message}</p>}
           {currentDiskon?.preview && (
             <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-              <p className="font-semibold">{currentDiskon.message}</p>
+              <p className="font-semibold">Kode diskon {currentDiskon.preview.kode} diinput dan valid.</p>
               {currentDiskon.preview.rincian.map((line) => (
                 <p key={`${line.tahap}-${line.komponen_biaya_id}`}>{line.nama} ({line.tahap === 'pendaftaran' ? 'pendaftaran' : 'daftar ulang'}): potongan {formatRupiah(line.nominal_diskon)}</p>
               ))}
-              <p>Biaya pendaftaran setelah potongan: <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</strong></p>
+              <p>Biaya pendaftaran: <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon + currentDiskon.preview.nominal_diskon)}</strong> menjadi <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</strong> (potongan {formatRupiah(currentDiskon.preview.nominal_diskon)}). Nominal transfer yang harus diinput: <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</strong></p>
             </div>
           )}
         </section>

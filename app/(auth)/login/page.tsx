@@ -101,7 +101,7 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="login-form">
         {/* Email */}
         <div className="login-field">
-          <label htmlFor="login-identifier" className="login-label">Email / Username / NIM / NIDN</label>
+          <label htmlFor="login-identifier" className="login-label">Email / Username / NIM / NIDN / No. HP</label>
           <input
             id="login-identifier"
             type="text"

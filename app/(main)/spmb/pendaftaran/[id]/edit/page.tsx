@@ -23,7 +23,7 @@ import { SpmbResidenceFields } from '@/components/spmb/SpmbResidenceFields';
 import { useProdiTersedia } from '@/hooks/useProdiTersedia';
 import { formatJalurGelombang } from '@/lib/spmb/gelombang';
 import { formatRupiah } from '@/lib/utils';
-import type { SpmbKodeDiskonUsage } from '@/types/spmb.types';
+import type { SpmbKodeDiskonPreview, SpmbKodeDiskonUsage } from '@/types/spmb.types';
 
 const optional = (max: number) => z.string().max(max).optional();
 
@@ -91,6 +91,7 @@ const editSchema = z.object({
     .refine((file) => /\.(pdf|jpe?g|png)$/i.test(file.name), 'Bukti transfer harus berformat PDF, JPG, atau PNG.')
     .optional(),
   nominal_bukti: z.string().optional(),
+  kode_diskon: z.string().trim().max(50, 'Kode diskon maksimal 50 karakter.').optional(),
 });
 
 type EditValues = z.infer<typeof editSchema>;
@@ -154,6 +155,8 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
   const [loading, setLoading] = useState(true);
   const [kodeDiskon, setKodeDiskon] = useState('');
   const [proofNominal, setProofNominal] = useState<Record<number, string>>({});
+  const [diskonCheck, setDiskonCheck] = useState<{ key: string; message: string; preview?: SpmbKodeDiskonPreview } | null>(null);
+  const [checkingDiskon, setCheckingDiskon] = useState(false);
   const [proofBusy, setProofBusy] = useState<number | null>(null);
   const [proofToAccept, setProofToAccept] = useState<ProofItem | null>(null);
   const [diskonUsage, setDiskonUsage] = useState<SpmbKodeDiskonUsage | null>(null);
@@ -172,6 +175,10 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
   const nationalityId = useWatch({ control, name: 'kewarganegaraan_id' }) || '';
   const selectedJalur = useWatch({ control, name: 'jalur_masuk_id' }) || '';
   const selectedProdi = useWatch({ control, name: 'program_studi_id' }) || '';
+  const selectedGelombang = useWatch({ control, name: 'gelombang_id' }) || '';
+  const kodeDiskonInput = (useWatch({ control, name: 'kode_diskon' }) || '').trim().toUpperCase();
+  const diskonKey = `${kodeDiskonInput}|${selectedJalur}|${selectedProdi}|${selectedGelombang}`;
+  const currentDiskon = diskonCheck?.key === diskonKey ? diskonCheck : null;
   const prodiTersedia = useProdiTersedia(selectedJalur, 'manual');
   const selectedThirdPartyIds = useWatch({ control, name: 'pihak_ketiga_user_ids' }) || [];
   const isWna = nationalityOptions.find((o) => o.value === nationalityId)?.code === NATIONALITY_CODE.WNA;
@@ -377,6 +384,30 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
     }
   };
 
+  const cekKodeDiskon = async () => {
+    if (!kodeDiskonInput || !selectedJalur || !selectedProdi || !selectedGelombang) {
+      toast.error('Isi kode diskon, jalur, program studi, dan gelombang terlebih dahulu.');
+      return;
+    }
+    setCheckingDiskon(true);
+    try {
+      const response = await spmbService.validateKodeDiskon({
+        kode: kodeDiskonInput,
+        jalur_masuk_id: Number(selectedJalur),
+        program_studi_id: Number(selectedProdi),
+        gelombang_id: Number(selectedGelombang),
+      });
+      setDiskonCheck({ key: diskonKey, message: response.message, preview: response.data });
+      // Langsung terapkan ke nominal transfer yang harus diinput.
+      if (!getValues('nominal_bukti')) setValue('nominal_bukti', String(response.data.total_setelah_diskon));
+    } catch (error) {
+      const data = (error as ApiError)?.response?.data;
+      setDiskonCheck({ key: diskonKey, message: data?.errors?.kode_diskon?.[0] || data?.message || 'Kode diskon tidak dapat digunakan.' });
+    } finally {
+      setCheckingDiskon(false);
+    }
+  };
+
   const terimaProof = async (proof: ProofItem) => {
     if (!pendaftar) return;
     const nominal = Number(proofNominal[proof.id]);
@@ -411,6 +442,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
     const payload: Record<string, string | number | number[] | null> = {};
     for (const [key, value] of Object.entries(values)) {
       if (key === 'pihak_ketiga_user_ids' || key === 'bukti_transfer' || key === 'nominal_bukti') continue;
+      if (key === 'kode_diskon' && (kodeDiskon || !value)) continue;
       payload[key] = value === '' || value === undefined ? null : (value as string);
     }
     payload.email = values.email;
@@ -652,12 +684,31 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
         </section>
 
         <section className="card space-y-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Kode Diskon</h2><p className="text-2xs text-slate-500">Kode diklaim saat pendaftaran dibuat dan tidak dapat diganti.</p></div>
-          <Input label="Kode Diskon" value={kodeDiskon} placeholder="Tidak ada kode diskon" disabled readOnly />
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Kode Diskon</h2><p className="text-2xs text-slate-500">{kodeDiskon ? 'Kode sudah diterapkan dan tidak dapat diganti.' : 'Belum ada kode diskon. Kode dapat diisi sekali; setelah tersimpan tidak dapat diganti.'}</p></div>
+          {kodeDiskon ? (
+            <Input label="Kode Diskon" value={kodeDiskon} disabled readOnly />
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div className="flex-1">
+                <Input label="Kode Diskon" placeholder="Contoh: SPMBHEMAT" error={errors.kode_diskon?.message} {...register('kode_diskon')} />
+              </div>
+              <Button type="button" variant="outline" className="min-h-11 sm:mt-6" loading={checkingDiskon} disabled={!kodeDiskonInput} onClick={cekKodeDiskon}>Cek Kode</Button>
+            </div>
+          )}
+          {!kodeDiskon && currentDiskon && !currentDiskon.preview && <p className="text-xs font-semibold text-[var(--danger)]">{currentDiskon.message}</p>}
+          {!kodeDiskon && currentDiskon?.preview && (
+            <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <p className="font-semibold">Kode diskon {currentDiskon.preview.kode} diinput dan valid. Kode diterapkan saat Simpan Perubahan.</p>
+              {currentDiskon.preview.rincian.filter((line) => line.tahap === 'pendaftaran').map((line) => (
+                <p key={line.komponen_biaya_id}>{line.nama}: {formatRupiah(line.nominal_biaya)} menjadi {formatRupiah(line.nominal_biaya - line.nominal_diskon)}</p>
+              ))}
+              <p>Biaya pendaftaran: <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon + currentDiskon.preview.nominal_diskon)}</strong> menjadi <strong>{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</strong> (potongan {formatRupiah(currentDiskon.preview.nominal_diskon)})</p>
+            </div>
+          )}
           {diskonUsage && (
-            <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 sm:grid-cols-2">
-              <p>Subtotal komponen: <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen))}</span></p>
-              <p>Potongan: <span className="font-semibold">{formatRupiah(Number(diskonUsage.nominal_diskon))}</span></p>
+            <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <p className="font-semibold">Kode diskon {diskonUsage.kode_diskon} sudah diinput.</p>
+              <p>Biaya pendaftaran: <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen))}</span> menjadi <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen) - Number(diskonUsage.nominal_diskon))}</span> (potongan {formatRupiah(Number(diskonUsage.nominal_diskon))})</p>
             </div>
           )}
         </section>
@@ -697,7 +748,13 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
 
         <section className="card space-y-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="text-2xs text-slate-500">Bukti yang diunggah bersama nominalnya langsung diterima dan dicatat sebagai pembayaran pendaftaran di SIKEU atas nama Anda sebagai penginput, lalu status pembayaran menjadi lunas. Nominal harus sama persis dengan tagihan; selain itu ditolak.</p></div>
-          {pendaftar.tagihan_pendaftaran && (
+          {!kodeDiskon && currentDiskon?.preview && !pendaftar.tagihan_pendaftaran?.sudah_terbit && (
+            <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+              <p>Dengan kode <span className="font-semibold">{currentDiskon.preview.kode}</span>, nominal yang harus dibayar: <span className="text-sm font-bold">{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</span></p>
+              <p className="mt-1 text-2xs">Kode diterapkan lebih dulu saat Simpan Perubahan, lalu bukti transfer dicatat.</p>
+            </div>
+          )}
+          {(kodeDiskon || !currentDiskon?.preview) && pendaftar.tagihan_pendaftaran && (
             <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
               <p>Tagihan pendaftaran: <span className="font-semibold">{formatRupiah(pendaftar.tagihan_pendaftaran.total)}</span>
                 {pendaftar.tagihan_pendaftaran.potongan > 0 && <> • potongan{pendaftar.tagihan_pendaftaran.kode_diskon ? ` kode ${pendaftar.tagihan_pendaftaran.kode_diskon}` : ''}: <span className="font-semibold">{formatRupiah(pendaftar.tagihan_pendaftaran.potongan)}</span></>}

@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Navbar } from '@/components/layout/Navbar';
+import { HelpdeskWidget } from '@/components/helpdesk/HelpdeskWidget';
 import { DemoBanner } from '@/components/layout/DemoBanner';
 import { ImpersonateBanner } from '@/components/layout/ImpersonateBanner';
 import { useUiStore } from '@/store/uiStore';
@@ -187,6 +188,9 @@ export function MainLayoutClient({
           </div>
           <main className="flex-1 w-full min-w-0 p-4 md:p-6">{children}</main>
         </div>
+        <Suspense fallback={null}>
+          <HelpdeskWidget />
+        </Suspense>
       </div>
     </LanguageProvider>
   );

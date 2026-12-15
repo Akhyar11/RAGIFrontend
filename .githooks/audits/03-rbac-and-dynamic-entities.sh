@@ -130,6 +130,16 @@ if [ $AI_EXIT_CODE -ne 0 ] && [ -x "$OPENCODE_BIN" ]; then
     fi
 fi
 
+# Penilai cadangan terakhir: Claude CLI, bila penilai lain gagal (mis. kuota habis) atau tidak memberi putusan.
+if { [ $AI_EXIT_CODE -ne 0 ] || ! echo "$RESULT" | grep -qE "PASSED|REJECTED"; } && command -v claude &> /dev/null; then
+    echo "⚠️ [Audit] Penilai lain gagal, beralih ke Claude (${CLAUDE_AUDIT_MODEL:-sonnet})..."
+    # Tanpa tool, MCP, dan pengaturan proyek: Claude hanya menilai teks prompt.
+    RESULT=$(timeout "${CLAUDE_AUDIT_TIMEOUT:-300}s" claude -p --model "${CLAUDE_AUDIT_MODEL:-sonnet}" --tools "" \
+        --strict-mcp-config --setting-sources "" --disable-slash-commands --no-session-persistence < "$PROMPT_FILE" 2>&1)
+    AI_EXIT_CODE=$?
+    REVIEWER="penilai cadangan (Claude)"
+fi
+
 rm -f "$PROMPT_FILE"
 
 if [ $AI_EXIT_CODE -ne 0 ]; then
@@ -153,5 +163,5 @@ elif ! echo "$RESULT" | grep -qi "PASSED"; then
     exit 1
 fi
 
-echo "✅ [Audit 3/3: RBAC & Dynamic Entities] PASSED (Divalidasi Big Pickle)."
+echo "✅ [Audit 3/3: RBAC & Dynamic Entities] PASSED (Divalidasi ${REVIEWER:-Big Pickle})."
 exit 0

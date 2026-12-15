@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { useAuth } from '@/hooks/useAuth';
 import { spmbService, type PendaftaranCalonMhs } from '@/services/spmb.service';
@@ -21,6 +22,8 @@ import { ASAL_LULUSAN_OPTIONS, AGAMA_OPTIONS, infoDaftarOptionsFor, normalizeInf
 import { SpmbResidenceFields } from '@/components/spmb/SpmbResidenceFields';
 import { useProdiTersedia } from '@/hooks/useProdiTersedia';
 import { formatJalurGelombang } from '@/lib/spmb/gelombang';
+import { formatRupiah } from '@/lib/utils';
+import type { SpmbKodeDiskonUsage } from '@/types/spmb.types';
 
 const optional = (max: number) => z.string().max(max).optional();
 
@@ -87,6 +90,7 @@ const editSchema = z.object({
     .refine((file) => file.size <= 10 * 1024 * 1024, 'Ukuran bukti transfer maksimal 10 MB.')
     .refine((file) => /\.(pdf|jpe?g|png)$/i.test(file.name), 'Bukti transfer harus berformat PDF, JPG, atau PNG.')
     .optional(),
+  nominal_bukti: z.string().optional(),
 });
 
 type EditValues = z.infer<typeof editSchema>;
@@ -148,6 +152,11 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
 
   const [pendaftar, setPendaftar] = useState<PendaftaranCalonMhs | null>(null);
   const [loading, setLoading] = useState(true);
+  const [kodeDiskon, setKodeDiskon] = useState('');
+  const [proofNominal, setProofNominal] = useState<Record<number, string>>({});
+  const [proofBusy, setProofBusy] = useState<number | null>(null);
+  const [proofToAccept, setProofToAccept] = useState<ProofItem | null>(null);
+  const [diskonUsage, setDiskonUsage] = useState<SpmbKodeDiskonUsage | null>(null);
   const [waveOptions, setWaveOptions] = useState<Array<SelectOption & { jalur: string }>>([]);
   const [jalurSeed, setJalurSeed] = useState<SelectOption[]>([]);
   const [programOptions, setProgramOptions] = useState<SelectOption[]>([]);
@@ -156,7 +165,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
   const [referrerSeed, setReferrerSeed] = useState<SelectOption[]>([]);
 
   const {
-    register, handleSubmit, control, setValue, getValues, reset, trigger,
+    register, handleSubmit, control, setValue, getValues, reset, trigger, setError,
     formState: { errors, isSubmitting },
   } = useForm<EditValues>({ resolver: zodResolver(editSchema), defaultValues: { pihak_ketiga_user_ids: [] } });
 
@@ -312,6 +321,9 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
           }));
         setNationalityOptions(nat);
 
+        const usage = (data.kode_diskon_usage as SpmbKodeDiskonUsage | null | undefined) ?? null;
+        setDiskonUsage(usage);
+        setKodeDiskon(str(data.kode_diskon) || usage?.kode_diskon || '');
         const defaults = toDefaults(data);
         // Data lama (import) belum memiliki kewarganegaraan: gunakan WNI sebagai nilai awal formulir.
         if (!defaults.kewarganegaraan_id) {
@@ -365,11 +377,40 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
     }
   };
 
+  const terimaProof = async (proof: ProofItem) => {
+    if (!pendaftar) return;
+    const nominal = Number(proofNominal[proof.id]);
+    if (!(nominal >= 1)) {
+      toast.error('Isi nominal bukti transfer terlebih dahulu.');
+      return;
+    }
+    setProofBusy(proof.id);
+    try {
+      const response = await spmbService.terimaBuktiTransferManual(pendaftar.id, proof.id, nominal);
+      const updated = response?.data as ProofItem;
+      setPendaftar({
+        ...pendaftar,
+        bukti_pembayaran_manual: (pendaftar.bukti_pembayaran_manual || []).map((item) => (item.id === proof.id ? { ...item, ...updated } : item)),
+      });
+      toast.success('Bukti transfer diterima dan pembayaran tercatat di SIKEU.');
+    } catch (error) {
+      const data = (error as ApiError)?.response?.data;
+      toast.error(data?.errors ? Object.values(data.errors).flat().join(' ') : data?.message || 'Gagal memproses bukti transfer.');
+    } finally {
+      setProofBusy(null);
+      setProofToAccept(null);
+    }
+  };
+
   const onSubmit = async (values: EditValues) => {
     if (!pendaftar) return;
+    if (values.bukti_transfer && !(Number(values.nominal_bukti) >= 1)) {
+      setError('nominal_bukti', { message: 'Nominal bukti transfer wajib diisi.' });
+      return;
+    }
     const payload: Record<string, string | number | number[] | null> = {};
     for (const [key, value] of Object.entries(values)) {
-      if (key === 'pihak_ketiga_user_ids' || key === 'bukti_transfer') continue;
+      if (key === 'pihak_ketiga_user_ids' || key === 'bukti_transfer' || key === 'nominal_bukti') continue;
       payload[key] = value === '' || value === undefined ? null : (value as string);
     }
     payload.email = values.email;
@@ -379,7 +420,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
 
     try {
       await spmbService.updatePendaftaran(pendaftar.id, payload);
-      if (values.bukti_transfer) await spmbService.uploadBuktiTransferPendaftaran(pendaftar.id, values.bukti_transfer);
+      if (values.bukti_transfer) await spmbService.uploadBuktiTransferPendaftaran(pendaftar.id, values.bukti_transfer, Number(values.nominal_bukti));
       toast.success('Data pendaftar berhasil diperbarui.');
       router.push(backUrl);
     } catch (error) {
@@ -611,6 +652,17 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
         </section>
 
         <section className="card space-y-4 p-4 sm:p-6">
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Kode Diskon</h2><p className="text-2xs text-slate-500">Kode diklaim saat pendaftaran dibuat dan tidak dapat diganti.</p></div>
+          <Input label="Kode Diskon" value={kodeDiskon} placeholder="Tidak ada kode diskon" disabled readOnly />
+          {diskonUsage && (
+            <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 sm:grid-cols-2">
+              <p>Subtotal komponen: <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen))}</span></p>
+              <p>Potongan: <span className="font-semibold">{formatRupiah(Number(diskonUsage.nominal_diskon))}</span></p>
+            </div>
+          )}
+        </section>
+
+        <section className="card space-y-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Referral dan Pihak Ketiga</h2><p className="text-2xs text-slate-500">Referral tidak dapat diubah setelah pendaftaran diverifikasi.</p></div>
           <Controller name="referrer_user_id" control={control} render={({ field }) => (
             <AsyncSelect
@@ -644,14 +696,45 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
         </section>
 
         <section className="card space-y-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="text-2xs text-slate-500">Unggahan baru ditambahkan ke daftar bukti dan menunggu verifikasi; tidak otomatis mengubah status pembayaran.</p></div>
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="text-2xs text-slate-500">Bukti yang diunggah bersama nominalnya langsung diterima dan dicatat sebagai pembayaran pendaftaran di SIKEU atas nama Anda sebagai penginput, lalu status pembayaran menjadi lunas. Nominal harus sama persis dengan tagihan; selain itu ditolak.</p></div>
+          {pendaftar.tagihan_pendaftaran && (
+            <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+              <p>Tagihan pendaftaran: <span className="font-semibold">{formatRupiah(pendaftar.tagihan_pendaftaran.total)}</span>
+                {pendaftar.tagihan_pendaftaran.potongan > 0 && <> • potongan{pendaftar.tagihan_pendaftaran.kode_diskon ? ` kode ${pendaftar.tagihan_pendaftaran.kode_diskon}` : ''}: <span className="font-semibold">{formatRupiah(pendaftar.tagihan_pendaftaran.potongan)}</span></>}
+              </p>
+              <p className="mt-1">Nominal yang harus dibayar: <span className="text-sm font-bold">{formatRupiah(pendaftar.tagihan_pendaftaran.sisa)}</span></p>
+            </div>
+          )}
           {proofs.length > 0 ? (
             <ul className="divide-y divide-slate-100 rounded border border-slate-200 text-xs">
               {proofs.map((proof) => (
-                <li key={proof.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="truncate font-semibold text-slate-800">{proof.original_name}</span>
-                  <span className="shrink-0 text-2xs text-slate-500">{proof.status.replace(/_/g, ' ')}</span>
-                  <Button type="button" variant="ghost" size="sm" icon={<Download size={14} />} onClick={() => downloadProof(proof)}>Unduh</Button>
+                <li key={proof.id} className="flex flex-col gap-2 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate font-semibold text-slate-800">{proof.original_name}</span>
+                    <span className="shrink-0 text-2xs font-semibold text-slate-500">{proof.status === 'diterima' ? 'Diterima' : 'Menunggu verifikasi'}</span>
+                    <Button type="button" variant="ghost" size="sm" icon={<Download size={14} />} onClick={() => downloadProof(proof)}>Unduh</Button>
+                  </div>
+                  {proof.status === 'diterima' ? (
+                    <p className="text-2xs text-slate-500">
+                      Nominal {formatRupiah(Number(proof.nominal || 0))} • dicatat di SIKEU • diinput oleh {proof.pengunggah?.name || proof.pengunggah?.username || '-'} (admin SPMB)
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <div className="flex-1">
+                        <Input
+                          type="number"
+                          min={1}
+                          step="any"
+                          label="Nominal Transfer (Rp)"
+                          value={proofNominal[proof.id] || ''}
+                          onChange={(event) => setProofNominal((prev) => ({ ...prev, [proof.id]: event.target.value }))}
+                        />
+                      </div>
+                      <Button type="button" variant="primary" size="sm" loading={proofBusy === proof.id} onClick={() => setProofToAccept(proof)} style={{ backgroundColor: 'var(--module-primary)' }}>
+                        Terima dan Catat
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -668,7 +751,19 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
               await trigger('bukti_transfer');
             }}
           />
+          <Input type="number" min={1} step="any" label="Nominal Transfer (Rp)" placeholder="Diisi bila menambah bukti, harus sama dengan tagihan" error={errors.nominal_bukti?.message} {...register('nominal_bukti')} />
         </section>
+
+        <ConfirmDialog
+          isOpen={proofToAccept !== null}
+          onClose={() => setProofToAccept(null)}
+          onConfirm={() => proofToAccept ? terimaProof(proofToAccept) : undefined}
+          title="Terima bukti transfer?"
+          message={`Bukti akan diterima dan pembayaran sebesar ${formatRupiah(Number(proofNominal[proofToAccept?.id ?? 0] || 0))} dicatat di SIKEU atas nama Anda. Aksi ini tidak dapat dibatalkan.`}
+          confirmText="Terima dan Catat"
+          variant="warning"
+          isLoading={proofBusy !== null}
+        />
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.push(backUrl)} disabled={isSubmitting}>Batal</Button>

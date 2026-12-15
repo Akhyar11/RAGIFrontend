@@ -146,10 +146,16 @@ export interface PendaftaranCalonMhs {
   diinput_oleh?: number | null;
   admin_penginput?: { id: number; username: string; name?: string } | null;
   pihak_ketiga?: Array<{ id: number; nama: string; urutan: number }>;
+  tagihan_pendaftaran?: { sudah_terbit: boolean; total: number; potongan: number; bersih: number; sisa: number; kode_diskon: string | null } | null;
   bukti_pembayaran_manual?: Array<{
     id: number;
     original_name: string;
-    status: 'menunggu_verifikasi' | 'terverifikasi' | 'ditolak' | string;
+    nominal?: string | number | null;
+    status: 'menunggu_verifikasi' | 'diterima' | string;
+    diunggah_oleh?: number | null;
+    pengunggah?: { id: number; username: string; name?: string } | null;
+    diverifikasi_at?: string | null;
+    pembayaran_id?: number | null;
     created_at?: string;
   }>;
   catatan_verifikasi?: string;
@@ -542,9 +548,10 @@ export const spmbService = {
     return response.data;
   },
 
-  uploadBuktiTransferPendaftaran: async (id: number, file: File) => {
+  uploadBuktiTransferPendaftaran: async (id: number, file: File, nominal: number) => {
     const form = new FormData();
     form.append('bukti_transfer', file);
+    form.append('nominal', String(nominal));
     const response = await api.post(`/spmb/pendaftaran/${id}/bukti-transfer`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -609,6 +616,11 @@ export const spmbService = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return response.data.data as PendaftaranImportResult;
+  },
+
+  terimaBuktiTransferManual: async (pendaftaranId: number, proofId: number, nominal: number) => {
+    const response = await api.post(`/spmb/pendaftaran/${pendaftaranId}/bukti-transfer/${proofId}/terima`, { nominal });
+    return response.data;
   },
 
   downloadBuktiTransferManual: async (pendaftaranId: number, proofId: number) => {

@@ -33,6 +33,7 @@ const manualRegistrationSchema = z.object({
   program_studi_id: z.string().min(1, 'Program studi wajib dipilih.'),
   program_studi_pilihan2_id: z.string().optional(),
   kode_diskon: z.string().trim().max(50, 'Kode diskon maksimal 50 karakter.').optional(),
+  nominal_bukti_transfer: z.string().optional(),
   nama_lengkap: z.string().trim().min(1, 'Nama lengkap wajib diisi.').max(255),
   nik: z.string().trim().max(20).optional(),
   kewarganegaraan_id: z.string().min(1, 'Kewarganegaraan wajib dipilih.'),
@@ -147,6 +148,7 @@ export default function CreateManualPendaftaranPage() {
     control,
     setValue,
     getValues,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ManualRegistrationValues>({
     resolver: zodResolver(manualRegistrationSchema),
@@ -427,9 +429,14 @@ export default function CreateManualPendaftaranPage() {
   };
 
   const onSubmit = async (values: ManualRegistrationValues) => {
+    if (proofFile && !(Number(values.nominal_bukti_transfer) >= 1)) {
+      setError('nominal_bukti_transfer', { message: 'Nominal bukti transfer wajib diisi.' });
+      return;
+    }
     const formData = new FormData();
     Object.entries(values).forEach(([key, value]) => {
       if (key === 'pihak_ketiga_user_ids') return;
+      if (key === 'nominal_bukti_transfer' && !proofFile) return;
       if (value !== undefined && value !== '') formData.append(key, String(value));
     });
     values.pihak_ketiga_user_ids.forEach((id, index) => formData.append(`pihak_ketiga_user_ids[${index}]`, id));
@@ -735,9 +742,10 @@ export default function CreateManualPendaftaranPage() {
         </section>
 
         <section className="card space-y-4 p-5">
-          <div><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="mt-1 text-2xs text-slate-500">Opsional. Unggahan disimpan privat untuk diverifikasi dan tidak otomatis mengubah status pembayaran menjadi lunas.</p></div>
+          <div><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="mt-1 text-2xs text-slate-500">Opsional. Bukti yang diunggah bersama nominalnya langsung dicatat sebagai pembayaran pendaftaran di SIKEU (atas nama Anda sebagai penginput), dan status pembayaran menjadi lunas. Nominal wajib diisi bila bukti diunggah dan harus sama persis dengan tagihan pendaftaran setelah potongan kode diskon; jika tidak pas, pendaftaran ditolak.</p></div>
           <Input type="file" label="Bukti Transfer (PDF/JPG/PNG)" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setProofFile(event.target.files?.[0] || null)} />
           {proofFile && <p className="text-2xs text-slate-600">File dipilih: {proofFile.name}</p>}
+          <Input type="number" min={1} step="any" label="Nominal Transfer (Rp)" placeholder="Contoh: 300000" disabled={!proofFile} error={errors.nominal_bukti_transfer?.message} {...register('nominal_bukti_transfer')} />
         </section>
 
         <div className="flex justify-end gap-2">

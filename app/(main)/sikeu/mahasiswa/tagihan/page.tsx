@@ -1,8 +1,11 @@
 'use client';
 
-import { formatRupiah, formatDate, formatDateTime } from '@/lib/utils';
+import { formatRupiah, formatDate, formatDateTime, getApiErrorMessage } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import {
   ArrowLeft,
   CreditCard,
@@ -40,11 +43,26 @@ import { sikeuService } from '@/services/sikeu.service';
 import { XenditStudentPaymentModal, PaymentChannel } from '@/components/sikeu/payment/XenditStudentPaymentModal';
 import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { PageHeader } from '@/components/layout/PageHeader';
+import type {
+  StudentPaymentMatchOptions,
+  StudentPaymentMatchPayment,
+} from '@/types/sikeu-payment-match.types';
 import toast from 'react-hot-toast';
 import QRCode from 'qrcode';
+
+const paymentMatchSchema = z.object({
+  to_detail_tagihan_id: z.number().int().positive('Pilih komponen tagihan tujuan.'),
+  alasan: z.string().trim().min(10, 'Alasan minimal 10 karakter.').max(2000, 'Alasan maksimal 2000 karakter.'),
+});
+
+type PaymentMatchFormValues = z.infer<typeof paymentMatchSchema>;
 
 // Helper angka ke terbilang bahasa Indonesia
 function terbilangInt(angka: number): string {
@@ -83,6 +101,9 @@ export default function StudentTagihanPage() {
   const [activeTab, setActiveTab] = useState<'bills' | 'komponen' | 'history'>('bills');
   const [bills, setBills] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
+  const [paymentMatchOptions, setPaymentMatchOptions] = useState<StudentPaymentMatchOptions | null>(null);
+  const [selectedLegacyPayment, setSelectedLegacyPayment] = useState<StudentPaymentMatchPayment | null>(null);
+  const [selectedMatchKeys, setSelectedMatchKeys] = useState<string[]>([]);
   const [paymentChannels, setPaymentChannels] = useState<PaymentChannel[]>([]);
   const [komponenData, setKomponenData] = useState<{
     angkatan: number | null;
@@ -121,6 +142,16 @@ export default function StudentTagihanPage() {
   const [receiptQrUrl, setReceiptQrUrl] = useState<string>('');
   const [showPayModal, setShowPayModal] = useState(false);
   const [copiedVa, setCopiedVa] = useState<string | null>(null);
+  const {
+    control: paymentMatchControl,
+    register: registerPaymentMatch,
+    handleSubmit: handlePaymentMatchSubmit,
+    reset: resetPaymentMatchForm,
+    formState: { errors: paymentMatchErrors, isSubmitting: submittingPaymentMatch },
+  } = useForm<PaymentMatchFormValues>({
+    resolver: zodResolver(paymentMatchSchema),
+    defaultValues: { to_detail_tagihan_id: 0, alasan: '' },
+  });
 
   // QR verifikasi publik untuk kuitansi (/validasi-pembayaran/{kode_transaksi})
   useEffect(() => {
@@ -164,11 +195,16 @@ export default function StudentTagihanPage() {
   const fetchStudentData = async () => {
     setLoading(true);
     try {
-      const [resBills, resHistory, resChannels, resKomponen] = await Promise.all([
+      const [resBills, resHistory, resChannels, resKomponen, resPaymentMatches] = await Promise.all([
         sikeuService.getMyBills(),
         sikeuService.getMyPaymentHistory().catch(() => ({ data: [] })),
         sikeuService.getPaymentChannels().catch(() => ({ data: [] })),
         sikeuService.getMyKomponenPembayaran().catch(() => ({ data: null })),
+        sikeuService.getStudentPaymentMatchOptions().catch((error) => {
+          console.error(error);
+          toast.error('Gagal memuat opsi pencocokan pembayaran migrasi.');
+          return { data: null };
+        }),
       ]);
 
       if (Array.isArray(resBills.data)) {
@@ -188,6 +224,7 @@ export default function StudentTagihanPage() {
 
       setPaymentChannels(Array.isArray(resChannels.data) ? resChannels.data : []);
       setKomponenData(resKomponen?.data ?? null);
+      setPaymentMatchOptions(resPaymentMatches?.data ?? null);
       setSelectedTarifIds([]);
     } catch (e) {
       console.error(e);
@@ -201,6 +238,99 @@ export default function StudentTagihanPage() {
     fetchStudentData();
     fetchManualAccounts();
   }, []);
+
+  const openPaymentMatch = (payment: StudentPaymentMatchPayment) => {
+    setSelectedLegacyPayment(payment);
+    setSelectedMatchKeys([]);
+    resetPaymentMatchForm({ to_detail_tagihan_id: 1, alasan: '' });
+  };
+
+  const existingMatchDetailOptions = selectedLegacyPayment
+    ? (paymentMatchOptions?.tagihan_tujuan ?? []).flatMap((bill) =>
+        bill.id === selectedLegacyPayment.tagihan_asal.id
+          ? []
+          : bill.details
+              .filter((detail) => detail.sisa > 0.01)
+              .map((detail) => ({
+                key: `detail-${detail.id}`,
+                kind: 'detail' as const,
+                id: detail.id,
+                label: `${bill.nomor_tagihan} — ${detail.nama_biaya}`,
+                sisa: detail.sisa,
+              }))
+      )
+    : [];
+
+  const unbilledKomponenOptions = selectedLegacyPayment
+    ? [...(komponenData?.pembayaran_wajib || []), ...(komponenData?.pembayaran_mendatang || [])]
+        .filter((k) => k.status_bayar !== 'lunas' && !k.tagihan_id && Number(k.nominal || 0) > 0)
+        .map((k) => ({
+          key: `tarif-${k.setting_tarif_id}`,
+          kind: 'tarif' as const,
+          id: Number(k.setting_tarif_id),
+          masterBiayaId: Number(k.master_biaya_id),
+          label: `${k.nama_biaya || k.nama || 'Komponen'} (Buat Tagihan Otomatis)`,
+          sisa: Number(k.nominal || 0),
+        }))
+    : [];
+
+  const paymentMatchTargetOptions = [...existingMatchDetailOptions, ...unbilledKomponenOptions];
+
+  const totalSelectedMatchSisa = paymentMatchTargetOptions
+    .filter((opt) => selectedMatchKeys.includes(opt.key))
+    .reduce((sum, opt) => sum + opt.sisa, 0);
+
+  const submitPaymentMatch = handlePaymentMatchSubmit(async (values) => {
+    if (!selectedLegacyPayment) return;
+    if (selectedMatchKeys.length === 0) {
+      toast.error('Pilih minimal 1 komponen tagihan tujuan.');
+      return;
+    }
+    if (totalSelectedMatchSisa + 0.01 < selectedLegacyPayment.jumlah_bayar) {
+      toast.error('Total sisa komponen yang dipilih belum mencukupi nominal pembayaran.');
+      return;
+    }
+    try {
+      const selectedOpts = paymentMatchTargetOptions.filter((opt) => selectedMatchKeys.includes(opt.key));
+      const detailIds: number[] = selectedOpts
+        .filter((opt) => opt.kind === 'detail')
+        .map((opt) => opt.id);
+
+      const tarifOpts = selectedOpts.filter((opt) => opt.kind === 'tarif');
+      if (tarifOpts.length > 0) {
+        const resTagihan = await sikeuService.createTagihanMandiri(tarifOpts.map((opt) => opt.id));
+        const createdTagihanId = Number(
+          resTagihan.data?.tagihan_id ?? resTagihan.data?.tagihan?.id ?? resTagihan.data?.id ?? 0
+        );
+        const refreshedOpts = await sikeuService.getStudentPaymentMatchOptions();
+        const createdBill = (refreshedOpts.data?.tagihan_tujuan ?? []).find((b) => b.id === createdTagihanId);
+        if (createdBill) {
+          createdBill.details.forEach((d) => {
+            if (!detailIds.includes(d.id)) {
+              detailIds.push(d.id);
+            }
+          });
+        }
+      }
+
+      if (detailIds.length === 0) {
+        toast.error('Gagal menyiapkan rincian tagihan tujuan.');
+        return;
+      }
+
+      const response = await sikeuService.createStudentPaymentMatch({
+        pembayaran_id: selectedLegacyPayment.id,
+        to_detail_tagihan_ids: detailIds,
+        alasan: values.alasan,
+      });
+      toast.success(response.message || 'Usulan pencocokan berhasil dikirim untuk persetujuan keuangan.');
+      setSelectedLegacyPayment(null);
+      setSelectedMatchKeys([]);
+      await fetchStudentData();
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Gagal mengirim usulan pencocokan.'));
+    }
+  });
 
   const studentProfile = bills[0]?.mahasiswa || payments[0]?.mahasiswa || {
     nama: (user as any)?.nama_lengkap || (user as any)?.name || user?.username || '-',
@@ -223,8 +353,8 @@ export default function StudentTagihanPage() {
   // Filtered bills based on appliedFilters (table-filter-ui-standard)
   // Tagihan Berjalan HANYA menampilkan tagihan yang belum lunas
   const filteredBills = bills.filter((b) => {
-    // Exclude paid bills completely from Tagihan Berjalan
-    if (b.status === 'lunas') {
+    // Exclude paid and cancelled bills completely from Tagihan Berjalan
+    if (b.status === 'lunas' || b.status === 'batal') {
       return false;
     }
     // Semester filter
@@ -442,7 +572,7 @@ export default function StudentTagihanPage() {
                 SIKEU Integrated Payment
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               Tagihan Kuliah & Pembayaran Mandiri
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
@@ -1302,25 +1432,49 @@ export default function StudentTagihanPage() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        {p.status === 'success' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenReceipt(p)}
-                            className="btn btn-secondary btn-sm font-bold text-xs flex items-center gap-1.5 ml-auto cursor-pointer"
-                          >
-                            <Printer size={14} /> Cetak Kuitansi
-                          </button>
-                        ) : p.bukti_bayar_url ? (
-                          <button
-                            type="button"
-                            onClick={() => window.open(p.bukti_bayar_url, '_blank')}
-                            className="btn btn-outline btn-sm font-bold text-xs flex items-center gap-1.5 ml-auto cursor-pointer"
-                          >
-                            <FileText size={14} /> Lihat Bukti
-                          </button>
-                        ) : (
-                          <span className="text-2xs text-slate-400">-</span>
-                        )}
+                        <div className="flex flex-col items-end gap-2">
+                          {p.status === 'success' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenReceipt(p)}
+                              className="btn btn-secondary btn-sm font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Printer size={14} /> Cetak Kuitansi
+                            </button>
+                          ) : p.bukti_bayar_url ? (
+                            <button
+                              type="button"
+                              onClick={() => window.open(p.bukti_bayar_url, '_blank')}
+                              className="btn btn-outline btn-sm font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <FileText size={14} /> Lihat Bukti
+                            </button>
+                          ) : null}
+                          {(() => {
+                            const match = paymentMatchOptions?.pembayaran.find((item) => item.id === p.id);
+                            if (!match) return null;
+                            if (match.status_pencocokan === 'pending') {
+                              return <span className="text-2xs font-bold text-amber-700">Menunggu persetujuan</span>;
+                            }
+                            if (match.status_pencocokan === 'approved') {
+                              return <span className="text-2xs font-bold text-emerald-700">Sudah dicocokkan</span>;
+                            }
+                            if (match.is_eligible) {
+                              return (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="font-bold text-2xs"
+                                  onClick={() => openPaymentMatch(match)}
+                                >
+                                  Cocokkan tagihan
+                                </Button>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1330,6 +1484,105 @@ export default function StudentTagihanPage() {
           )}
         </div>
       )}
+
+      <Modal
+        isOpen={!!selectedLegacyPayment}
+        onClose={() => !submittingPaymentMatch && setSelectedLegacyPayment(null)}
+        title="Usulkan Pencocokan Pembayaran"
+        size="lg"
+      >
+        {selectedLegacyPayment && (
+          <form onSubmit={submitPaymentMatch} noValidate className="space-y-4">
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-xs">
+              <p className="font-bold text-indigo-950">
+                Transaksi {selectedLegacyPayment.kode_transaksi}
+              </p>
+              <p className="mt-1 text-indigo-900">
+                Tagihan asal {selectedLegacyPayment.tagihan_asal.nomor_tagihan} · {selectedLegacyPayment.waktu_bayar ? formatDateTime(selectedLegacyPayment.waktu_bayar) : '-'} ·{' '}
+                <strong>{formatRupiah(selectedLegacyPayment.jumlah_bayar)}</strong>
+              </p>
+              <p className="mt-2 text-indigo-800">
+                Usulan akan diperiksa Admin Keuangan. Pembayaran dan tagihan tidak berubah sebelum disetujui.
+              </p>
+            </div>
+
+            {paymentMatchTargetOptions.length > 0 ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>Pilih Komponen Tagihan Tujuan *</span>
+                  <span className={totalSelectedMatchSisa + 0.01 >= selectedLegacyPayment.jumlah_bayar ? 'text-emerald-700' : 'text-amber-700'}>
+                    Terpilih: {formatRupiah(totalSelectedMatchSisa)} / {formatRupiah(selectedLegacyPayment.jumlah_bayar)}
+                  </span>
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                  {paymentMatchTargetOptions.map((opt) => {
+                    const checked = selectedMatchKeys.includes(opt.key);
+                    return (
+                      <label
+                        key={opt.key}
+                        className={`flex items-center justify-between gap-3 px-3 py-2.5 text-xs cursor-pointer transition-colors ${
+                          checked ? 'bg-primary-50/70' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Checkbox
+                            checked={checked}
+                            onChange={(e) => {
+                              setSelectedMatchKeys((prev) =>
+                                e.target.checked ? [...prev, opt.key] : prev.filter((k) => k !== opt.key)
+                              );
+                            }}
+                          />
+                          <span className="font-medium text-slate-800">{opt.label}</span>
+                        </span>
+                        <span className="font-semibold text-slate-700 whitespace-nowrap">
+                          {formatRupiah(opt.sisa)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                Belum ada komponen tagihan yang belum lunas. Silakan buat tagihan dari tab Pilih Komponen &amp; Buat Tagihan terlebih dahulu.
+              </p>
+            )}
+
+            <Textarea
+              label="Alasan pengajuan *"
+              required
+              rows={4}
+              placeholder="Jelaskan mengapa pembayaran ini perlu dipasangkan ke tagihan tersebut."
+              {...registerPaymentMatch('alasan')}
+              error={paymentMatchErrors.alasan?.message}
+            />
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSelectedLegacyPayment(null)}
+                disabled={submittingPaymentMatch}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submittingPaymentMatch}
+                disabled={
+                  paymentMatchTargetOptions.length === 0 ||
+                  selectedMatchKeys.length === 0 ||
+                  totalSelectedMatchSisa + 0.01 < selectedLegacyPayment.jumlah_bayar
+                }
+              >
+                Kirim Usulan
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* ── MODAL PEMBAYARAN MULTI-CHANNEL XENDIT ─────────────────────────────── */}
       <XenditStudentPaymentModal

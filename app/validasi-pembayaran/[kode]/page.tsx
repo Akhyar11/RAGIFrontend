@@ -18,7 +18,8 @@ import {
   ArrowLeft,
   Loader2,
   Receipt,
-  Wallet
+  Wallet,
+  Printer,
 } from 'lucide-react';
 import { sikeuService } from '@/services/sikeu.service';
 import { formatRupiah } from '@/lib/utils';
@@ -160,7 +161,7 @@ export default function ValidasiPembayaranPublikPage() {
 
         {/* SUCCESS / VERIFIED STATE */}
         {!loading && data && (
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100 print:border-0 print:shadow-none">
             {/* STATUS BANNER */}
             <div
               className={`p-5 text-center ${
@@ -332,8 +333,19 @@ export default function ValidasiPembayaranPublikPage() {
           </div>
         )}
 
+        {!loading && data?.is_valid && (
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="print:hidden inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-700"
+          >
+            <Printer size={18} />
+            Cetak / Unduh Bukti Pembayaran
+          </button>
+        )}
+
         {/* FOOTER */}
-        <div className="text-center text-2xs text-slate-400 space-y-1">
+        <div className="print:hidden text-center text-2xs text-slate-400 space-y-1">
           <p>&copy; {new Date().getFullYear()} Universitas SSO Campus. All rights reserved.</p>
           <p>Sistem Terintegrasi Kampus Modern • Keuangan & Pembayaran Terpadu</p>
         </div>

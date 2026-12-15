@@ -22,7 +22,9 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 
 export default function MahasiswaDashboard() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canReadPengajuan = hasPermission('sikeu.pengajuan.read');
+  const canCreatePengajuan = hasPermission('sikeu.pengajuan.create');
   const [loading, setLoading] = useState(true);
   const [bills, setBills] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -123,6 +125,35 @@ export default function MahasiswaDashboard() {
               </div>
             </div>
           </div>
+
+          {(canReadPengajuan || canCreatePengajuan) && (
+            <section className="p-5 bg-white border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">Pengajuan Operasional</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {canReadPengajuan
+                    ? 'Pantau status pengajuan operasional milik Anda.'
+                    : 'Ajukan kebutuhan operasional sesuai hak akses Anda.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {canReadPengajuan && (
+                  <Link href="/sikeu/pengajuan">
+                    <Button variant="outline" className="font-bold min-h-[38px] text-xs">
+                      Pengajuan Saya
+                    </Button>
+                  </Link>
+                )}
+                {canCreatePengajuan && (
+                  <Link href="/sikeu/pengajuan/create">
+                    <Button variant="primary" className="font-bold min-h-[38px] text-xs">
+                      Buat Pengajuan
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Tagihan berjalan */}
           <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-3">

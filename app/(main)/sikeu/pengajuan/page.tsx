@@ -98,7 +98,7 @@ export default function PengajuanOperasionalPage() {
   const { isSuperAdmin, isAdmin, hasPermission } = useAuth();
   const canManageKeuangan =
     isSuperAdmin ||
-    isAdmin ||
+    (isAdmin && hasPermission('sikeu.pengajuan.finance.read')) ||
     hasPermission('sikeu.kas.manage') ||
     hasPermission('sikeu.pengajuan.approve');
   const canReadPengajuan =

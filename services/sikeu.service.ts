@@ -1,4 +1,12 @@
 import { ApiResponse, PaginationMeta } from '@/types/api.types';
+import type {
+  AdminPaymentMatch,
+  BatchPaymentMatchDecisionRequest,
+  BatchPaymentMatchDecisionResponse,
+  CreatedStudentPaymentMatch,
+  CreateStudentPaymentMatchRequest,
+  StudentPaymentMatchOptions,
+} from '@/types/sikeu-payment-match.types';
 import {
   TagihanMahasiswa,
   DispensasiTagihan,
@@ -582,6 +590,54 @@ export const sikeuService = {
   getMyPaymentHistory: async (mahasiswaId?: number) => {
     const q = mahasiswaId ? `?mahasiswa_id=${mahasiswaId}` : '';
     const { data } = await apiClient.get<ApiResponse<any[]>>(`/v1/sikeu/mahasiswa/riwayat-pembayaran${q}`);
+    return data;
+  },
+
+  getStudentPaymentMatchOptions: async (): Promise<ApiResponse<StudentPaymentMatchOptions>> => {
+    const { data } = await apiClient.get<ApiResponse<StudentPaymentMatchOptions>>('/v1/mobile/mahasiswa/sikeu/payment-matches');
+    return data;
+  },
+
+  createStudentPaymentMatch: async (payload: CreateStudentPaymentMatchRequest): Promise<ApiResponse<CreatedStudentPaymentMatch>> => {
+    const { data } = await apiClient.post<ApiResponse<CreatedStudentPaymentMatch>>('/v1/mobile/mahasiswa/sikeu/payment-matches', payload);
+    return data;
+  },
+
+  getPaymentMatchList: async (params: {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    status?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+  }): Promise<ApiResponse<AdminPaymentMatch[]>> => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') query.set(key, String(value));
+    });
+    const { data } = await apiClient.get<ApiResponse<AdminPaymentMatch[]>>(
+      `/v1/sikeu/payment-matches${query.size ? `?${query.toString()}` : ''}`
+    );
+    return data;
+  },
+
+  approvePaymentMatchesBatch: async (
+    payload: BatchPaymentMatchDecisionRequest
+  ): Promise<ApiResponse<BatchPaymentMatchDecisionResponse>> => {
+    const { data } = await apiClient.post<ApiResponse<BatchPaymentMatchDecisionResponse>>(
+      '/v1/sikeu/payment-matches/batch-approve',
+      payload
+    );
+    return data;
+  },
+
+  rejectPaymentMatchesBatch: async (
+    payload: Required<BatchPaymentMatchDecisionRequest>
+  ): Promise<ApiResponse<BatchPaymentMatchDecisionResponse>> => {
+    const { data } = await apiClient.post<ApiResponse<BatchPaymentMatchDecisionResponse>>(
+      '/v1/sikeu/payment-matches/batch-reject',
+      payload
+    );
     return data;
   },
 

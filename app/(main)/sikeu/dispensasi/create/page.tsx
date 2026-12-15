@@ -49,12 +49,14 @@ interface StudentBill {
 
 export default function CreateDispensasiPage() {
   const router = useRouter();
-  const { user, isSuperAdmin, isAdmin } = useAuth();
-
-  const userRoleSlugs = (user?.roles || []).map((r: any) =>
-    (typeof r === 'string' ? r : r.slug || r.name || '').toLowerCase()
-  );
-  const isMahasiswaRole = userRoleSlugs.includes('mahasiswa') && !isSuperAdmin && !isAdmin;
+  const { user, isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const isMahasiswaRole =
+    hasRole('mahasiswa') &&
+    !isSuperAdmin &&
+    hasPermission('sikeu.dispensasi.create') &&
+    !hasPermission('sikeu.dispensasi.approve') &&
+    !hasPermission('sikeu.dispensasi.reject');
+  const canCreateDispensasi = isSuperAdmin || hasPermission('sikeu.dispensasi.create');
 
   const [submitting, setSubmitting] = useState(false);
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
@@ -98,13 +100,18 @@ export default function CreateDispensasiPage() {
         .then((res) => {
           if (Array.isArray(res.data) && res.data.length > 0) {
             const first = res.data[0];
+            const mahasiswaId = Number(first.mahasiswa_id || first.mahasiswa?.id);
+            if (!mahasiswaId) {
+              toast.error('Profil mahasiswa pada data tagihan tidak ditemukan.');
+              return;
+            }
             const mhsInfo: StudentOption = {
-              id: first.mahasiswa_id || first.mahasiswa?.id || 1,
+              id: mahasiswaId,
               nim: first.mahasiswa?.nim || user?.username || '',
               nama_mahasiswa: first.mahasiswa?.nama || (user as any)?.name || user?.username || 'Mahasiswa',
-              tahun_angkatan: first.mahasiswa?.angkatan || 2023,
+              tahun_angkatan: first.mahasiswa?.angkatan || 0,
               jalur_kelas: first.mahasiswa?.jalur || 'Reguler',
-              kelompok_ukt: 1,
+              kelompok_ukt: first.mahasiswa?.kelompok_ukt || 0,
             };
             setSelectedStudent(mhsInfo);
             setValue('mahasiswa_id', mhsInfo.id);
@@ -170,6 +177,11 @@ export default function CreateDispensasiPage() {
   };
 
   const onSubmit = async (data: DispensasiFormData) => {
+    if (!canCreateDispensasi) {
+      toast.error('Anda tidak memiliki izin untuk mengajukan dispensasi.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       await sikeuService.submitDispensasi({
@@ -207,6 +219,11 @@ export default function CreateDispensasiPage() {
         }
       />
 
+      {!canCreateDispensasi ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          Anda tidak memiliki izin untuk mengajukan dispensasi pembayaran.
+        </div>
+      ) : (
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         {/* Card 1: Data Mahasiswa & Tagihan */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
@@ -447,6 +464,7 @@ export default function CreateDispensasiPage() {
           </Button>
         </div>
       </form>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Modal } from '@/components/ui/Modal';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { useAuth } from '@/hooks/useAuth';
 
 type TabKey = 'pending' | 'riwayat';
 
@@ -30,6 +31,8 @@ const STATUS_STYLE: Record<string, { label: string; variant: 'success' | 'warnin
 
 export default function ValidasiManualPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canReconcilePayments = hasPermission('sikeu.pembayaran.reconcile');
   const [tab, setTab] = useState<TabKey>('pending');
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -268,6 +271,16 @@ export default function ValidasiManualPage() {
             >
               Kembali
             </Button>
+            {canReconcilePayments && (
+              <Button
+                variant="outline"
+                icon={<CheckCircle2 size={16} />}
+                onClick={() => router.push('/sikeu/pembayaran-mahasiswa/pencocokan')}
+                className="font-bold min-h-[38px] text-xs"
+              >
+                Pencocokan Migrasi
+              </Button>
+            )}
             <Button
               variant="outline"
               icon={<Filter size={16} />}

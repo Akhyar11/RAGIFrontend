@@ -32,13 +32,10 @@ type DatePreset = 'all' | 'today' | 'last_7_days' | 'this_month' | 'this_year' |
 
 export default function SikeuDashboardPage() {
   const { isSuperAdmin, isAdmin, isMahasiswa: isMahasiswaRole, hasPermission } = useAuth();
-  const isMahasiswa = isMahasiswaRole && !isSuperAdmin && !isAdmin;
+  const isMahasiswa = isMahasiswaRole && !isSuperAdmin;
   const canViewExecutive =
     isSuperAdmin ||
-    isAdmin ||
-    hasPermission('sikeu.dashboard.read') ||
-    hasPermission('sikeu.akuntansi.read') ||
-    hasPermission('sikeu.laporan.read');
+    hasPermission('sikeu.dashboard.finance.read');
   const isPetugasKasKecil =
     !canViewExecutive &&
     !isMahasiswa &&

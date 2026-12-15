@@ -30,7 +30,8 @@ export default function SikeuLayout({ children }: { children: React.ReactNode })
       hasPermission('sikeu.laporan.read') ||
       hasPermission('sikeu.unitkas.read') ||
       hasPermission('sikeu.paymentgateway.manage') ||
-      hasPermission('sikeu.lpj.verify')
+      hasPermission('sikeu.lpj.verify') ||
+      hasPermission('sikeu.pembayaran.reconcile')
     );
   }, [user, hasRole, hasPermission]);
 

@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { formatRupiah, formatDate } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
 
 interface DispensasiItem {
   id: number;
@@ -60,6 +61,19 @@ const TIPE_DISPENSASI_OPTIONS = [
 
 export default function DispensasiListPage() {
   const router = useRouter();
+  const { isSuperAdmin, hasRole, hasPermission } = useAuth();
+  const isStudentSelfService =
+    hasRole('mahasiswa') &&
+    !isSuperAdmin &&
+    hasPermission('sikeu.dispensasi.read') &&
+    !hasPermission('sikeu.dispensasi.approve') &&
+    !hasPermission('sikeu.dispensasi.reject');
+  const canViewDispensasi =
+    isStudentSelfService || isSuperAdmin || hasPermission('sikeu.dispensasi.read');
+  const canCreateDispensasi = isStudentSelfService || hasPermission('sikeu.dispensasi.create');
+  const canApproveDispensasi = isSuperAdmin || hasPermission('sikeu.dispensasi.approve');
+  const canRejectDispensasi = isSuperAdmin || hasPermission('sikeu.dispensasi.reject');
+  const canManageDispensasi = canApproveDispensasi || canRejectDispensasi;
   const [data, setData] = useState<DispensasiItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -125,6 +139,12 @@ export default function DispensasiListPage() {
   };
 
   const fetchDispensasi = async () => {
+    if (!canViewDispensasi) {
+      setLoading(false);
+      setData([]);
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await sikeuService.getDispensasiList({
@@ -156,7 +176,7 @@ export default function DispensasiListPage() {
   useEffect(() => {
     fetchDispensasi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedFilters, page]);
+  }, [appliedFilters, page, canViewDispensasi]);
 
   useEffect(() => {
     const loadMasters = async () => {
@@ -490,19 +510,19 @@ export default function DispensasiListPage() {
       render: (row) => {
         const menuItems: any[] = [];
 
-        if (row.status === 'pending') {
-          menuItems.push(
-            {
+        if (row.status === 'pending' && canApproveDispensasi) {
+          menuItems.push({
               label: 'Setujui Permohonan',
               icon: <CheckCircle2 size={14} className="text-emerald-600" />,
               onClick: () => handleOpenApproval(row, 'approve'),
-            },
-            {
+            });
+        }
+        if (row.status === 'pending' && canRejectDispensasi) {
+          menuItems.push({
               label: 'Tolak Permohonan',
               icon: <XCircle size={14} className="text-rose-600" />,
               onClick: () => handleOpenApproval(row, 'reject'),
-            }
-          );
+            });
         }
 
         if (row.status === 'approved') {
@@ -525,11 +545,13 @@ export default function DispensasiListPage() {
           },
         });
 
-        menuItems.push({
-          label: 'Hapus Dispensasi',
-          icon: <Trash2 size={14} className="text-rose-600" />,
-          onClick: () => setDeletingItem(row),
-        });
+        if (canManageDispensasi) {
+          menuItems.push({
+            label: 'Hapus Dispensasi',
+            icon: <Trash2 size={14} className="text-rose-600" />,
+            onClick: () => setDeletingItem(row),
+          });
+        }
 
         return (
           <div className="flex items-center justify-end">
@@ -543,38 +565,52 @@ export default function DispensasiListPage() {
   return (
     <div className="w-full space-y-6 animate-fade-in pb-6">
       <PageHeader
-        title="Dispensasi & Keringanan Pembayaran Tagihan"
-        description="Kelola permohonan cicilan, penundaan tanggal jatuh tempo, dan validasi riwayat tunggakan mahasiswa."
+        title={isStudentSelfService ? 'Dispensasi Saya' : 'Dispensasi & Keringanan Pembayaran Tagihan'}
+        description={
+          isStudentSelfService
+            ? 'Lihat status dan rincian permohonan dispensasi pembayaran milik Anda.'
+            : 'Kelola permohonan cicilan, penundaan tanggal jatuh tempo, dan validasi riwayat tunggakan mahasiswa.'
+        }
         action={
           <div className="flex items-center gap-2.5 flex-wrap">
-            <Button
-              variant="outline"
-              icon={<Filter size={16} />}
-              onClick={() => setShowFilter(true)}
-              className="font-bold min-h-[40px]"
-            >
-              Filter
-            </Button>
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => router.push('/sikeu/dispensasi/create')}
-              className="font-bold min-h-[40px] px-4 shadow-sm"
-            >
-              Pengajuan Dispensasi Baru
-            </Button>
+            {!isStudentSelfService && canViewDispensasi && (
+              <Button
+                variant="outline"
+                icon={<Filter size={16} />}
+                onClick={() => setShowFilter(true)}
+                className="font-bold min-h-[40px]"
+              >
+                Filter
+              </Button>
+            )}
+            {canCreateDispensasi && (
+              <Button
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => router.push('/sikeu/dispensasi/create')}
+                className="font-bold min-h-[40px] px-4 shadow-sm"
+              >
+                Pengajuan Dispensasi Baru
+              </Button>
+            )}
           </div>
         }
       />
 
-      <DataTable
-        data={data}
-        meta={meta}
-        isLoading={loading}
-        columns={columns}
-        emptyMessage="Belum ada permohonan dispensasi tagihan."
-        onPageChange={(p) => setPage(p)}
-      />
+      {canViewDispensasi ? (
+        <DataTable
+          data={data}
+          meta={meta}
+          isLoading={loading}
+          columns={columns}
+          emptyMessage="Belum ada permohonan dispensasi tagihan."
+          onPageChange={(p) => setPage(p)}
+        />
+      ) : (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          Anda tidak memiliki izin untuk melihat data dispensasi pembayaran.
+        </div>
+      )}
 
       {/* Modal Detail & Cetak Bukti Resmi */}
       {detailItem && (

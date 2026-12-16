@@ -1176,6 +1176,11 @@ export default function RegistrasiSpmbPage() {
         if (rawValues.program_studi_pilihan2_id) {
           payload.program_studi_pilihan2_id = Number(rawValues.program_studi_pilihan2_id);
         }
+        // Identitas baru diisi di Langkah 2; jangan ikut divalidasi saat menyimpan Langkah 1.
+        if (currentStep === 1) {
+          delete payload.nik;
+          delete payload.nomor_paspor;
+        }
         const saveResponse = await spmbService.submitBiodata(payload);
         const nextStep = Math.min(currentStep + 1, STEPS.length);
         setCurrentStep(nextStep);

@@ -89,8 +89,9 @@ export default function DaftarUlangPage() {
   const hasilSeleksi = pendaftaran?.hasil_seleksi ?? pendaftaran?.konversi ?? null;
   const statusDaftarUlang = pendaftaran?.hasil_seleksi?.status_daftar_ulang ?? 'belum';
   // Sama dengan syarat server: hasil seleksi harus lulus (lulus administrasi saja belum cukup).
-  const sudahLulus = pendaftaran?.hasil_seleksi?.status === 'lulus' || pendaftaran?.status === 'mahasiswa_baru';
-  const sudahLunas = statusDaftarUlang === 'lunas' || pendaftaran?.status === 'mahasiswa_baru';
+  const sudahLulus = pendaftaran?.hasil_seleksi?.status === 'lulus';
+  // Status mahasiswa baru bukan bukti bayar; hanya status daftar ulang yang menentukan.
+  const sudahLunas = statusDaftarUlang === 'lunas';
   const menungguPembayaran = statusDaftarUlang === 'menunggu_pembayaran';
 
   if (loading) {

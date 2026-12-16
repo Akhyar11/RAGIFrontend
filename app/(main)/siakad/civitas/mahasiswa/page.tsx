@@ -29,11 +29,37 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Badge } from '@/components/ui/Badge';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { siakadService } from '@/services/siakad.service';
+import { siakadService, type NimPreview, type NimPreviewItem } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
 import type { PaginationMeta } from '@/types/api.types';
 import { isMahasiswaAktif, MAHASISWA_STATUS_OPTIONS, mahasiswaStatusLabel } from '@/types/siakad.types';
 import toast from 'react-hot-toast';
+
+const NIM_PREVIEW_LABEL: Record<NimPreviewItem['status'], string> = {
+  baru: 'NIM baru',
+  ganti: 'NIM diganti',
+  sudah_sesuai: 'Sudah sesuai format',
+  dipertahankan: 'NIM lama dipertahankan',
+  tanpa_prefix: 'Prodi belum punya inisial',
+  tanpa_angkatan: 'Angkatan kosong',
+};
+
+const NIM_PREVIEW_COLUMNS: ColumnDef<NimPreviewItem>[] = [
+  { key: 'nama_lengkap', label: 'NAMA', render: (r) => <span className="text-xs font-semibold text-slate-900">{r.nama_lengkap}</span> },
+  { key: 'program_studi', label: 'PROGRAM STUDI', render: (r) => <span className="text-xs">{r.program_studi || '-'}</span> },
+  { key: 'angkatan', label: 'ANGKATAN', render: (r) => <span className="text-xs">{r.angkatan || '-'}</span> },
+  { key: 'nim_lama', label: 'NIM LAMA', render: (r) => <span className="text-xs font-mono">{r.nim_lama || '-'}</span> },
+  { key: 'nim_baru', label: 'NIM BARU', render: (r) => <span className="text-xs font-mono font-bold text-primary-700">{r.nim_baru || '-'}</span> },
+  {
+    key: 'status',
+    label: 'STATUS',
+    render: (r) => (
+      <Badge variant={r.status === 'tanpa_prefix' || r.status === 'tanpa_angkatan' ? 'danger' : 'secondary'}>
+        {NIM_PREVIEW_LABEL[r.status]}
+      </Badge>
+    ),
+  },
+];
 
 const NIM_STATUS_OPTIONS: SelectOption[] = [
   { value: '', label: 'Semua Status NIM' },
@@ -186,7 +212,9 @@ export default function MahasiswaPage() {
 
   // Batch Generate NIM Modal
   const [isBatchNimModalOpen, setIsBatchNimModalOpen] = useState(false);
-  const [batchNimScheme, setBatchNimScheme] = useState<'standard' | 'no_pendaftaran'>('standard');
+  const [nimPreview, setNimPreview] = useState<NimPreview | null>(null);
+  const [gantiNimLama, setGantiNimLama] = useState(false);
+  const [loadingNimPreview, setLoadingNimPreview] = useState(false);
 
   // Export / Import NIM CSV States
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -332,8 +360,8 @@ export default function MahasiswaPage() {
         payload.custom_nim = customNimInput.trim();
       }
 
-      await siakadService.generateNim(payload);
-      toast.success(`NIM berhasil ditetapkan untuk ${targetMhsForNim.nama_lengkap}`);
+      const res = await siakadService.generateNim(payload);
+      toast.success(res.message || `NIM berhasil ditetapkan untuk ${targetMhsForNim.nama_lengkap}`);
       setIsNimModalOpen(false);
       fetchMahasiswa();
     } catch (err: any) {
@@ -343,12 +371,47 @@ export default function MahasiswaPage() {
     }
   };
 
+  // Centang diprioritaskan; tanpa centang memakai seluruh hasil filter yang diterapkan.
+  const nimScope = () =>
+    selectedMhsIds.length > 0
+      ? { ids: selectedMhsIds }
+      : {
+          search: appliedFilters.search || undefined,
+          program_studi_id: appliedFilters.prodi || undefined,
+          angkatan: appliedFilters.angkatan || undefined,
+          status: appliedFilters.status || undefined,
+          kelas: appliedFilters.kelas ? appliedFilters.kelas.toUpperCase() : undefined,
+          dosen_wali_id: appliedFilters.dosenPa || undefined,
+          nim_status: appliedFilters.nim || undefined,
+        };
+
+  const loadNimPreview = async (ganti: boolean) => {
+    try {
+      setGantiNimLama(ganti);
+      setNimPreview(null);
+      setLoadingNimPreview(true);
+      const res = await siakadService.generateMissingNims({ ...nimScope(), preview: true, ganti_nim_lama: ganti });
+      setNimPreview(res.data ?? null);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || 'Gagal memuat daftar mahasiswa');
+      setIsBatchNimModalOpen(false);
+    } finally {
+      setLoadingNimPreview(false);
+    }
+  };
+
+  const openNimGenerator = () => {
+    setIsBatchNimModalOpen(true);
+    loadNimPreview(false);
+  };
+
   const handleGenerateMissingNims = async () => {
     try {
       setGeneratingNims(true);
-      const res = await siakadService.generateMissingNims({ scheme: batchNimScheme });
-      toast.success(res.message || 'NIM berhasil di-generate bagi data yang belum ada');
+      const res = await siakadService.generateMissingNims({ ...nimScope(), ganti_nim_lama: gantiNimLama });
+      toast.success(res.message || 'NIM berhasil di-generate');
       setIsBatchNimModalOpen(false);
+      setSelectedMhsIds([]);
       fetchMahasiswa();
     } catch (err: any) {
       toast.error(err.response?.data?.message || err.message || 'Gagal generate NIM');
@@ -778,7 +841,7 @@ export default function MahasiswaPage() {
                   <Button variant="outline" size="sm" className="text-2xs py-1 px-2.5 h-auto" icon={<Upload size={13} />} onClick={() => setIsImportModalOpen(true)}>
                     Import
                   </Button>
-                  <Button variant="outline" size="sm" className="text-2xs py-1 px-2.5 h-auto" icon={<Sparkles size={13} />} onClick={() => setIsBatchNimModalOpen(true)}>
+                  <Button variant="outline" size="sm" className="text-2xs py-1 px-2.5 h-auto" icon={<Sparkles size={13} />} onClick={openNimGenerator}>
                     Generate
                   </Button>
                 </div>
@@ -1345,7 +1408,7 @@ export default function MahasiswaPage() {
                 <div>
                   <p className="font-bold">Format Standar Kampus (Otomatis)</p>
                   <p className="text-2xs text-slate-500 font-normal mt-0.5">
-                    Menggunakan format kombinasi: <code>{"{2 digit thn}{2 digit kode prodi}{4 digit nomor urut}"}</code>.
+                    Menggunakan format kombinasi: <code>inisial prodi + 2 digit angkatan + 3 digit urut</code>.
                   </p>
                 </div>
               </label>
@@ -1408,11 +1471,12 @@ export default function MahasiswaPage() {
         </div>
       </Modal>
 
-      {/* Modal Generate Missing NIMs (Batch) */}
+      {/* Modal Generate NIM Massal */}
       <Modal
         open={isBatchNimModalOpen}
         onClose={() => setIsBatchNimModalOpen(false)}
-        title="Generate NIM Otomatis (Massal)"
+        title="Generate NIM Massal"
+        size="xl"
         footer={
           <>
             <Button variant="secondary" onClick={() => setIsBatchNimModalOpen(false)}>
@@ -1421,53 +1485,54 @@ export default function MahasiswaPage() {
             <Button
               variant="primary"
               onClick={handleGenerateMissingNims}
-              disabled={generatingNims}
+              disabled={generatingNims || loadingNimPreview || !nimPreview?.bisa_diproses}
             >
-              {generatingNims ? 'Memproses...' : 'Proses Generate Sekarang'}
+              {generatingNims ? 'Memproses...' : `Generate ${nimPreview?.akan_diproses ?? 0} NIM`}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-600">
-            Pilih skema penomoran untuk seluruh mahasiswa aktif yang <strong>belum memiliki NIM</strong>:
+            Cakupan:{' '}
+            <strong>
+              {selectedMhsIds.length > 0 ? `${selectedMhsIds.length} mahasiswa yang dicentang` : 'seluruh hasil filter yang diterapkan'}
+            </strong>
+            . Format: <code>inisial prodi + 2 digit angkatan + 3 digit urut</code> (contoh A27001).
           </p>
 
-          <div className="space-y-2">
-            <label className={`flex items-start gap-3 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${batchNimScheme === 'standard' ? 'border-primary-500 bg-primary-50/50 text-primary-950 font-semibold' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <input
-                type="radio"
-                name="batchNimScheme"
-                value="standard"
-                checked={batchNimScheme === 'standard'}
-                onChange={() => setBatchNimScheme('standard')}
-                className="mt-0.5 text-primary-600 focus:ring-primary-500"
-              />
-              <div>
-                <p className="font-bold">Format Standar Kampus (Urut Otomatis)</p>
-                <p className="text-2xs text-slate-500 font-normal mt-0.5">
-                  Format: <code>{"{2 digit thn}{2 digit prodi}{4 digit nomor urut}"}</code>.
-                </p>
-              </div>
-            </label>
+          <Checkbox
+            checked={gantiNimLama}
+            disabled={loadingNimPreview}
+            onChange={() => loadNimPreview(!gantiNimLama)}
+            label="Ganti juga NIM lama yang tidak sesuai format (username login yang memakai NIM ikut berubah)"
+          />
 
-            <label className={`flex items-start gap-3 p-3 rounded-xl border text-xs cursor-pointer transition-colors ${batchNimScheme === 'no_pendaftaran' ? 'border-primary-500 bg-primary-50/50 text-primary-950 font-semibold' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <input
-                type="radio"
-                name="batchNimScheme"
-                value="no_pendaftaran"
-                checked={batchNimScheme === 'no_pendaftaran'}
-                onChange={() => setBatchNimScheme('no_pendaftaran')}
-                className="mt-0.5 text-primary-600 focus:ring-primary-500"
-              />
-              <div>
-                <p className="font-bold">Gunakan Nomor Pendaftaran SPMB (Jika Ada)</p>
-                <p className="text-2xs text-slate-500 font-normal mt-0.5">
-                  Mahasiswa yang berasal dari SPMB akan memakai No. Pendaftaran SPMB sebagai NIM. Mahasiswa lain akan memakai format standar.
-                </p>
+          {loadingNimPreview && <p className="text-xs text-slate-500">Memuat daftar mahasiswa...</p>}
+
+          {nimPreview && (
+            <>
+              {nimPreview.prodi_tanpa_prefix.length > 0 && (
+                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-800">
+                  <p className="font-bold">Generate tidak dapat diproses: prodi belum memiliki inisial (prefix NIM).</p>
+                  <p className="mt-1">{nimPreview.prodi_tanpa_prefix.join(', ')}</p>
+                  <p className="mt-1">Isi di SIAKAD → Master → Fakultas → Prodi, atau keluarkan mahasiswanya dari pilihan.</p>
+                </div>
+              )}
+
+              <p className="text-xs text-slate-600">
+                {nimPreview.akan_diproses} dari {nimPreview.total} mahasiswa akan mendapat NIM baru.
+              </p>
+
+              <div className="max-h-80 overflow-auto">
+                <DataTable
+                  columns={NIM_PREVIEW_COLUMNS}
+                  data={nimPreview.items}
+                  emptyMessage="Tidak ada mahasiswa dalam cakupan ini."
+                />
               </div>
-            </label>
-          </div>
+            </>
+          )}
         </div>
       </Modal>
 

@@ -49,6 +49,25 @@ export interface PaInsidenPayload {
   mahasiswa_id?: number | null;
 }
 
+export interface NimPreviewItem {
+  id: number;
+  nama_lengkap: string;
+  program_studi: string | null;
+  angkatan: number | null;
+  nim_lama: string | null;
+  nim_baru: string | null;
+  status: 'baru' | 'ganti' | 'sudah_sesuai' | 'dipertahankan' | 'tanpa_prefix' | 'tanpa_angkatan';
+}
+
+export interface NimPreview {
+  items: NimPreviewItem[];
+  total: number;
+  akan_diproses: number;
+  prodi_tanpa_prefix: string[];
+  bisa_diproses: boolean;
+  generated_count: number;
+}
+
 export const siakadService = {
   // Dashboard & Metrics
   getDashboardSummary: async (): Promise<ApiResponse<any>> => {
@@ -159,7 +178,18 @@ export const siakadService = {
     return response.data;
   },
 
-  generateMissingNims: async (params?: { scheme?: 'standard' | 'no_pendaftaran' }): Promise<ApiResponse<any>> => {
+  generateMissingNims: async (params: {
+    ids?: number[];
+    preview?: boolean;
+    ganti_nim_lama?: boolean;
+    search?: string;
+    program_studi_id?: string;
+    angkatan?: string;
+    status?: string;
+    kelas?: string;
+    dosen_wali_id?: string;
+    nim_status?: string;
+  }): Promise<ApiResponse<NimPreview>> => {
     const response = await apiClient.post('/v1/siakad/mahasiswa/generate-missing-nims', params);
     return response.data;
   },

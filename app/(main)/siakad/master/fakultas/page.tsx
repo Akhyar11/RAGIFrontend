@@ -33,6 +33,12 @@ const SORT_PRODI_DIR_OPTIONS = [
   { value: 'desc', label: 'Z - A (Turun)' },
 ];
 
+const PRODI_PREFIX_OPTIONS = [
+  { value: '', label: 'Semua' },
+  { value: 'terisi', label: 'Sudah diisi' },
+  { value: 'kosong', label: 'Belum diisi' },
+];
+
 const PRODI_STATUS_OPTIONS = [
   { value: '', label: 'Semua Status' },
   { value: 'true', label: 'Aktif' },
@@ -58,6 +64,7 @@ export default function FakultasPage() {
   const [filterJenjang, setFilterJenjang] = useState('');
   const [filterAkreditasi, setFilterAkreditasi] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
+  const [filterPrefixNim, setFilterPrefixNim] = useState('');
   const [filterSortBy, setFilterSortBy] = useState('nama');
   const [filterSortDir, setFilterSortDir] = useState<'asc' | 'desc'>('asc');
   const [appliedFilters, setAppliedFilters] = useState({
@@ -66,6 +73,7 @@ export default function FakultasPage() {
     jenjang: '',
     akreditasi: '',
     isActive: '',
+    prefixNim: '',
     sortBy: 'nama',
     sortDir: 'asc' as 'asc' | 'desc',
   });
@@ -92,6 +100,7 @@ export default function FakultasPage() {
           jenjang: appliedFilters.jenjang || undefined,
           akreditasi: appliedFilters.akreditasi || undefined,
           is_active: appliedFilters.isActive || undefined,
+          prefix_nim: appliedFilters.prefixNim || undefined,
           include_inactive: true,
           sort_by: appliedFilters.sortBy,
           sort_order: appliedFilters.sortDir,
@@ -200,6 +209,17 @@ export default function FakultasPage() {
           {row.kode_prodi_dikti || '-'}
         </span>
       ),
+    },
+    {
+      key: 'prefix_nim',
+      label: 'PREFIX NIM',
+      align: 'center',
+      render: (row) =>
+        row.prefix_nim ? (
+          <span className="font-mono font-bold text-xs text-slate-900">{row.prefix_nim}</span>
+        ) : (
+          <span className="text-2xs font-bold text-rose-700">Belum diisi</span>
+        ),
     },
     {
       key: 'nama',
@@ -486,6 +506,7 @@ export default function FakultasPage() {
                 setFilterJenjang('');
                 setFilterAkreditasi('');
                 setFilterStatus('');
+                setFilterPrefixNim('');
                 setFilterSortBy('nama');
                 setFilterSortDir('asc');
                 setAppliedFilters({
@@ -494,6 +515,7 @@ export default function FakultasPage() {
                   jenjang: '',
                   akreditasi: '',
                   isActive: '',
+                  prefixNim: '',
                   sortBy: 'nama',
                   sortDir: 'asc',
                 });
@@ -512,6 +534,7 @@ export default function FakultasPage() {
                   jenjang: filterJenjang,
                   akreditasi: filterAkreditasi,
                   isActive: filterStatus,
+                  prefixNim: filterPrefixNim,
                   sortBy: filterSortBy,
                   sortDir: filterSortDir,
                 });
@@ -564,6 +587,13 @@ export default function FakultasPage() {
             value={filterStatus}
             onChange={(val: any) => setFilterStatus(val ? String(val) : '')}
             options={PRODI_STATUS_OPTIONS}
+          />
+
+          <Select
+            label="Prefix NIM"
+            value={filterPrefixNim}
+            onChange={(val: any) => setFilterPrefixNim(val ? String(val) : '')}
+            options={PRODI_PREFIX_OPTIONS}
           />
 
           <hr className="border-t border-slate-200 my-1" />

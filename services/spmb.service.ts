@@ -940,7 +940,7 @@ export const spmbService = {
     return response.data;
   },
 
-  getBiayaPendaftaran: async (params: { jalur_masuk_id: number; program_studi_id: number }) => {
+  getBiayaPendaftaran: async (params: { jalur_masuk_id: number; program_studi_id: number; gelombang_id?: number }) => {
     const response = await api.get('/spmb/biaya-pendaftaran', { params });
     return response.data;
   },

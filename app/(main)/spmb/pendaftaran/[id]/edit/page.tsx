@@ -718,7 +718,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
         </section>
 
         <section className="card space-y-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Referral dan Pihak Ketiga</h2><p className="text-2xs text-slate-500">Referral tidak dapat diubah setelah pendaftaran diverifikasi.</p></div>
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Referral dan Pihak Ketiga</h2><p className="text-2xs text-slate-500">{pendaftar.used_referral_code ? `Kode referral ${pendaftar.used_referral_code} sudah diisi dan tidak dapat diganti.` : 'Kode referral hanya dapat diisi sekali, termasuk setelah lulus administrasi. Setelah tersimpan tidak dapat diganti.'}</p></div>
           <Controller name="referrer_user_id" control={control} render={({ field }) => (
             <AsyncSelect
               label="Direferensikan Oleh (Opsional)"
@@ -728,6 +728,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
               onChange={(option) => field.onChange(option?.value || '')}
               placeholder="Cari nama, username, email, atau kode referral"
               isClearable
+              isDisabled={Boolean(pendaftar.used_referral_code || pendaftar.referrer)}
             />
           )} />
           <Controller name="pihak_ketiga_user_ids" control={control} render={({ field }) => (

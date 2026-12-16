@@ -473,6 +473,7 @@ export default function RegistrasiSpmbPage() {
 
   const [loading, setLoading] = useState(false);
   const [tarif, setTarif] = useState(0);
+  const [potonganGelombang, setPotonganGelombang] = useState(0);
   const [loadingTarif, setLoadingTarif] = useState(false);
   const [bebanPendaftaran, setBebanPendaftaran] = useState<BiayaBebanItem[]>([]);
   const [biayaSource, setBiayaSource] = useState<'master' | 'none'>('none');
@@ -499,6 +500,8 @@ export default function RegistrasiSpmbPage() {
     preview?: SpmbKodeDiskonPreview;
   }>({ status: 'idle' });
   const [discountLocked, setDiscountLocked] = useState(false);
+  // Kode referral hanya dapat diisi sekali: terkunci setelah tersimpan di server.
+  const [referralLocked, setReferralLocked] = useState(false);
 
   const referralCodeValue = watch('used_referral_code');
 
@@ -702,6 +705,7 @@ export default function RegistrasiSpmbPage() {
         }
 
         savedProdiRef.current = p.program_studi_id ? String(p.program_studi_id) : '';
+        setReferralLocked(Boolean(p.used_referral_code));
         reset({
           jalur_id: jalurId,
           gelombang_id: p.gelombang_id ? String(p.gelombang_id) : '',
@@ -1084,8 +1088,10 @@ export default function RegistrasiSpmbPage() {
         const res = await spmbService.getBiayaPendaftaran({
           jalur_masuk_id: Number(selectedJalur),
           program_studi_id: Number(selectedProdi),
+          gelombang_id: Number(selectedGelombang) || undefined,
         });
         const info = res?.data;
+        setPotonganGelombang(Number(info?.potongan_gelombang_daftar_ulang || 0));
         setBebanPendaftaran(info?.beban_pendaftaran || []);
         setBiayaSource(info?.beban_pendaftaran?.length > 0 ? 'master' : 'none');
         setTotalBebanDaftarUlang(Number(info?.total_daftar_ulang || 0));
@@ -1100,7 +1106,7 @@ export default function RegistrasiSpmbPage() {
       }
     };
     loadBeban();
-  }, [selectedJalur, selectedProdi]);
+  }, [selectedJalur, selectedProdi, selectedGelombang]);
 
   const fetchJalur = async () => {
     try {
@@ -1822,7 +1828,9 @@ export default function RegistrasiSpmbPage() {
                   <span className="text-2xs text-slate-500 font-medium">(Opsional)</span>
                 </div>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Masukkan kode rujukan dari mahasiswa/alumni jika Anda mendaftar melalui rekomendasi mereka.
+                  {referralLocked
+                    ? 'Kode referral sudah tersimpan dan tidak dapat diganti.'
+                    : 'Masukkan kode rujukan dari mahasiswa/alumni jika Anda mendaftar melalui rekomendasi mereka. Kode hanya dapat diisi sekali.'}
                 </p>
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
@@ -1832,6 +1840,7 @@ export default function RegistrasiSpmbPage() {
                       error={errors.used_referral_code?.message}
                       className="font-mono tracking-wider uppercase"
                       {...register('used_referral_code')}
+                      readOnly={referralLocked}
                     />
                   </div>
                   <Button
@@ -1840,6 +1849,7 @@ export default function RegistrasiSpmbPage() {
                     className="shrink-0"
                     icon={<Search size={16} />}
                     onClick={checkReferralCode}
+                    disabled={referralLocked}
                     loading={referralCheck.status === 'checking'}
                   >
                     Cek
@@ -1867,7 +1877,12 @@ export default function RegistrasiSpmbPage() {
                       </p>
                     </div>
                     <div className="text-lg font-extrabold text-primary-700">
-                      {loadingTarif ? <Loader2 size={16} className="animate-spin" /> : tarif > 0 ? `Rp ${tarif.toLocaleString('id-ID')}` : 'Belum diatur'}
+                      {loadingTarif ? <Loader2 size={16} className="animate-spin" /> : tarif <= 0 ? 'Belum diatur' : discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 ? (
+                        <span className="flex items-baseline gap-2">
+                          <span className="text-xs font-semibold text-slate-400 line-through">Rp {tarif.toLocaleString('id-ID')}</span>
+                          <span>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</span>
+                        </span>
+                      ) : `Rp ${tarif.toLocaleString('id-ID')}`}
                     </div>
                   </div>
 
@@ -1883,14 +1898,31 @@ export default function RegistrasiSpmbPage() {
                           </span>
                         </li>
                       ))}
+                      {discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 && (
+                        <li className="flex items-center justify-between gap-3 text-xs text-emerald-700">
+                          <span>Potongan kode diskon <span className="font-mono">({discountCheck.preview.kode})</span></span>
+                          <span className="font-semibold">- Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</span>
+                        </li>
+                      )}
                     </ul>
                   )}
 
-                  {totalBebanDaftarUlang > 0 && (
-                    <p className="mt-3 text-[11px] text-slate-500">
-                      Komponen lain (Rp {totalBebanDaftarUlang.toLocaleString('id-ID')}) dibebankan saat daftar ulang.
-                    </p>
-                  )}
+                  {totalBebanDaftarUlang > 0 && (() => {
+                    const potonganKode = discountCheck.status === 'valid' ? Number(discountCheck.preview?.nominal_diskon_daftar_ulang || 0) : 0;
+                    const bersih = Math.max(0, totalBebanDaftarUlang - potonganGelombang - potonganKode);
+                    const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+                    return (
+                      <div className="mt-4 flex flex-col gap-2 text-2xs text-slate-500">
+                        <p>
+                          Komponen lain (
+                          {bersih < totalBebanDaftarUlang && <span className="line-through mr-1">{rupiah(totalBebanDaftarUlang)}</span>}
+                          <strong className="text-slate-700">{rupiah(bersih)}</strong>) dibebankan saat daftar ulang.
+                        </p>
+                        {potonganGelombang > 0 && <p className="text-emerald-700">Potongan gelombang: - {rupiah(potonganGelombang)}</p>}
+                        {potonganKode > 0 && <p className="text-emerald-700">Potongan kode diskon: - {rupiah(potonganKode)}</p>}
+                      </div>
+                    );
+                  })()}
 
                   {biayaSource !== 'master' && (
                     <p className="mt-3 text-2xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">

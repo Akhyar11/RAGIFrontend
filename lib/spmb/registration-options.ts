@@ -42,7 +42,14 @@ export const ASAL_LULUSAN_OPTIONS: SelectOption[] = [
 export const NATIONALITY_CODE = { WNI: 'WNI', WNA: 'WNA' } as const;
 
 /** Status pendaftaran yang diperlakukan khusus di UI (selaras dengan PendaftaranCalonMhs backend). */
-export const SPMB_STATUS = { MAHASISWA_BARU: 'mahasiswa_baru' } as const;
+export const SPMB_STATUS = {
+  DRAFT: 'draft',
+  LULUS_ADMINISTRASI: 'lulus_administrasi',
+  GAGAL_ADMINISTRASI: 'gagal_administrasi',
+  MAHASISWA_BARU: 'mahasiswa_baru',
+} as const;
+
+export const HASIL_SELEKSI_STATUS = { LULUS: 'lulus' } as const;
 
 /** Sumber informasi pendaftaran; dipakai bersama oleh form registrasi, input manual, dan edit pendaftaran. */
 export const INFO_DAFTAR_OPTIONS: SelectOption[] = [

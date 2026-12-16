@@ -51,11 +51,13 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/authStore';
 
 import { ImportPendaftaranModal } from '@/components/spmb/ImportPendaftaranModal';
+import { KeputusanMassalModal } from '@/components/spmb/KeputusanMassalModal';
 import { SPMB_STATUS } from '@/lib/spmb/registration-options';
 import { SPMB_STATUS_CONFIG, SpmbStatusBadge, SpmbPaymentBadge } from '@/components/spmb/SpmbStatusBadge';
 
@@ -145,10 +147,32 @@ export default function DataPendaftarPage() {
   // Edit dan import memakai izin yang sama dengan halaman edit/endpoint: spmb.manage.
   const canManagePendaftaran = hasPermission('spmb.manage');
   const canViewAllPendaftar = canKonversiMahasiswa;
+  const canKeputusanMassal = hasPermission('spmb.manage') || hasPermission('spmb.seleksi.update');
   const router = useRouter();
   const [authHydrated, setAuthHydrated] = useState(() => useAuthStore.persist.hasHydrated());
 
   const [data, setData] = useState<PendaftaranCalonMhs[]>([]);
+  // Data baris disimpan (bukan hanya ID) agar pilihan tetap utuh saat pindah halaman atau ganti filter.
+  const [selected, setSelected] = useState<PendaftaranCalonMhs[]>([]);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showKeputusan, setShowKeputusan] = useState(false);
+  // Segarkan data pilihan yang ikut termuat di halaman aktif.
+  useEffect(() => {
+    setSelected((prev) => prev.map((item) => data.find((row) => row.id === item.id) ?? item));
+  }, [data]);
+  const isSelected = (id: number) => selected.some((item) => item.id === id);
+  const halamanTerpilih = data.length > 0 && data.every((row) => isSelected(row.id));
+  const toggleSelect = (row: PendaftaranCalonMhs) =>
+    setSelected((prev) =>
+      prev.some((item) => item.id === row.id) ? prev.filter((item) => item.id !== row.id) : [...prev, row]
+    );
+  const toggleSelectHalaman = () => {
+    const ids = data.map((row) => row.id);
+    setSelected((prev) => {
+      const lain = prev.filter((item) => !ids.includes(item.id));
+      return halamanTerpilih ? lain : [...lain, ...data];
+    });
+  };
   const [loading, setLoading] = useState(false);
 
   
@@ -493,8 +517,71 @@ export default function DataPendaftarPage() {
 
       {/* RESPONSIVE DATA DISPLAY: DESKTOP TABLE vs MOBILE CARDS */}
       
+      <KeputusanMassalModal
+        open={showKeputusan && selected.length > 0}
+        selected={selected}
+        onClose={() => setShowKeputusan(false)}
+        onProcessed={(berhasil) => {
+          setSelected((prev) => prev.filter((item) => !berhasil.includes(item.id)));
+          fetchData();
+        }}
+      />
+
+      {/* Preview pendaftar terpilih */}
+      <Modal
+        open={showPreview && selected.length > 0}
+        onClose={() => setShowPreview(false)}
+        title={`Pendaftar Terpilih (${selected.length})`}
+        size="xl"
+        footer={
+          <Button variant="secondary" onClick={() => setShowPreview(false)}>
+            Tutup
+          </Button>
+        }
+      >
+        <div className="max-h-96 overflow-auto">
+          <DataTable
+            data={selected}
+            columns={[
+              { key: 'no_pendaftaran', label: 'No. Pendaftaran', render: (row) => <span className="font-mono text-xs font-bold text-slate-800">{row.no_pendaftaran}</span> },
+              { key: 'nama_lengkap', label: 'Nama Pendaftar', render: (row) => <span className="text-xs font-semibold text-slate-900">{row.nama_lengkap}</span> },
+              { key: 'status', label: 'Status', render: (row) => <SpmbStatusBadge status={row.status} /> },
+              { key: 'status_pembayaran', label: 'Pembayaran', render: (row) => <SpmbPaymentBadge status={row.status_pembayaran} /> },
+              {
+                key: 'hapus',
+                label: 'Aksi',
+                align: 'center',
+                render: (row) => (
+                  <DropdownMenu
+                    items={[{ label: 'Keluarkan dari pilihan', icon: <X size={15} />, onClick: () => toggleSelect(row) }]}
+                  />
+                ),
+              },
+            ]}
+          />
+        </div>
+      </Modal>
+
       {/* 1. DESKTOP VIEW (Table) */}
-      <div className="hidden md:block">
+      <div className="hidden md:block space-y-4">
+        {selected.length > 0 && (
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2 shadow-xs">
+            <p className="text-xs font-bold text-slate-700">{selected.length} pendaftar terpilih</p>
+            <div className="flex items-center gap-2">
+              {canKeputusanMassal && (
+                <Button variant="primary" size="sm" icon={<CheckCircle2 size={14} />} onClick={() => setShowKeputusan(true)}>
+                  Keputusan
+                </Button>
+              )}
+              <Button variant="outline" size="sm" icon={<Eye size={14} />} onClick={() => setShowPreview(true)}>
+                Preview
+              </Button>
+              <Button variant="ghost" size="sm" aria-label="Batalkan pilihan" title="Batalkan pilihan" onClick={() => setSelected([])}>
+                <X size={16} />
+              </Button>
+            </div>
+          </div>
+        )}
         <DataTable 
           data={data}
           isLoading={loading}
@@ -502,6 +589,25 @@ export default function DataPendaftarPage() {
           onPageChange={(p) => setPage(p)}
           onLimitChange={(l) => setPerPage(l)}
           columns={[
+            {
+              key: 'select',
+              label: '',
+              align: 'center',
+              headerRender: () => (
+                <Checkbox
+                  aria-label="Pilih semua pendaftar di halaman ini"
+                  checked={halamanTerpilih}
+                  onChange={toggleSelectHalaman}
+                />
+              ),
+              render: (row) => (
+                <Checkbox
+                  aria-label={`Pilih ${row.nama_lengkap}`}
+                  checked={isSelected(row.id)}
+                  onChange={() => toggleSelect(row)}
+                />
+              ),
+            },
             { 
               key: 'no_pendaftaran', 
               label: 'No. Pendaftaran', 

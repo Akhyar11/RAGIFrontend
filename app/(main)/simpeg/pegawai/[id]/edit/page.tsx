@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { getApiErrorMessage } from '@/lib/utils';
 import { simpegService } from '@/services/simpeg.service';
-import type { Pegawai, UnitKerja } from '@/types/simpeg.types';
+import { STATUS_KEPEGAWAIAN_OPTIONS, type Pegawai, type UnitKerja } from '@/types/simpeg.types';
 import { useAuth } from '@/hooks/useAuth';
 
 const pegawaiSchema = z.object({
@@ -573,12 +573,7 @@ export default function EditPegawaiPage({ params }: { params: Promise<{ id: stri
                     value={field.value}
                     onChange={field.onChange}
                     error={errors.status_kepegawaian?.message}
-                    options={[
-                      { value: 'tetap_yayasan', label: 'Tetap Yayasan / Kampus' },
-                      { value: 'pns', label: 'PNS DPK' },
-                      { value: 'non_pns', label: 'Non-PNS' },
-                      { value: 'kontrak', label: 'Kontrak' },
-                    ]}
+                    options={STATUS_KEPEGAWAIAN_OPTIONS}
                   />
                 )}
               />

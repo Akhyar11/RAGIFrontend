@@ -545,7 +545,9 @@ export function PegawaiDetailView({
                   </div>
                   <div>
                     <span className="text-xs text-slate-400 block font-medium">Status Kepegawaian</span>
-                    <span className="font-semibold text-slate-800 uppercase">{pegawai.status_kepegawaian}</span>
+                    <span className="font-semibold text-slate-800 uppercase">
+                      {pegawai.status_kepegawaian ? pegawai.status_kepegawaian.replace(/_/g, ' ') : '-'}
+                    </span>
                   </div>
                   <div>
                     <span className="text-xs text-slate-400 block font-medium">Jenis Pegawai</span>

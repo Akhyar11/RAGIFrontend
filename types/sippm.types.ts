@@ -430,6 +430,7 @@ export interface PencairanDanaHibah {
   catatan_pengajuan?: string;
   catatan_verifikasi?: string;
   bukti_transfer?: string;
+  bukti_transfer_url?: string | null;
   periode?: {
     id: number;
     nama_periode: string;

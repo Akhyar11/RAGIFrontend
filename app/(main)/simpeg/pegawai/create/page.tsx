@@ -15,7 +15,7 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { getApiErrorMessage } from '@/lib/utils';
 import { simpegService } from '@/services/simpeg.service';
-import type { UnitKerja } from '@/types/simpeg.types';
+import { STATUS_KEPEGAWAIAN_OPTIONS, type UnitKerja } from '@/types/simpeg.types';
 
 const pegawaiSchema = z.object({
   nama_lengkap: z.string().min(1, 'Nama Lengkap wajib diisi'),
@@ -35,7 +35,7 @@ const pegawaiSchema = z.object({
   tanggal_masuk: z.string().min(1, 'Tanggal Masuk wajib diisi'),
   unit_kerja_id: z.string().optional().nullable(),
   role_ids: z.array(z.string().or(z.number())).min(1, 'Pilih minimal satu jenis pegawai / peran SSO'),
-  status_kepegawaian: z.enum(['pns', 'non_pns', 'kontrak', 'tetap_yayasan'], {
+  status_kepegawaian: z.enum(['pns', 'non_pns', 'kontrak', 'tetap_yayasan', 'dosen_luar'], {
     message: 'Status Kepegawaian wajib dipilih',
   }),
   status: z.enum(['aktif', 'non_aktif', 'pensiun'], {
@@ -366,12 +366,7 @@ export default function CreatePegawaiPage() {
                     value={field.value}
                     onChange={field.onChange}
                     error={errors.status_kepegawaian?.message}
-                    options={[
-                      { value: 'tetap_yayasan', label: 'Tetap Yayasan / Kampus' },
-                      { value: 'pns', label: 'PNS DPK' },
-                      { value: 'non_pns', label: 'Non-PNS' },
-                      { value: 'kontrak', label: 'Kontrak' },
-                    ]}
+                    options={STATUS_KEPEGAWAIAN_OPTIONS}
                   />
                 )}
               />

@@ -92,6 +92,7 @@ export interface EmployeeMatrixRow {
   pegawai_id: number;
   nip: string;
   nama_lengkap: string;
+  status_kepegawaian?: string | null;
   matrix: Record<string, AttendanceDayStatus>;
   summary: {
     total_hadir: number;
@@ -262,6 +263,7 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
           search: searchKeyword.trim() || undefined,
           sort_by: filterOrderBy,
           sort_dir: filterOrderDir,
+          exclude_dosen_luar: 1,
           page: currentPage,
           per_page: 100,
           limit: 100,
@@ -287,9 +289,10 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
         if (pageRows.length === 0) break;
       }
 
-      if (allMatrixRows.length === 0) {
-        allMatrixRows = matrixData;
-      }
+      // Pegawai dengan status kepegawaian Dosen Luar tidak diikutsertakan saat cetak bundle
+      allMatrixRows = allMatrixRows.filter(
+        (row) => String(row.status_kepegawaian || '').trim().toLowerCase().replace(/\s+/g, '_') !== 'dosen_luar'
+      );
 
       if (allMatrixRows.length === 0) {
         toast.error('Tidak ada data presensi untuk diekspor.');

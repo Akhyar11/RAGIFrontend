@@ -28,6 +28,11 @@ import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
+import {
+  BuktiPembayaranActions,
+  BuktiPembayaranPreviewModal,
+  type BuktiPembayaranTarget,
+} from '@/components/sippm/BuktiPembayaranPreviewModal';
 import { sippmService } from '@/services/sippm.service';
 import type { KontrakKegiatan } from '@/types/sippm.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -68,6 +73,7 @@ export default function DetailLaporanAkhirPage() {
   const [fileLogbook, setFileLogbook] = useState<File | null>(null);
   const [fileAnggaran, setFileAnggaran] = useState<File | null>(null);
   const [catatanVerifikasi, setCatatanVerifikasi] = useState('');
+  const [previewBukti, setPreviewBukti] = useState<BuktiPembayaranTarget | null>(null);
 
   const {
     register,
@@ -481,6 +487,12 @@ export default function DetailLaporanAkhirPage() {
                       <div className="text-2xs text-slate-500">
                         Tanggal Cair: {row?.tgl_cair || '-'}
                       </div>
+                      <BuktiPembayaranActions
+                        pencairan={row}
+                        terminLabel={title}
+                        nomorKontrak={detail.nomor_kontrak}
+                        onPreview={setPreviewBukti}
+                      />
                     </div>
                     <div className="text-right space-y-0.5">
                       <div className="font-bold text-slate-900">{formatRupiah(row?.nominal)}</div>
@@ -805,6 +817,8 @@ export default function DetailLaporanAkhirPage() {
           </Card>
         </div>
       )}
+
+      <BuktiPembayaranPreviewModal target={previewBukti} onClose={() => setPreviewBukti(null)} />
     </div>
   );
 }

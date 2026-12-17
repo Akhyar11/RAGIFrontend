@@ -316,6 +316,28 @@ export const sippmService = {
     return data;
   },
 
+  fetchBuktiTransferFile: async (
+    pencairanId: number,
+    download = false
+  ): Promise<{ blob: Blob; filename: string; contentType: string }> => {
+    const response = await apiClient.get<Blob>(`/sippm/pencairan/${pencairanId}/bukti-transfer`, {
+      params: download ? { download: 1 } : undefined,
+      responseType: 'blob',
+    });
+    const contentType = String(response.headers?.['content-type'] || response.data?.type || 'application/pdf');
+    const disposition = String(response.headers?.['content-disposition'] || '');
+    const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+    const ext = contentType.includes('png')
+      ? 'png'
+      : contentType.includes('jpeg') || contentType.includes('jpg')
+        ? 'jpg'
+        : contentType.includes('webp')
+          ? 'webp'
+          : 'pdf';
+    const filename = match?.[1] || `Bukti_Pembayaran_${pencairanId}.${ext}`;
+    return { blob: response.data, filename, contentType };
+  },
+
   storeKontrak: async (proposalId: number, payload: CreateKontrakPayload): Promise<ApiResponse<KontrakKegiatan>> => {
     const { data } = await apiClient.post<ApiResponse<KontrakKegiatan>>(`/sippm/proposal/${proposalId}/kontrak`, payload);
     return data;

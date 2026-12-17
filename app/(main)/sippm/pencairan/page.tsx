@@ -10,6 +10,7 @@ import {
   RotateCcw,
   ShieldAlert,
   FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -19,7 +20,14 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
-import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
+import {
+  BuktiPembayaranActions,
+  BuktiPembayaranPreviewModal,
+  downloadBuktiPembayaran,
+  hasBuktiPembayaran,
+  type BuktiPembayaranTarget,
+} from '@/components/sippm/BuktiPembayaranPreviewModal';
 import { sippmService } from '@/services/sippm.service';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
 import type { KontrakKegiatan, PencairanDanaHibah, PeriodeHibah } from '@/types/sippm.types';
@@ -168,6 +176,7 @@ export default function PencairanPage() {
   const [draft, setDraft] = useState<FilterState>(DEFAULT_FILTER);
   const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTER);
   const [exporting, setExporting] = useState(false);
+  const [previewBukti, setPreviewBukti] = useState<BuktiPembayaranTarget | null>(null);
 
   const loadProdiOptions = useCallback(async (search: string) => {
     try {
@@ -393,6 +402,12 @@ export default function PencairanPage() {
           <div className="space-y-1">
             <div className="text-xs font-semibold text-slate-800">{formatRupiah(nominal)}</div>
             {renderTerminStatus(t1, 1, row)}
+            <BuktiPembayaranActions
+              pencairan={t1}
+              terminLabel="Termin 1 (70%)"
+              nomorKontrak={row.nomor_kontrak}
+              onPreview={setPreviewBukti}
+            />
           </div>
         );
       },
@@ -408,6 +423,12 @@ export default function PencairanPage() {
           <div className="space-y-1">
             <div className="text-xs font-semibold text-slate-800">{formatRupiah(nominal)}</div>
             {renderTerminStatus(t2, 2, row)}
+            <BuktiPembayaranActions
+              pencairan={t2}
+              terminLabel="Termin 2 (30%)"
+              nomorKontrak={row.nomor_kontrak}
+              onPreview={setPreviewBukti}
+            />
           </div>
         );
       },
@@ -416,24 +437,70 @@ export default function PencairanPage() {
       key: 'aksi',
       label: 'Aksi',
       align: 'right',
-      render: (row) => (
-        <div className="flex justify-end">
-          <DropdownMenu
-            items={[
-              {
-                label: 'Lihat Dokumen Kontrak (PDF)',
-                icon: <FileText size={14} />,
-                onClick: () => handleOpenKontrakPdf(row.id),
-              },
-              {
-                label: 'Lihat Detail Proposal',
-                icon: <Eye size={14} />,
-                onClick: () => router.push(`/sippm/proposal/${row.proposal?.id || row.proposal_id}`),
-              },
-            ]}
-          />
-        </div>
-      ),
+      render: (row) => {
+        const t1 = row.pencairan_dana?.find((p) => p.termin_ke === 1);
+        const t2 = row.pencairan_dana?.find((p) => p.termin_ke === 2);
+        const items: DropdownMenuItem[] = [
+          {
+            label: 'Lihat Dokumen Kontrak (PDF)',
+            icon: <FileText size={14} />,
+            onClick: () => handleOpenKontrakPdf(row.id),
+          },
+          {
+            label: 'Lihat Detail Proposal',
+            icon: <Eye size={14} />,
+            onClick: () => router.push(`/sippm/proposal/${row.proposal?.id || row.proposal_id}`),
+          },
+        ];
+
+        if (hasBuktiPembayaran(t1) && t1) {
+          items.push(
+            {
+              label: 'Lihat Bukti Bayar Termin 1',
+              icon: <Eye size={14} />,
+              onClick: () =>
+                setPreviewBukti({
+                  pencairanId: t1.id,
+                  terminLabel: 'Termin 1 (70%)',
+                  nomorKontrak: row.nomor_kontrak,
+                  tglCair: t1.tgl_cair,
+                }),
+            },
+            {
+              label: 'Download Bukti Bayar Termin 1',
+              icon: <Download size={14} />,
+              onClick: () => downloadBuktiPembayaran(t1.id, 'Termin 1 (70%)'),
+            }
+          );
+        }
+
+        if (hasBuktiPembayaran(t2) && t2) {
+          items.push(
+            {
+              label: 'Lihat Bukti Bayar Termin 2',
+              icon: <Eye size={14} />,
+              onClick: () =>
+                setPreviewBukti({
+                  pencairanId: t2.id,
+                  terminLabel: 'Termin 2 (30%)',
+                  nomorKontrak: row.nomor_kontrak,
+                  tglCair: t2.tgl_cair,
+                }),
+            },
+            {
+              label: 'Download Bukti Bayar Termin 2',
+              icon: <Download size={14} />,
+              onClick: () => downloadBuktiPembayaran(t2.id, 'Termin 2 (30%)'),
+            }
+          );
+        }
+
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu items={items} />
+          </div>
+        );
+      },
     },
   ];
 
@@ -622,6 +689,8 @@ export default function PencairanPage() {
           </div>
         </div>
       </Drawer>
+
+      <BuktiPembayaranPreviewModal target={previewBukti} onClose={() => setPreviewBukti(null)} />
     </div>
   );
 }

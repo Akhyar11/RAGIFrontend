@@ -281,6 +281,28 @@ export interface RincianDaftarUlang {
   total_bayar: number;
 }
 
+export interface KeputusanMassalItem {
+  id: number;
+  no_pendaftaran: string | null;
+  nama: string | null;
+  hasil: 'berhasil' | 'dilewati' | 'gagal';
+  pesan: string;
+}
+
+export interface KeputusanMassalPaket {
+  id: number;
+  aksi: string;
+  status: 'menunggu' | 'berjalan' | 'selesai' | 'gagal';
+  total: number;
+  diproses: number;
+  berhasil: number;
+  dilewati: number;
+  gagal: number;
+  hasil: KeputusanMassalItem[];
+  error: string | null;
+  selesai_at: string | null;
+}
+
 export const spmbService = {
   getProgramStudi: async (params?: { page?: number; limit?: number; search?: string; sort_by?: string; sort_dir?: string }) => {
     const response = await api.get('/spmb/prodi', { params });
@@ -630,6 +652,22 @@ export const spmbService = {
 
   verifyBerkasPendaftaran: async (id: number, data: { is_verified: boolean; catatan?: string }) => {
     const response = await api.post(`/spmb/pendaftaran/berkas/${id}/verify`, data);
+    return response.data;
+  },
+
+  // Keputusan massal: diproses antrean di server, progres dipantau lewat paket.
+  buatKeputusanMassal: async (data: { aksi: string; ids: number[]; catatan?: string }): Promise<{ data: KeputusanMassalPaket }> => {
+    const response = await api.post('/spmb/pendaftaran/keputusan-massal', data);
+    return response.data;
+  },
+
+  getKeputusanMassal: async (id: number): Promise<{ data: KeputusanMassalPaket }> => {
+    const response = await api.get(`/spmb/pendaftaran/keputusan-massal/${id}`);
+    return response.data;
+  },
+
+  getKeputusanMassalTerakhir: async (): Promise<{ data: KeputusanMassalPaket | null }> => {
+    const response = await api.get('/spmb/pendaftaran/keputusan-massal/terakhir');
     return response.data;
   },
 

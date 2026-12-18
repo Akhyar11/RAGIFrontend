@@ -13,7 +13,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
 import { Radio } from '@/components/ui/Radio';
 import { Textarea } from '@/components/ui/Textarea';
+import { RichContent } from '@/components/ui/RichContent';
 import { getApiErrorMessage } from '@/lib/utils';
+import { richTextToPlain } from '@/lib/rich-text';
 import { spmbCbtService } from '@/services/spmbCbt.service';
 import {
   CBT_REKOMENDASI_LABEL,
@@ -435,9 +437,18 @@ export default function SpmbCbtRunnerPage() {
                 />
               </div>
 
-              <div className="whitespace-pre-wrap text-base leading-relaxed text-slate-900">
-                {currentItem.soal.pertanyaan}
-              </div>
+              <RichContent
+                value={currentItem.soal.pertanyaan}
+                className="text-base leading-relaxed text-slate-900"
+              />
+              {currentItem.soal.gambar_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={currentItem.soal.gambar_url}
+                  alt={`Gambar soal nomor ${currentItem.nomor}`}
+                  className="max-h-80 max-w-full rounded-lg border border-slate-200 object-contain"
+                />
+              )}
 
               {currentItem.soal.tipe_soal === 'pilihan_ganda' && (
                 <div
@@ -469,7 +480,7 @@ export default function SpmbCbtRunnerPage() {
                         <Radio
                           name={`cbt-answer-${currentItem.cbt_soal_id}`}
                           className="sr-only"
-                          aria-label={`${String.fromCharCode(65 + idx)}. ${opsi.teks}`}
+                          aria-label={`${String.fromCharCode(65 + idx)}. ${richTextToPlain(opsi.teks) || 'gambar'}`}
                           checked={selected}
                           onChange={() =>
                             updateAnswer(currentItem.cbt_soal_id, { opsi_dipilih_id: opsi.id })
@@ -489,7 +500,17 @@ export default function SpmbCbtRunnerPage() {
                         >
                           {String.fromCharCode(65 + idx)}
                         </span>
-                        <span className="flex-1">{opsi.teks}</span>
+                        <span className="flex flex-1 flex-col gap-2">
+                          {opsi.teks && <RichContent value={opsi.teks} />}
+                          {opsi.gambar_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={opsi.gambar_url}
+                              alt={`Gambar opsi ${String.fromCharCode(65 + idx)}`}
+                              className="max-h-48 max-w-full rounded-md border border-slate-200 object-contain"
+                            />
+                          )}
+                        </span>
                       </label>
                     );
                   })}

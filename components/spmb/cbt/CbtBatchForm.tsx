@@ -13,7 +13,10 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Radio } from '@/components/ui/Radio';
 import { Select } from '@/components/ui/Select';
+import { RichTextarea } from '@/components/ui/RichTextarea';
+import { CbtGambarField } from '@/components/spmb/cbt/CbtGambarField';
 import { Textarea } from '@/components/ui/Textarea';
+import { richTextToPlain } from '@/lib/rich-text';
 import { useAuth } from '@/hooks/useAuth';
 import { useDrafForm } from '@/hooks/useDrafForm';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -30,6 +33,9 @@ const TIPE_OPTIONS = Object.entries(CBT_TIPE_SOAL_LABEL).map(([value, label]) =>
 const TINGKAT_OPTIONS = Object.entries(CBT_TINGKAT_LABEL).map(([value, label]) => ({ value, label }));
 const BACK_URL = '/spmb/cbt/kelola?tab=bank-soal';
 
+// nullish: draf lama di penyimpanan lokal belum punya kolom gambar.
+const gambarSchema = z.object({ path: z.string(), url: z.string() }).nullish();
+
 const soalSchema = z
   .object({
     soal_id: z.number().nullable(),
@@ -42,16 +48,19 @@ const soalSchema = z
       .trim()
       .min(1, 'Bobot wajib diisi.')
       .refine((v) => Number(v) >= 0 && Number(v) <= 100, 'Bobot harus 0 sampai 100.'),
-    pertanyaan: z.string().trim().min(1, 'Pertanyaan wajib diisi.'),
+    pertanyaan: z
+      .string()
+      .refine((v) => richTextToPlain(v).length > 0, 'Pertanyaan wajib diisi.'),
     kunci_jawaban: z.string(),
     pembahasan: z.string(),
-    opsi: z.array(z.object({ teks: z.string() })),
+    gambar: gambarSchema,
+    opsi: z.array(z.object({ teks: z.string(), gambar: gambarSchema })),
     kunci_opsi: z.number(),
   })
   .superRefine((soal, ctx) => {
     if (soal.tipe_soal !== 'pilihan_ganda') return;
-    if (soal.opsi.length < 2 || soal.opsi.some((o) => !o.teks.trim())) {
-      ctx.addIssue({ code: 'custom', path: ['kunci_opsi'], message: 'Isi minimal 2 opsi, tanpa opsi kosong.' });
+    if (soal.opsi.length < 2 || soal.opsi.some((o) => richTextToPlain(o.teks).length === 0 && !o.gambar)) {
+      ctx.addIssue({ code: 'custom', path: ['kunci_opsi'], message: 'Isi minimal 2 opsi (teks atau gambar), tanpa opsi kosong.' });
     } else if (soal.kunci_opsi < 0 || soal.kunci_opsi >= soal.opsi.length) {
       ctx.addIssue({ code: 'custom', path: ['kunci_opsi'], message: 'Tandai satu opsi sebagai kunci jawaban.' });
     }
@@ -77,7 +86,8 @@ const soalBaru = (acuan?: SoalValues): SoalValues => ({
   pertanyaan: '',
   kunci_jawaban: '',
   pembahasan: '',
-  opsi: [{ teks: '' }, { teks: '' }],
+  gambar: null,
+  opsi: [{ teks: '', gambar: null }, { teks: '', gambar: null }],
   kunci_opsi: -1,
 });
 
@@ -91,7 +101,10 @@ const dariServer = (soal: SpmbCbtSoal): SoalValues => ({
   pertanyaan: soal.pertanyaan,
   kunci_jawaban: soal.kunci_jawaban || '',
   pembahasan: soal.pembahasan || '',
-  opsi: soal.opsi?.length ? soal.opsi.map((o) => ({ teks: o.teks })) : [{ teks: '' }, { teks: '' }],
+  gambar: soal.gambar_path ? { path: soal.gambar_path, url: soal.gambar_url ?? '' } : null,
+  opsi: soal.opsi?.length
+    ? soal.opsi.map((o) => ({ teks: o.teks, gambar: o.gambar_path ? { path: o.gambar_path, url: o.gambar_url ?? '' } : null }))
+    : [{ teks: '', gambar: null }, { teks: '', gambar: null }],
   kunci_opsi: soal.opsi?.findIndex((o) => o.is_benar) ?? -1,
 });
 
@@ -129,7 +142,7 @@ function SoalRingkas({
       <NomorSoal nomor={index + 1} />
       <div className="min-w-0 flex-1 space-y-2">
         <p className={`line-clamp-2 text-sm font-semibold ${soal.pertanyaan ? 'text-slate-900' : 'text-slate-400'}`}>
-          {soal.pertanyaan || 'Pertanyaan belum diisi'}
+          {richTextToPlain(soal.pertanyaan) || 'Pertanyaan belum diisi'}
         </p>
         {soal.tipe_soal === 'pilihan_ganda' ? (
           <ul className="grid grid-cols-1 gap-1 md:grid-cols-2">
@@ -141,7 +154,7 @@ function SoalRingkas({
                 }`}
               >
                 {soal.kunci_opsi === i ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                <span className="truncate">{o.teks || `Opsi ${i + 1}`}</span>
+                <span className="truncate">{richTextToPlain(o.teks) || (o.gambar ? '[gambar]' : `Opsi ${i + 1}`)}</span>
               </li>
             ))}
           </ul>
@@ -203,15 +216,36 @@ function SoalCard({
           <NomorSoal nomor={index + 1} />
           <div className="grid flex-1 grid-cols-1 items-start gap-3 md:grid-cols-3">
             <div className="md:col-span-2">
-              <Textarea
-                aria-label={`Pertanyaan soal ${index + 1}`}
-                placeholder="Tulis pertanyaan..."
-                rows={2}
-                autoFocus
-                className="bg-slate-50 text-sm font-medium"
-                error={errors?.pertanyaan?.message}
-                {...form.register(`soal.${index}.pertanyaan`)}
+              <Controller
+                control={control}
+                name={`soal.${index}.pertanyaan`}
+                render={({ field }) => (
+                  <RichTextarea
+                    ariaLabel={`Pertanyaan soal ${index + 1}`}
+                    placeholder="Tulis pertanyaan..."
+                    minHeight={80}
+                    autoFocus
+                    pastePlainText
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errors?.pertanyaan?.message}
+                  />
+                )}
               />
+              <div className="mt-2">
+                <Controller
+                  control={control}
+                  name={`soal.${index}.gambar`}
+                  render={({ field }) => (
+                    <CbtGambarField
+                      label="Gambar soal"
+                      disabled={terkunci}
+                      value={field.value ?? null}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+              </div>
             </div>
             <Controller
               control={control}
@@ -249,11 +283,34 @@ function SoalCard({
                       form.setValue(`soal.${index}.kunci_opsi`, i, { shouldDirty: true, shouldValidate: true })
                     }
                   />
-                  <div className="flex-1">
-                    <Input
-                      aria-label={`Teks opsi ${i + 1}`}
-                      placeholder={`Opsi ${i + 1}`}
-                      {...form.register(`soal.${index}.opsi.${i}.teks`)}
+                  <div className="flex flex-1 flex-wrap items-start gap-2">
+                    <div className="min-w-48 flex-1">
+                      <Controller
+                        control={control}
+                        name={`soal.${index}.opsi.${i}.teks`}
+                        render={({ field: teksField }) => (
+                          <RichTextarea
+                            variant="inline"
+                            minHeight={36}
+                            ariaLabel={`Teks opsi ${i + 1}`}
+                            placeholder={`Opsi ${i + 1}`}
+                            value={teksField.value}
+                            onChange={teksField.onChange}
+                          />
+                        )}
+                      />
+                    </div>
+                    <Controller
+                      control={control}
+                      name={`soal.${index}.opsi.${i}.gambar`}
+                      render={({ field: gambarField }) => (
+                        <CbtGambarField
+                          label={`Gambar opsi ${i + 1}`}
+                          disabled={terkunci}
+                          value={gambarField.value ?? null}
+                          onChange={gambarField.onChange}
+                        />
+                      )}
                     />
                   </div>
                   {kunci === i && <span className="text-2xs font-semibold text-emerald-700">Kunci</span>}
@@ -272,7 +329,7 @@ function SoalCard({
               ))}
               {errors?.kunci_opsi?.message && <p className="form-error">{errors.kunci_opsi.message}</p>}
               {!terkunci && opsi.fields.length < 10 && (
-                <Button type="button" size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => opsi.append({ teks: '' })}>
+                <Button type="button" size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => opsi.append({ teks: '', gambar: null })}>
                   Tambah opsi
                 </Button>
               )}
@@ -420,9 +477,10 @@ export default function CbtBatchForm({ batchId }: { batchId?: number }) {
           pertanyaan: s.pertanyaan,
           kunci_jawaban: s.tipe_soal === 'pilihan_ganda' ? null : s.kunci_jawaban.trim() || null,
           pembahasan: s.pembahasan.trim() || null,
+          gambar_path: s.gambar?.path ?? null,
           opsi:
             s.tipe_soal === 'pilihan_ganda'
-              ? s.opsi.map((o, i) => ({ teks: o.teks.trim(), is_benar: i === s.kunci_opsi }))
+              ? s.opsi.map((o, i) => ({ teks: o.teks.trim(), gambar_path: o.gambar?.path ?? null, is_benar: i === s.kunci_opsi }))
               : undefined,
         })),
       });

@@ -155,8 +155,7 @@ const STEPS = [
   { id: 3, title: 'Data Kontak', short: 'Kontak', icon: MapPin },
   { id: 4, title: 'Akademik', short: 'Sekolah', icon: BookOpen },
   { id: 5, title: 'Data Ortu', short: 'Ortu', icon: Users },
-  { id: 6, title: 'Unggah Berkas', short: 'Berkas', icon: UploadCloud },
-  { id: 7, title: 'Konfirmasi', short: 'Review', icon: CheckSquare },
+  { id: 6, title: 'Konfirmasi', short: 'Review', icon: CheckSquare },
 ];
 
 // Pilihan tetap (bukan entitas DB) — nilai harus selaras dengan enum/kolom backend.
@@ -794,9 +793,7 @@ export default function RegistrasiSpmbPage() {
           let targetStep = savedStep ? Number(savedStep) : 1;
           if (isNaN(targetStep) || targetStep < 1 || targetStep > STEPS.length) {
             // Inferensi langkah berdasarkan data yang telah terisi
-            if (p.dokumen_pendaftaran && Array.isArray(p.dokumen_pendaftaran) && p.dokumen_pendaftaran.length > 0) {
-              targetStep = 7;
-            } else if (p.nama_ayah || p.nama_ibu || p.nama_wali) {
+            if (p.nama_ayah || p.nama_ibu || p.nama_wali) {
               targetStep = 6;
             } else if (p.asal_sekolah) {
               targetStep = 5;
@@ -1159,7 +1156,6 @@ export default function RegistrasiSpmbPage() {
     ];
     else if (currentStep === 4) fieldsToValidate = ['asal_sekolah', 'alamat_sekolah', 'jurusan_sekolah', 'tahun_lulus'];
     else if (currentStep === 5) fieldsToValidate = ['nama_ayah', 'nama_ibu', 'alamat_ortu', 'info_daftar', 'ket_info_daftar'];
-    else if (currentStep === 6) fieldsToValidate = [];
 
     const isValid = await trigger(fieldsToValidate as any);
     if (isValid) {
@@ -1768,64 +1764,6 @@ export default function RegistrasiSpmbPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Tag size={16} className="text-[var(--module-primary)]" />
-                  <h4 className="font-bold text-slate-900 text-sm">Kode Diskon Pendaftaran</h4>
-                  <span className="text-2xs text-slate-500 font-medium">(Opsional)</span>
-                </div>
-                <p className="text-xs leading-relaxed text-slate-500">
-                  Kode hanya mengurangi komponen Master Biaya SPMB yang ditandai sebagai beban pendaftaran. Komponen daftar ulang tidak termasuk.
-                </p>
-                <div className="flex items-end gap-2">
-                  <div className="flex-1">
-                    <Input
-                      label="Kode Diskon"
-                      placeholder="Masukkan kode diskon"
-                      className="font-mono uppercase tracking-wider"
-                      disabled={discountLocked}
-                      error={errors.kode_diskon?.message}
-                      {...register('kode_diskon')}
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="shrink-0"
-                    icon={<Search size={16} />}
-                    onClick={checkDiscountCode}
-                    loading={discountCheck.status === 'checking'}
-                  >
-                    Cek
-                  </Button>
-                </div>
-                {discountLocked ? (
-                  <p className="text-2xs text-slate-500">
-                    Invoice pendaftaran sudah terbit. Kode diskon tidak dapat ditambah atau diganti.
-                  </p>
-                ) : discountCodeValue ? (
-                  <p className="text-2xs text-slate-500">
-                    Kode tersimpan sebagai pilihan draft dan belum memakai kuota. Kode baru diklaim saat invoice diterbitkan.
-                  </p>
-                ) : null}
-                {discountCheck.status === 'valid' && discountCheck.preview && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-1">
-                    <p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={15} />{discountCheck.message}</p>
-                    <p>Potongan: <strong>Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</strong></p>
-                    {Number(discountCheck.preview.nominal_diskon_daftar_ulang) > 0 && (
-                      <p>Perkiraan potongan saat daftar ulang: <strong>Rp {Number(discountCheck.preview.nominal_diskon_daftar_ulang).toLocaleString('id-ID')}</strong></p>
-                    )}
-                    {(discountCheck.preview.rincian || []).map((line) => (
-                      <p key={`${line.tahap}-${line.komponen_biaya_id}`}>{line.nama} ({line.tahap === 'pendaftaran' ? 'pendaftaran' : 'daftar ulang'}): Rp {Number(line.nominal_diskon).toLocaleString('id-ID')}</p>
-                    ))}
-                    <p>Total komponen pendaftaran setelah potongan: <strong>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</strong></p>
-                  </div>
-                )}
-                {discountCheck.status === 'invalid' && (
-                  <p className="flex items-center gap-2 text-xs font-semibold text-[var(--danger)]"><XCircle size={15} />{discountCheck.message}</p>
-                )}
-              </div>
-
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
                 <div className="flex items-center gap-2">
                   <Gift size={16} className="text-[var(--module-primary)]" />
@@ -1871,71 +1809,6 @@ export default function RegistrasiSpmbPage() {
                   </p>
                 )}
               </div>
-
-              {selectedJalur && selectedGelombang && (
-                <div className="p-4 bg-primary-50/60 border border-primary-100 rounded-xl">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-sm">Rincian Beban Awal Pendaftaran</h4>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        Komponen biaya yang dibebankan saat pendaftaran untuk jalur <strong className="text-slate-800">{selectedJalurObj?.nama}</strong>.
-                      </p>
-                    </div>
-                    <div className="text-lg font-extrabold text-primary-700">
-                      {loadingTarif ? <Loader2 size={16} className="animate-spin" /> : tarif <= 0 ? 'Belum diatur' : discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 ? (
-                        <span className="flex items-baseline gap-2">
-                          <span className="text-xs font-semibold text-slate-400 line-through">Rp {tarif.toLocaleString('id-ID')}</span>
-                          <span>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</span>
-                        </span>
-                      ) : `Rp ${tarif.toLocaleString('id-ID')}`}
-                    </div>
-                  </div>
-
-                  {bebanPendaftaran.length > 0 && (
-                    <ul className="mt-3 space-y-1.5 border-t border-primary-100 pt-3">
-                      {bebanPendaftaran.map((item) => (
-                        <li key={item.komponen_biaya_id} className="flex items-center justify-between gap-3 text-xs">
-                          <span className="text-slate-700">
-                            {item.nama} <span className="text-slate-400 font-mono">({item.kode})</span>
-                          </span>
-                          <span className="font-semibold text-slate-800">
-                            Rp {Number(item.nominal).toLocaleString('id-ID')}
-                          </span>
-                        </li>
-                      ))}
-                      {discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 && (
-                        <li className="flex items-center justify-between gap-3 text-xs text-emerald-700">
-                          <span>Potongan kode diskon <span className="font-mono">({discountCheck.preview.kode})</span></span>
-                          <span className="font-semibold">- Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</span>
-                        </li>
-                      )}
-                    </ul>
-                  )}
-
-                  {totalBebanDaftarUlang > 0 && (() => {
-                    const potonganKode = discountCheck.status === 'valid' ? Number(discountCheck.preview?.nominal_diskon_daftar_ulang || 0) : 0;
-                    const bersih = Math.max(0, totalBebanDaftarUlang - potonganGelombang - potonganKode);
-                    const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
-                    return (
-                      <div className="mt-4 flex flex-col gap-2 text-2xs text-slate-500">
-                        <p>
-                          Komponen lain (
-                          {bersih < totalBebanDaftarUlang && <span className="line-through mr-1">{rupiah(totalBebanDaftarUlang)}</span>}
-                          <strong className="text-slate-700">{rupiah(bersih)}</strong>) dibebankan saat daftar ulang.
-                        </p>
-                        {potonganGelombang > 0 && <p className="text-emerald-700">Potongan gelombang: - {rupiah(potonganGelombang)}</p>}
-                        {potonganKode > 0 && <p className="text-emerald-700">Potongan kode diskon: - {rupiah(potonganKode)}</p>}
-                      </div>
-                    );
-                  })()}
-
-                  {biayaSource !== 'master' && (
-                    <p className="mt-3 text-2xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      Komponen beban pendaftaran belum dikonfigurasi di Master Biaya SPMB untuk tipe jalur dan program studi ini. Tagihan belum dapat diterbitkan.
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
@@ -2411,21 +2284,8 @@ export default function RegistrasiSpmbPage() {
             </div>
           )}
 
-          {/* ── STEP 6: UNGGAH BERKAS DOKUMEN PENDAFTARAN ───────────────── */}
+          {/* ── STEP 6: REVIEW KONFIRMASI ────────────────────────────────── */}
           {currentStep === 6 && (
-            <div className="space-y-5 animate-fade-in">
-              <DokumenUploadPanel
-                documents={berkasRequirements}
-                loading={loadingBerkas}
-                uploadedBerkas={uploadedBerkas}
-                onUpload={handleFileUpload}
-                uploadingState={uploadingState}
-              />
-            </div>
-          )}
-
-          {/* ── STEP 7: REVIEW KONFIRMASI ────────────────────────────────── */}
-          {currentStep === 7 && (
             <div className="space-y-5 animate-fade-in">
               <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
                 <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -2433,7 +2293,7 @@ export default function RegistrasiSpmbPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Konfirmasi Review Pendaftaran</h3>
-                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data dan berkas Anda sebelum dikirim.</p>
+                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data Anda sebelum dikirim. Berkas pendaftaran diunggah setelah pendaftaran terkirim.</p>
                 </div>
               </div>
 
@@ -2445,7 +2305,7 @@ export default function RegistrasiSpmbPage() {
                     <span className="font-bold text-slate-800 text-xs uppercase tracking-wider">
                       1. Jalur &amp; Gelombang
                     </span>
-                    <button type="button" onClick={() => setCurrentStep(1)} className="text-xs text-primary-600 font-semibold hover:underline flex items-center gap-1">
+                    <button type="button" onClick={() => setCurrentStep(1)} className="text-xs font-semibold hover:underline flex items-center gap-1 text-[var(--module-primary)]">
                       <Edit3 size={12} /> Edit
                     </button>
                   </div>
@@ -2462,7 +2322,7 @@ export default function RegistrasiSpmbPage() {
                     <span className="font-bold text-slate-800 text-xs uppercase tracking-wider">
                       2. Biodata Diri
                     </span>
-                    <button type="button" onClick={() => setCurrentStep(2)} className="text-xs text-primary-600 font-semibold hover:underline flex items-center gap-1">
+                    <button type="button" onClick={() => setCurrentStep(2)} className="text-xs font-semibold hover:underline flex items-center gap-1 text-[var(--module-primary)]">
                       <Edit3 size={12} /> Edit
                     </button>
                   </div>
@@ -2481,7 +2341,7 @@ export default function RegistrasiSpmbPage() {
                     <span className="font-bold text-slate-800 text-xs uppercase tracking-wider">
                       3 &amp; 4. Kontak &amp; Akademik
                     </span>
-                    <button type="button" onClick={() => setCurrentStep(3)} className="text-xs text-primary-600 font-semibold hover:underline flex items-center gap-1">
+                    <button type="button" onClick={() => setCurrentStep(3)} className="text-xs font-semibold hover:underline flex items-center gap-1 text-[var(--module-primary)]">
                       <Edit3 size={12} /> Edit
                     </button>
                   </div>
@@ -2495,33 +2355,6 @@ export default function RegistrasiSpmbPage() {
                   </div>
                 </div>
 
-                {/* Step 6 Review: Berkas */}
-                <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-slate-800 text-xs uppercase tracking-wider">
-                      6. Berkas Pendaftaran
-                    </span>
-                    <button type="button" onClick={() => setCurrentStep(6)} className="text-xs text-primary-600 font-semibold hover:underline flex items-center gap-1">
-                      <Edit3 size={12} /> Edit Berkas
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                    {berkasRequirements.map((doc) => {
-                      const isUp = Boolean(
-                        uploadedBerkas[doc.key]?.file_path ||
-                        uploadedBerkas[doc.key]?.file_url ||
-                        (doc.id && (uploadedBerkas[`req_${doc.id}`]?.file_path || uploadedBerkas[`req_${doc.id}`]?.file_url))
-                      );
-                      return (
-                        <div key={doc.key + '_' + (doc.id || '')} className="flex items-center gap-1.5 font-medium">
-                          <span className={isUp ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
-                            {isUp ? '✓' : '○'} {doc.label.split(' ')[0]}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
                 {/* Referral Review */}
                 {formValues.used_referral_code ? (
                   <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl space-y-4">
@@ -2545,6 +2378,130 @@ export default function RegistrasiSpmbPage() {
                   </div>
                 ) : null}
               </div>
+
+              {/* Kode diskon & nominal pendaftaran: ditempatkan di langkah terakhir */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Tag size={16} className="text-[var(--module-primary)]" />
+                  <h4 className="font-bold text-slate-900 text-sm">Kode Diskon Pendaftaran</h4>
+                  <span className="text-2xs text-slate-500 font-medium">(Opsional)</span>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Kode hanya mengurangi komponen Master Biaya SPMB yang ditandai sebagai beban pendaftaran. Komponen daftar ulang tidak termasuk.
+                </p>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <Input
+                      label="Kode Diskon"
+                      placeholder="Masukkan kode diskon"
+                      className="font-mono uppercase tracking-wider"
+                      disabled={discountLocked}
+                      error={errors.kode_diskon?.message}
+                      {...register('kode_diskon')}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0"
+                    icon={<Search size={16} />}
+                    onClick={checkDiscountCode}
+                    loading={discountCheck.status === 'checking'}
+                  >
+                    Cek
+                  </Button>
+                </div>
+                {discountLocked ? (
+                  <p className="text-2xs text-slate-500">
+                    Invoice pendaftaran sudah terbit. Kode diskon tidak dapat ditambah atau diganti.
+                  </p>
+                ) : discountCodeValue ? (
+                  <p className="text-2xs text-slate-500">
+                    Kode tersimpan sebagai pilihan draft dan belum memakai kuota. Kode baru diklaim saat invoice diterbitkan.
+                  </p>
+                ) : null}
+                {discountCheck.status === 'valid' && discountCheck.preview && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 flex flex-col gap-2">
+                    <p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={15} />{discountCheck.message}</p>
+                    <p>Potongan: <strong>Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</strong></p>
+                    {Number(discountCheck.preview.nominal_diskon_daftar_ulang) > 0 && (
+                      <p>Perkiraan potongan saat daftar ulang: <strong>Rp {Number(discountCheck.preview.nominal_diskon_daftar_ulang).toLocaleString('id-ID')}</strong></p>
+                    )}
+                    {(discountCheck.preview.rincian || []).map((line) => (
+                      <p key={`${line.tahap}-${line.komponen_biaya_id}`}>{line.nama} ({line.tahap === 'pendaftaran' ? 'pendaftaran' : 'daftar ulang'}): Rp {Number(line.nominal_diskon).toLocaleString('id-ID')}</p>
+                    ))}
+                    <p>Total komponen pendaftaran setelah potongan: <strong>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</strong></p>
+                  </div>
+                )}
+                {discountCheck.status === 'invalid' && (
+                  <p className="flex items-center gap-2 text-xs font-semibold text-[var(--danger)]"><XCircle size={15} />{discountCheck.message}</p>
+                )}
+              </div>
+
+              {selectedJalur && selectedGelombang && (
+                <div className="p-4 rounded-xl border border-[var(--module-primary-subtle)] bg-[var(--module-primary-subtle)]">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm">Rincian Beban Awal Pendaftaran</h4>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Komponen biaya yang dibebankan saat pendaftaran untuk jalur <strong className="text-slate-800">{selectedJalurObj?.nama}</strong>.
+                      </p>
+                    </div>
+                    <div className="text-lg font-extrabold text-[var(--module-primary)]">
+                      {loadingTarif ? <Loader2 size={16} className="animate-spin" /> : tarif <= 0 ? 'Belum diatur' : discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 ? (
+                        <span className="flex items-baseline gap-2">
+                          <span className="text-xs font-semibold text-slate-400 line-through">Rp {tarif.toLocaleString('id-ID')}</span>
+                          <span>Rp {Number(discountCheck.preview.total_setelah_diskon).toLocaleString('id-ID')}</span>
+                        </span>
+                      ) : `Rp ${tarif.toLocaleString('id-ID')}`}
+                    </div>
+                  </div>
+
+                  {bebanPendaftaran.length > 0 && (
+                    <ul className="mt-4 flex flex-col gap-2 border-t border-[var(--module-primary-subtle)] pt-4">
+                      {bebanPendaftaran.map((item) => (
+                        <li key={item.komponen_biaya_id} className="flex items-center justify-between gap-3 text-xs">
+                          <span className="text-slate-700">
+                            {item.nama} <span className="text-slate-400 font-mono">({item.kode})</span>
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            Rp {Number(item.nominal).toLocaleString('id-ID')}
+                          </span>
+                        </li>
+                      ))}
+                      {discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0 && (
+                        <li className="flex items-center justify-between gap-3 text-xs text-emerald-700">
+                          <span>Potongan kode diskon <span className="font-mono">({discountCheck.preview.kode})</span></span>
+                          <span className="font-semibold">- Rp {Number(discountCheck.preview.nominal_diskon).toLocaleString('id-ID')}</span>
+                        </li>
+                      )}
+                    </ul>
+                  )}
+
+                  {totalBebanDaftarUlang > 0 && (() => {
+                    const potonganKode = discountCheck.status === 'valid' ? Number(discountCheck.preview?.nominal_diskon_daftar_ulang || 0) : 0;
+                    const bersih = Math.max(0, totalBebanDaftarUlang - potonganGelombang - potonganKode);
+                    const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+                    return (
+                      <div className="mt-4 flex flex-col gap-2 text-2xs text-slate-500">
+                        <p>
+                          Komponen lain (
+                          {bersih < totalBebanDaftarUlang && <span className="line-through mr-1">{rupiah(totalBebanDaftarUlang)}</span>}
+                          <strong className="text-slate-700">{rupiah(bersih)}</strong>) dibebankan saat daftar ulang.
+                        </p>
+                        {potonganGelombang > 0 && <p className="text-emerald-700">Potongan gelombang: - {rupiah(potonganGelombang)}</p>}
+                        {potonganKode > 0 && <p className="text-emerald-700">Potongan kode diskon: - {rupiah(potonganKode)}</p>}
+                      </div>
+                    );
+                  })()}
+
+                  {biayaSource !== 'master' && (
+                    <p className="mt-3 text-2xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      Komponen beban pendaftaran belum dikonfigurasi di Master Biaya SPMB untuk tipe jalur dan program studi ini. Tagihan belum dapat diterbitkan.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Final Warning Box */}
               <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl flex items-start gap-3 text-rose-900">

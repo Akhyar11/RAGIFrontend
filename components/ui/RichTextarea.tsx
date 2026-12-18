@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Bold, Italic, Underline, List, ListOrdered, RemoveFormatting } from 'lucide-react';
+import { Bold, Italic, Underline, List, ListOrdered, RemoveFormatting, Subscript, Superscript } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sanitizeRichHtml } from '@/lib/rich-text';
 
 interface RichTextareaProps {
   label?: string;
@@ -12,6 +13,13 @@ interface RichTextareaProps {
   required?: boolean;
   minHeight?: number;
   className?: string;
+  error?: string;
+  ariaLabel?: string;
+  autoFocus?: boolean;
+  /** Tempel selalu sebagai teks polos (membuang gaya dari Word/web). */
+  pastePlainText?: boolean;
+  /** `inline`: satu baris, hanya format huruf (mis. opsi jawaban); Enter tidak membuat baris baru. */
+  variant?: 'full' | 'inline';
 }
 
 /** Editor WYSIWYG ringan (bold/italic/underline/list) tanpa dependensi tambahan. */
@@ -23,6 +31,11 @@ export function RichTextarea({
   required,
   minHeight = 90,
   className,
+  error,
+  ariaLabel,
+  autoFocus,
+  pastePlainText,
+  variant = 'full',
 }: RichTextareaProps) {
   const ref = useRef<HTMLDivElement>(null);
   const lastEmitted = useRef<string>(value || '');
@@ -30,11 +43,17 @@ export function RichTextarea({
   useEffect(() => {
     const el = ref.current;
     if (el && (value || '') !== el.innerHTML && document.activeElement !== el) {
-      el.innerHTML = value || '';
+      // Selalu disaring sebelum masuk DOM agar atribut/skrip dari data tersimpan tidak aktif.
+      el.innerHTML = sanitizeRichHtml(value || '');
       lastEmitted.current = value || '';
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const exec = (cmd: string) => {
     ref.current?.focus();
@@ -44,14 +63,17 @@ export function RichTextarea({
     onChange(html);
   };
 
-  const tools = [
-    { icon: <Bold size={14} />, cmd: 'bold', title: 'Tebal' },
-    { icon: <Italic size={14} />, cmd: 'italic', title: 'Miring' },
-    { icon: <Underline size={14} />, cmd: 'underline', title: 'Garis bawah' },
-    { icon: <List size={14} />, cmd: 'insertUnorderedList', title: 'Daftar poin' },
-    { icon: <ListOrdered size={14} />, cmd: 'insertOrderedList', title: 'Daftar bernomor' },
-    { icon: <RemoveFormatting size={14} />, cmd: 'removeFormat', title: 'Hapus format' },
+  const allTools = [
+    { icon: <Bold size={14} />, cmd: 'bold', title: 'Tebal', inline: true },
+    { icon: <Italic size={14} />, cmd: 'italic', title: 'Miring', inline: true },
+    { icon: <Underline size={14} />, cmd: 'underline', title: 'Garis bawah', inline: true },
+    { icon: <Subscript size={14} />, cmd: 'subscript', title: 'Subskrip (H₂O)', inline: true },
+    { icon: <Superscript size={14} />, cmd: 'superscript', title: 'Superskrip (x²)', inline: true },
+    { icon: <List size={14} />, cmd: 'insertUnorderedList', title: 'Daftar poin', inline: false },
+    { icon: <ListOrdered size={14} />, cmd: 'insertOrderedList', title: 'Daftar bernomor', inline: false },
+    { icon: <RemoveFormatting size={14} />, cmd: 'removeFormat', title: 'Hapus format', inline: true },
   ];
+  const tools = variant === 'inline' ? allTools.filter((t) => t.inline) : allTools;
 
   return (
     <div className="form-group">
@@ -81,9 +103,28 @@ export function RichTextarea({
         <div
           ref={ref}
           contentEditable
+          role="textbox"
+          aria-multiline="true"
+          aria-label={ariaLabel}
+          aria-invalid={error ? true : undefined}
           className="px-3 py-2 text-xs leading-relaxed outline-none overflow-y-auto [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
           style={{ minHeight }}
           data-placeholder={placeholder}
+          onKeyDown={
+            variant === 'inline'
+              ? (e) => {
+                  if (e.key === 'Enter') e.preventDefault();
+                }
+              : undefined
+          }
+          onPaste={
+            pastePlainText || variant === 'inline'
+              ? (e) => {
+                  e.preventDefault();
+                  document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+                }
+              : undefined
+          }
           onInput={() => {
             const html = ref.current?.innerHTML || '';
             lastEmitted.current = html;
@@ -98,6 +139,7 @@ export function RichTextarea({
           }}
         />
       </div>
+      {error && <p className="form-error mt-2 text-xs text-[var(--danger)]">{error}</p>}
     </div>
   );
 }

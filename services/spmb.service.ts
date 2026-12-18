@@ -5,6 +5,7 @@ import type {
   ReferralUsagesResponse,
   ReferralPayoutResult,
   TemplateSuratSpmb,
+  PenandatanganPegawai,
   TemplateSuratSpmbPayload,
   GetTemplateSuratParams,
   SpmbPotonganCalon,
@@ -1150,6 +1151,11 @@ export const spmbService = {
   }> => {
     const response = await api.get('/spmb/template-surat-arsip-opsi');
     return response.data.data;
+  },
+
+  getTemplateSuratPegawaiOptions: async (search = ''): Promise<{ status: string; message: string; data: PenandatanganPegawai[] }> => {
+    const response = await api.get('/spmb/template-surat-pegawai-opsi', { params: { search: search || undefined } });
+    return response.data;
   },
 
   getTemplateSuratDetail: async (id: number | string): Promise<{ status: string; message: string; data: TemplateSuratSpmb }> => {

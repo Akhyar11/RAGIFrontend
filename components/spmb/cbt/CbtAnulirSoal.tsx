@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Textarea';
+import { RichContent } from '@/components/ui/RichContent';
 import { getApiErrorMessage } from '@/lib/utils';
 import { spmbCbtService } from '@/services/spmbCbt.service';
 import type { SpmbCbtUjianSoal } from '@/types/spmb-cbt.types';
@@ -63,10 +64,11 @@ export default function CbtAnulirSoal({ ujianId, canManage }: { ujianId: number;
       <h2 className="text-sm font-semibold text-slate-900">Soal Periode ({items.length})</h2>
       {items.map((item, index) => (
         <Card key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1 text-xs">
-            <p className="whitespace-pre-wrap font-semibold text-slate-900">
-              {index + 1}. {item.soal?.pertanyaan}
-            </p>
+          <div className="flex flex-col gap-2 text-xs">
+            <div className="flex gap-2 font-semibold text-slate-900">
+              <span>{index + 1}.</span>
+              <RichContent value={item.soal?.pertanyaan} />
+            </div>
             {item.dianulir_at && <p className="text-slate-500">Alasan: {item.alasan_anulir}</p>}
           </div>
           {item.dianulir_at ? (
@@ -87,7 +89,7 @@ export default function CbtAnulirSoal({ ujianId, canManage }: { ujianId: number;
             Semua peserta periode ini mendapat nilai penuh untuk soal ini, dan hasil yang sudah masuk
             dinilai ulang. Tindakan ini <strong>tidak dapat dibatalkan</strong>.
           </p>
-          <p className="whitespace-pre-wrap text-sm font-semibold text-slate-900">{target?.soal?.pertanyaan}</p>
+          <RichContent value={target?.soal?.pertanyaan} className="text-sm font-semibold text-slate-900" />
           <Textarea
             label="Alasan"
             rows={3}

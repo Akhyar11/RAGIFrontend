@@ -243,16 +243,16 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
                 <span className="font-semibold text-slate-800">{template.kota_penetapan || '-'}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-2xs uppercase">Nama Penandatangan</span>
-                <span className="font-semibold text-slate-800">{template.nama_penandatangan || '-'}</span>
+                <span className="text-slate-400 block text-2xs uppercase">Nama Penandatangan{template.penandatangan ? ' (SIMPEG)' : ''}</span>
+                <span className="font-semibold text-slate-800">{template.penandatangan?.nama || template.nama_penandatangan || '-'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-2xs uppercase">Jabatan</span>
-                <span className="font-semibold text-slate-800">{template.jabatan_penandatangan || '-'}</span>
+                <span className="font-semibold text-slate-800">{template.penandatangan?.jabatan || template.jabatan_penandatangan || '-'}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-2xs uppercase">NIP / NIDN</span>
-                <span className="font-semibold text-slate-800">{template.nip_penandatangan || '-'}</span>
+                <span className="font-semibold text-slate-800">{template.penandatangan?.nomor_induk || template.nip_penandatangan || '-'}</span>
               </div>
               <div className="md:col-span-2">
                 <span className="text-slate-400 block text-2xs uppercase">Catatan Kaki Dokumen</span>

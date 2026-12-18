@@ -480,6 +480,14 @@ export interface ReferralReportItem extends ReferralUsageItem {
   } | null;
 }
 
+/** Ringkasan pegawai SIMPEG untuk blok tanda tangan surat. */
+export interface PenandatanganPegawai {
+  id: number;
+  nama: string;
+  jabatan: string | null;
+  nomor_induk: string | null;
+}
+
 export interface TemplateSuratSpmb {
   id: number;
   kode: string;
@@ -510,6 +518,9 @@ export interface TemplateSuratSpmb {
   nama_penandatangan?: string | null;
   jabatan_penandatangan?: string | null;
   nip_penandatangan?: string | null;
+  /** Pegawai SIMPEG penandatangan; nama, jabatan, dan NIP/NIDN diambil dari SIMPEG. */
+  penandatangan_pegawai_id?: number | null;
+  penandatangan?: PenandatanganPegawai | null;
   catatan_kaki?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -550,6 +561,7 @@ export interface TemplateSuratSpmbPayload {
   nama_penandatangan?: string | null;
   jabatan_penandatangan?: string | null;
   nip_penandatangan?: string | null;
+  penandatangan_pegawai_id?: number | null;
   catatan_kaki?: string | null;
 }
 

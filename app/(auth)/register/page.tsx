@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Eye, EyeOff, Loader2, Gift, CheckCircle2, XCircle, Search } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { spmbService } from '@/services/spmb.service';
+import { getModuleUrl } from '@/lib/domain';
+import { POST_REGISTER_REDIRECT } from '@/lib/constants';
 import { TurnstileWidget, type TurnstileHandle } from '@/components/ui/TurnstileWidget';
 import toast from 'react-hot-toast';
 
@@ -157,7 +159,8 @@ export default function RegisterPage() {
       if (code) payload.referral_code = code;
       if (captchaToken) payload.captcha_token = captchaToken;
 
-      await registerAndLogin(payload, '/dashboard');
+      // Akun baru adalah calon mahasiswa: langsung ke modul SPMB (formulir registrasi), bukan dashboard IAM.
+      await registerAndLogin(payload, getModuleUrl(POST_REGISTER_REDIRECT.module, POST_REGISTER_REDIRECT.path));
     } catch {
       // registerAndLogin sudah menangani toast error.
     } finally {

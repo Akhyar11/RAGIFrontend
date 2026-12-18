@@ -22,7 +22,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { AxiosError } from 'axios';
 import { spmbService } from '@/services/spmb.service';
-import { JalurMasuk, GelombangPenerimaan, JENIS_SURAT_OPTIONS } from '@/types/spmb.types';
+import { JalurMasuk, GelombangPenerimaan, JENIS_SURAT_OPTIONS, type PenandatanganPegawai } from '@/types/spmb.types';
+import { PenandatanganPegawaiSelect } from '@/components/spmb/PenandatanganPegawaiSelect';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
@@ -54,9 +55,7 @@ const schema = z.object({
   petunjuk_daftar_ulang: z.string().optional().nullable(),
   judul_petunjuk: z.string().optional().nullable(),
   kota_penetapan: z.string().optional().nullable(),
-  nama_penandatangan: z.string().optional().nullable(),
-  jabatan_penandatangan: z.string().optional().nullable(),
-  nip_penandatangan: z.string().optional().nullable(),
+  penandatangan_pegawai_id: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
   if (!values.is_active) return;
@@ -191,6 +190,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [showTokens, setShowTokens] = useState(false);
   const [arsipOpts, setArsipOpts] = useState<ArsipOptions | null>(null);
+  const [penandatangan, setPenandatangan] = useState<PenandatanganPegawai | null>(null);
 
   const docBoxRef = useRef<HTMLDivElement>(null);
   const docInnerRef = useRef<HTMLDivElement>(null);
@@ -278,9 +278,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
       petunjuk_daftar_ulang: '',
       judul_petunjuk: '',
       kota_penetapan: '',
-      nama_penandatangan: '',
-      jabatan_penandatangan: '',
-      nip_penandatangan: '',
+      penandatangan_pegawai_id: '',
       catatan_kaki: '',
     },
   });
@@ -309,6 +307,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
         if (resDetail?.data) {
           const d = resDetail.data;
           const hasilVal = d.hasil || 'diterima';
+          setPenandatangan(d.penandatangan ?? null);
           reset({
             kode: d.kode || '',
             nama: d.nama || '',
@@ -341,9 +340,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
               '1. Calon mahasiswa yang dinyatakan lulus wajib melakukan Daftar Ulang melalui portal resmi SPMB pada menu Daftar Ulang.\n2. Selesaikan pembayaran biaya registrasi/UKT menggunakan nomor Virtual Account resmi yang tertera pada invoice tagihan Anda sebelum batas waktu yang ditentukan.\n3. Setelah pembayaran daftar ulang terkonfirmasi lunas, sistem akan menerbitkan Nomor Induk Mahasiswa (NIM) resmi dan akun akademik mahasiswa baru.\n4. Surat keterangan ini sah dan dihasilkan secara otomatis oleh Sistem Informasi Penerimaan Mahasiswa Baru terintegrasi.',
             judul_petunjuk: d.judul_petunjuk || 'Petunjuk & Ketentuan Daftar Ulang:',
             kota_penetapan: d.kota_penetapan || '',
-            nama_penandatangan: d.nama_penandatangan || '',
-            jabatan_penandatangan: d.jabatan_penandatangan || '',
-            nip_penandatangan: d.nip_penandatangan || '',
+            penandatangan_pegawai_id: d.penandatangan_pegawai_id ? String(d.penandatangan_pegawai_id) : '',
             catatan_kaki: d.catatan_kaki || '',
           });
         }
@@ -382,6 +379,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
         unit_surat_id: data.unit_surat_id ? Number(data.unit_surat_id) : null,
         jalur_masuk_id: data.jalur_masuk_id ? Number(data.jalur_masuk_id) : null,
         gelombang_id: data.gelombang_id ? Number(data.gelombang_id) : null,
+        penandatangan_pegawai_id: data.penandatangan_pegawai_id ? Number(data.penandatangan_pegawai_id) : null,
       };
 
       await spmbService.updateTemplateSurat(id, payload);
@@ -676,6 +674,23 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                     )}
                   />
                 </div>
+                <div className="mt-4">
+                  <Controller
+                    name="penandatangan_pegawai_id"
+                    control={control}
+                    render={({ field }) => (
+                      <PenandatanganPegawaiSelect
+                        value={field.value || ''}
+                        selected={penandatangan}
+                        onChange={(p) => {
+                          setPenandatangan(p);
+                          field.onChange(p ? String(p.id) : '');
+                        }}
+                        error={errors.penandatangan_pegawai_id?.message}
+                      />
+                    )}
+                  />
+                </div>
                 <div
                   className="mt-4 flex items-start gap-2 rounded-lg border p-3 text-2xs"
                   style={{
@@ -842,9 +857,6 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                           <tbody>
                             <Row label="Nomor Pendaftaran" value={SAMPLE.no_pendaftaran} />
                             <Row label="Nama Lengkap" value={SAMPLE.nama} />
-                            <Row label="NIK" value={SAMPLE.nik} />
-                            <Row label="Tempat, Tanggal Lahir" value={`${SAMPLE.tempat_lahir}, ${SAMPLE.tanggal_lahir}`} />
-                            <Row label="Asal Sekolah / Institusi" value={SAMPLE.asal_sekolah} />
                             <Row label="Jalur Masuk" value={SAMPLE.jalur} />
                             <Row label="Gelombang Pendaftaran" value={SAMPLE.gelombang} />
                           </tbody>
@@ -915,18 +927,11 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                               />
                               , {SAMPLE.tanggal_penetapan}
                             </div>
-                            <Editable
-                              {...bind('jabatan_penandatangan', 'Jabatan penandatangan')}
-                              style={{ margin: '0 0 2px' }}
-                            />
+                            <div style={{ margin: '0 0 2px' }}>{penandatangan?.jabatan || (penandatangan ? '(jabatan belum tercatat di SIMPEG)' : '(pilih penandatangan)')}</div>
                             <div style={{ height: 83 }} />
-                            <Editable
-                              {...bind('nama_penandatangan', 'Nama penandatangan')}
-                              style={{ fontWeight: 700, textDecoration: 'underline', margin: 0 }}
-                            />
+                            <div style={{ fontWeight: 700, textDecoration: 'underline', margin: 0 }}>{penandatangan?.nama || '(pilih penandatangan)'}</div>
                             <div style={{ fontSize: 13.3, margin: '1px 0 0' }}>
-                              NIP/NIDN:{' '}
-                              <Editable {...bind('nip_penandatangan', '-')} style={{ display: 'inline-block' }} />
+                              NIP/NIDN: {penandatangan?.nomor_induk || '-'}
                             </div>
                           </div>
                         </div>
@@ -942,6 +947,12 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                             lineHeight: 1.4,
                           }}
                         />
+
+                        {values?.hasil !== 'ditolak' && (
+                          <p className="mt-4 border-t border-dashed border-slate-300 pt-4 text-center text-xs text-slate-500">
+                            LAMPIRAN 2 – Rincian Biaya Daftar Ulang dicetak pada halaman terpisah di PDF. Isinya diambil otomatis dari Master Biaya SPMB (komponen daftar ulang) sesuai jalur masuk dan program studi pendaftar.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -126,6 +126,9 @@ export const SYSTEM_MODULES = [
  */
 export const DEFAULT_MODULE_CODE = 'sso';
 
+/** Tujuan setelah pendaftaran akun mandiri: formulir registrasi calon mahasiswa (modul SPMB). */
+export const POST_REGISTER_REDIRECT = { module: 'spmb', path: '/registrasi' } as const;
+
 /** Nilai header `x-tenant-module` saat request tidak berada di subdomain modul. */
 export const TENANT_DEFAULT = 'default';
 

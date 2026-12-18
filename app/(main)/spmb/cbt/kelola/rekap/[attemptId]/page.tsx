@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import { RichContent } from '@/components/ui/RichContent';
 import { useAuth } from '@/hooks/useAuth';
 import { getApiErrorMessage } from '@/lib/utils';
 import { spmbCbtService } from '@/services/spmbCbt.service';
@@ -153,10 +154,10 @@ export default function SpmbCbtEvaluasiPage() {
                   {j.is_benar ? 'Benar' : j.is_benar === false ? 'Salah' : 'Perlu Koreksi'}
                 </Badge>
               </div>
-              <p className="whitespace-pre-wrap font-medium text-slate-900">{j.soal?.pertanyaan}</p>
+              <RichContent value={j.soal?.pertanyaan} className="font-medium text-slate-900" />
               <div className="rounded bg-slate-50 p-2 text-slate-700">
                 <span className="font-semibold">Jawaban Peserta:</span>{' '}
-                {j.opsi_dipilih?.teks || j.jawaban_teks || '(Tidak dijawab)'}
+                {j.opsi_dipilih?.teks ? <RichContent value={j.opsi_dipilih.teks} className="inline" /> : j.jawaban_teks || '(Tidak dijawab)'}
               </div>
               {canManage && (
                 <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">

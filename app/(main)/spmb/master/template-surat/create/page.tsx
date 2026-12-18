@@ -9,10 +9,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { AxiosError } from 'axios';
 import { spmbService } from '@/services/spmb.service';
-import { JalurMasuk, GelombangPenerimaan, JENIS_SURAT_OPTIONS } from '@/types/spmb.types';
+import { JalurMasuk, GelombangPenerimaan, JENIS_SURAT_OPTIONS, type PenandatanganPegawai } from '@/types/spmb.types';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
+import { PenandatanganPegawaiSelect } from '@/components/spmb/PenandatanganPegawaiSelect';
 import { Textarea } from '@/components/ui/Textarea';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -36,9 +37,7 @@ const schema = z.object({
   teks_keputusan: z.string().optional().nullable(),
   petunjuk_daftar_ulang: z.string().optional().nullable(),
   kota_penetapan: z.string().optional().nullable(),
-  nama_penandatangan: z.string().optional().nullable(),
-  jabatan_penandatangan: z.string().optional().nullable(),
-  nip_penandatangan: z.string().optional().nullable(),
+  penandatangan_pegawai_id: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
   if (!values.is_active) return;
@@ -78,6 +77,7 @@ const AVAILABLE_PLACEHOLDERS = [
 export default function CreateTemplateSuratPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [penandatangan, setPenandatangan] = useState<PenandatanganPegawai | null>(null);
 
   const loadJalurOptions = async (inputValue: string) => {
     try {
@@ -168,9 +168,7 @@ export default function CreateTemplateSuratPage() {
       petunjuk_daftar_ulang:
         '1. Calon mahasiswa yang dinyatakan lulus wajib melakukan Daftar Ulang melalui portal resmi SPMB pada menu Daftar Ulang.\n2. Selesaikan pembayaran biaya registrasi/UKT menggunakan nomor Virtual Account resmi yang tertera pada invoice tagihan Anda sebelum batas waktu yang ditentukan.\n3. Setelah pembayaran daftar ulang terkonfirmasi lunas, sistem akan menerbitkan Nomor Induk Mahasiswa (NIM) resmi dan akun akademik mahasiswa baru.\n4. Surat keterangan ini sah dan dihasilkan secara otomatis oleh Sistem Informasi Penerimaan Mahasiswa Baru terintegrasi.',
       kota_penetapan: 'Surakarta',
-      nama_penandatangan: 'Panitia Seleksi SPMB',
-      jabatan_penandatangan: 'Ketua Panitia SPMB / Direktur Admisi',
-      nip_penandatangan: '',
+      penandatangan_pegawai_id: '',
       catatan_kaki:
         'Dokumen ini merupakan bukti kelulusan seleksi SPMB yang sah. Keabsahan dokumen dapat diverifikasi langsung melalui database induk kampus terintegrasi.',
     },
@@ -186,6 +184,7 @@ export default function CreateTemplateSuratPage() {
         unit_surat_id: data.unit_surat_id ? Number(data.unit_surat_id) : null,
         jalur_masuk_id: data.jalur_masuk_id ? Number(data.jalur_masuk_id) : null,
         gelombang_id: data.gelombang_id ? Number(data.gelombang_id) : null,
+        penandatangan_pegawai_id: data.penandatangan_pegawai_id ? Number(data.penandatangan_pegawai_id) : null,
       };
 
       await spmbService.createTemplateSurat(payload);
@@ -502,26 +501,23 @@ export default function CreateTemplateSuratPage() {
               {...register('kota_penetapan')}
             />
 
-            <Input
-              label="Nama Pejabat Penandatangan"
-              placeholder="Dr. Ir. H. Ahmad Fauzi, M.T."
-              error={errors.nama_penandatangan?.message}
-              {...register('nama_penandatangan')}
-            />
-
-            <Input
-              label="Jabatan Pejabat"
-              placeholder="Ketua Panitia SPMB"
-              error={errors.jabatan_penandatangan?.message}
-              {...register('jabatan_penandatangan')}
-            />
-
-            <Input
-              label="NIP / NIDN (Opsional)"
-              placeholder="198001012005011003"
-              error={errors.nip_penandatangan?.message}
-              {...register('nip_penandatangan')}
-            />
+            <div className="md:col-span-2 lg:col-span-3">
+              <Controller
+                name="penandatangan_pegawai_id"
+                control={control}
+                render={({ field }) => (
+                  <PenandatanganPegawaiSelect
+                    value={field.value || ''}
+                    selected={penandatangan}
+                    onChange={(p) => {
+                      setPenandatangan(p);
+                      field.onChange(p ? String(p.id) : '');
+                    }}
+                    error={errors.penandatangan_pegawai_id?.message}
+                  />
+                )}
+              />
+            </div>
 
             <div className="col-span-full">
               <Input

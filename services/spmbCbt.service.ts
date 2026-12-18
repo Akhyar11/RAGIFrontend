@@ -18,6 +18,14 @@ import type {
 } from '@/types/spmb-cbt.types';
 
 export const spmbCbtService = {
+  /** Unggah gambar soal/opsi (JPG/PNG/WebP, maks. 2 MB); `path` dikirim kembali sebagai `gambar_path`. */
+  uploadGambar: async (file: File): Promise<ApiResponse<{ path: string; url: string | null }>> => {
+    const formData = new FormData();
+    formData.append('gambar', file);
+    const response = await apiClient.post('/spmb/cbt/gambar', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return response.data;
+  },
+
   // --- Batch Soal CBT ---
   getBatchList: async (params?: {
     page?: number;

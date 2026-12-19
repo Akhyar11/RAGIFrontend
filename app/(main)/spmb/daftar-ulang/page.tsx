@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { spmbService, type RincianDaftarUlang } from '@/services/spmb.service';
 import { formatRupiah } from '@/lib/utils';
+import { spmbPaymentService } from '@/services/spmb-payment.service';
+import type { SpmbPaymentBill } from '@/types/spmb-payment.types';
 
 export default function DaftarUlangPage() {
   const router = useRouter();
@@ -18,6 +20,7 @@ export default function DaftarUlangPage() {
   const [downloadingSk, setDownloadingSk] = useState(false);
   const [rincian, setRincian] = useState<RincianDaftarUlang | null>(null);
   const [rincianError, setRincianError] = useState('');
+  const [bills, setBills] = useState<SpmbPaymentBill[]>([]);
 
   const fetchStatus = async () => {
     try {
@@ -36,10 +39,10 @@ export default function DaftarUlangPage() {
     fetchStatus();
   }, []);
 
-  // Pratinjau hanya relevan bila sudah lulus seleksi dan tagihan belum dibuat.
+  // Rincian biaya ditampilkan sejak lulus seleksi, juga setelah tagihan dibuat (sampai lunas).
   const perluRincian = pendaftaran?.hasil_seleksi?.status === 'lulus'
-    && pendaftaran?.hasil_seleksi?.status_daftar_ulang !== 'menunggu_pembayaran'
     && pendaftaran?.hasil_seleksi?.status_daftar_ulang !== 'lunas';
+  const tagihanSudahDibuat = pendaftaran?.hasil_seleksi?.status_daftar_ulang === 'menunggu_pembayaran';
   const pendaftaranId: number | undefined = pendaftaran?.id;
 
   useEffect(() => {
@@ -56,6 +59,22 @@ export default function DaftarUlangPage() {
       active = false;
     };
   }, [perluRincian, pendaftaranId]);
+
+  // Setelah tagihan dibuat: ambil posisi pembayaran (sudah dibayar dan sisa).
+  useEffect(() => {
+    if (!tagihanSudahDibuat) return;
+    let active = true;
+    spmbPaymentService.bills({ tahap: 'daftar_ulang', per_page: 100 })
+      .then((res) => {
+        if (active) setBills(res.data ?? []);
+      })
+      .catch(() => {
+        if (active) setBills([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tagihanSudahDibuat]);
 
   const handleDownloadSk = async () => {
     if (!pendaftaran?.id) return;
@@ -216,7 +235,7 @@ export default function DaftarUlangPage() {
           </div>
         </div>
 
-        {/* Rincian biaya sebelum tagihan dibuat */}
+        {/* Rincian biaya (pratinjau sebelum tagihan dibuat, tetap tampil setelahnya sampai lunas) */}
         {perluRincian && (
           <div className="space-y-2">
             <h4 className="text-sm font-semibold text-slate-700">Rincian Biaya Daftar Ulang</h4>
@@ -246,6 +265,12 @@ export default function DaftarUlangPage() {
                   <div className="flex justify-between"><span className="text-slate-500">Total Biaya</span><span className="font-mono">{formatRupiah(rincian.total_biaya)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-500">Total Potongan</span><span className="font-mono text-green-700">- {formatRupiah(rincian.total_potongan)}</span></div>
                   <div className="flex justify-between font-semibold text-slate-800"><span>Total yang Harus Dibayar</span><span className="font-mono">{formatRupiah(rincian.total_bayar)}</span></div>
+                  {tagihanSudahDibuat && bills.length > 0 && (
+                    <>
+                      <div className="flex justify-between"><span className="text-slate-500">Sudah Dibayar</span><span className="font-mono text-green-700">{formatRupiah(bills.reduce((sum, bill) => sum + bill.total_bayar, 0))}</span></div>
+                      <div className="flex justify-between font-semibold text-slate-800"><span>Sisa Tagihan</span><span className="font-mono">{formatRupiah(bills.reduce((sum, bill) => sum + bill.sisa_tagihan, 0))}</span></div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

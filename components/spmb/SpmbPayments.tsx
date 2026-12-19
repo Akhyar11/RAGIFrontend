@@ -1,12 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { CreditCard, Loader2, CheckCircle2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
+import { Button } from '@/components/ui/Button';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { Input } from '@/components/ui/Input';
+import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { getApiErrorMessage } from '@/lib/utils';
 import { openMidtransSnap } from '@/lib/spmb/midtrans-snap';
@@ -42,6 +48,15 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [instructions, setInstructions] = useState<Record<number, SpmbCheckout>>({});
+  const [partialBill, setPartialBill] = useState<SpmbPaymentBill | null>(null);
+  const partialSchema = z.object({
+    nominal: z
+      .number({ error: 'Nominal wajib diisi.' })
+      .int('Nominal harus berupa rupiah bulat.')
+      .min(1, 'Nominal minimal Rp 1.')
+      .max(partialBill?.sisa_tagihan ?? Number.MAX_SAFE_INTEGER, 'Nominal melebihi sisa tagihan.'),
+  });
+  const partialForm = useForm<{ nominal: number }>({ resolver: zodResolver(partialSchema) });
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
 
@@ -96,11 +111,11 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
     };
   }, [fetchBills]);
 
-  const checkout = async (bill: SpmbPaymentBill) => {
+  const checkout = async (bill: SpmbPaymentBill, nominal?: number) => {
     try {
       setBusy(bill.id);
       setError(null);
-      const response = await spmbPaymentService.checkout(bill.id);
+      const response = await spmbPaymentService.checkout(bill.id, nominal);
       if (!response.data) throw new Error('Instruksi pembayaran belum tersedia.');
       if (response.data.method === 'snap') {
         const opened = await openMidtransSnap(response.data, {
@@ -117,6 +132,7 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
         return;
       }
       setInstructions((previous) => ({ ...previous, [bill.id]: response.data! }));
+      setPartialBill(null);
     } catch (cause: unknown) {
       setError(getApiErrorMessage(cause, 'Gagal menyiapkan pembayaran.'));
     } finally {
@@ -192,6 +208,18 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
             onClick: () => checkout(bill),
           },
         ];
+        // Daftar ulang boleh dibayar dengan nominal bebas (<= sisa) untuk kanal gateway online.
+        if (tahap === 'daftar_ulang' && bill.gateway_name && bill.sisa_tagihan > 0) {
+          items.push({
+            label: 'Bayar Sebagian (nominal bebas)',
+            icon: <CreditCard size={16} />,
+            disabled: busy !== null,
+            onClick: async () => {
+              partialForm.reset({ nominal: undefined });
+              setPartialBill(bill);
+            },
+          });
+        }
         if (instruction?.method === 'redirect' && instruction.redirect_url) {
           items.push({
             label: `Lanjutkan ke ${instruction.gateway_name?.toUpperCase() || 'Gateway'}`,
@@ -219,6 +247,47 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
           {error}
         </Card>
       )}
+      <Modal
+        isOpen={partialBill !== null}
+        onClose={() => setPartialBill(null)}
+        title={`Bayar sebagian${partialBill ? ` — ${partialBill.nomor_tagihan}` : ''}`}
+        size="sm"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setPartialBill(null)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="form-bayar-sebagian"
+              disabled={busy !== null}
+            >
+              Lanjutkan Pembayaran
+            </Button>
+          </>
+        }
+      >
+        {partialBill && (
+          <form
+            id="form-bayar-sebagian"
+            className="grid grid-cols-1 gap-4"
+            onSubmit={partialForm.handleSubmit((values) => checkout(partialBill, values.nominal))}
+          >
+            <p className="text-2xs text-slate-500">
+              Sisa tagihan {rupiah(partialBill.sisa_tagihan)}. Nominal yang dibayar mengurangi sisa; daftar ulang lunas setelah sisa Rp 0.
+            </p>
+            <Input
+              label="Nominal pembayaran (Rp)"
+              type="number"
+              inputMode="numeric"
+              step={1}
+              error={partialForm.formState.errors.nominal?.message}
+              hint={`Maksimal ${rupiah(partialBill.sisa_tagihan)}`}
+              {...partialForm.register('nominal', { valueAsNumber: true })}
+            />
+          </form>
+        )}
+      </Modal>
       {loading ? (
         <Card className="p-4 flex items-center gap-2">
           <Loader2 size={18} className="animate-spin" />

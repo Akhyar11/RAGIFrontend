@@ -42,6 +42,7 @@ const schema = z.object({
   jalur_masuk_id: z.string().optional().nullable(),
   gelombang_id: z.string().optional().nullable(),
   is_active: z.boolean(),
+  tampilkan_nomor_sk: z.boolean(),
   kop_nama_institusi: z.string().optional().nullable(),
   kop_nama_sub: z.string().optional().nullable(),
   kop_alamat_kontak: z.string().optional().nullable(),
@@ -58,7 +59,7 @@ const schema = z.object({
   penandatangan_pegawai_id: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
-  if (!values.is_active) return;
+  if (!values.is_active || !values.tampilkan_nomor_sk) return;
   if (!values.module_id) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['module_id'], message: 'Modul pemohon wajib dipilih.' });
   }
@@ -265,6 +266,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
       jalur_masuk_id: '',
       gelombang_id: '',
       is_active: true,
+      tampilkan_nomor_sk: true,
       kop_nama_institusi: '',
       kop_nama_sub: '',
       kop_alamat_kontak: '',
@@ -319,6 +321,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
             jalur_masuk_id: d.jalur_masuk_id ? String(d.jalur_masuk_id) : '',
             gelombang_id: d.gelombang_id ? String(d.gelombang_id) : '',
             is_active: d.is_active ?? true,
+            tampilkan_nomor_sk: d.tampilkan_nomor_sk ?? true,
             kop_nama_institusi: d.kop_nama_institusi || '',
             kop_nama_sub: d.kop_nama_sub || '',
             kop_alamat_kontak: d.kop_alamat_kontak || '',
@@ -579,6 +582,21 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                       )}
                     />
                   </div>
+
+                  <div className="flex items-end pb-1">
+                    <Controller
+                      name="tampilkan_nomor_sk"
+                      control={control}
+                      render={({ field }) => (
+                        <Checkbox
+                          label="Tampilkan Nomor SK (dari Arsip)"
+                          checked={field.value}
+                          onChange={(e) => field.onChange(e.target.checked)}
+                          hint="Nonaktifkan bila Arsip belum dipakai: SK terbit tanpa nomor dan tanpa permohonan ke Arsip."
+                        />
+                      )}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -629,7 +647,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                         }
                         loadOptions={loadModuleOptions}
                         isClearable
-                        required={Boolean(values?.is_active)}
+                        required={Boolean(values?.is_active && values?.tampilkan_nomor_sk)}
                         error={errors.module_id?.message}
                         hint="Asal permohonan dicatat sebagai SPMB; unit INDO di Arsip menerbitkan nomor."
                       />
@@ -648,7 +666,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                         }
                         loadOptions={loadKlasifikasiOptions}
                         isClearable
-                        required={Boolean(values?.is_active)}
+                        required={Boolean(values?.is_active && values?.tampilkan_nomor_sk)}
                         error={errors.klasifikasi_surat_id?.message}
                         hint="Dari master Klasifikasi Surat Arsip."
                       />
@@ -667,7 +685,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                         }
                         loadOptions={loadUnitOptions}
                         isClearable
-                        required={Boolean(values?.is_active)}
+                        required={Boolean(values?.is_active && values?.tampilkan_nomor_sk)}
                         error={errors.unit_surat_id?.message}
                         hint="Nomor SK SPMB wajib memakai unit penerbit INDO dari master Arsip."
                       />

@@ -13,8 +13,9 @@ export const spmbPaymentService = {
     const { data } = await apiClient.get<ApiResponse<SpmbPaymentBill[]>>('/spmb/pembayaran', { params });
     return data;
   },
-  checkout: async (id: number): Promise<ApiResponse<SpmbCheckout>> => {
-    const { data } = await apiClient.post<ApiResponse<SpmbCheckout>>(`/spmb/pembayaran/${id}/checkout`);
+  /** `nominal` hanya untuk tagihan daftar ulang; tanpa nominal = bayar seluruh sisa. */
+  checkout: async (id: number, nominal?: number): Promise<ApiResponse<SpmbCheckout>> => {
+    const { data } = await apiClient.post<ApiResponse<SpmbCheckout>>(`/spmb/pembayaran/${id}/checkout`, nominal ? { nominal } : undefined);
     return data;
   },
 };

@@ -29,6 +29,7 @@ const schema = z.object({
   jalur_masuk_id: z.string().optional().nullable(),
   gelombang_id: z.string().optional().nullable(),
   is_active: z.boolean(),
+  tampilkan_nomor_sk: z.boolean(),
   kop_nama_institusi: z.string().optional().nullable(),
   kop_nama_sub: z.string().optional().nullable(),
   kop_alamat_kontak: z.string().optional().nullable(),
@@ -40,7 +41,7 @@ const schema = z.object({
   penandatangan_pegawai_id: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
-  if (!values.is_active) return;
+  if (!values.is_active || !values.tampilkan_nomor_sk) return;
   if (!values.module_id) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['module_id'], message: 'Modul pemohon wajib dipilih.' });
   }
@@ -157,6 +158,7 @@ export default function CreateTemplateSuratPage() {
       jalur_masuk_id: '',
       gelombang_id: '',
       is_active: true,
+      tampilkan_nomor_sk: true,
       kop_nama_institusi: 'UNIVERSITAS INDONUSA',
       kop_nama_sub: 'PANITIA PENERIMAAN MAHASISWA BARU (SPMB)',
       kop_alamat_kontak:
@@ -327,6 +329,21 @@ export default function CreateTemplateSuratPage() {
                 )}
               />
             </div>
+
+            <div className="flex items-center pt-6">
+              <Controller
+                name="tampilkan_nomor_sk"
+                control={control}
+                render={({ field }) => (
+                  <Checkbox
+                    label="Tampilkan Nomor SK (dari Arsip)"
+                    checked={field.value}
+                    onChange={(e) => field.onChange(e.target.checked)}
+                    hint="Nonaktifkan bila Arsip belum dipakai: SK terbit tanpa nomor, tanpa permohonan ke Arsip, dan baris nomor tidak dicetak."
+                  />
+                )}
+              />
+            </div>
           </div>
         </div>
 
@@ -394,7 +411,7 @@ export default function CreateTemplateSuratPage() {
                   onChange={(opt: { value: string; label: string } | null) => field.onChange(opt ? opt.value : '')}
                   loadOptions={loadModuleOptions}
                   isClearable
-                  required={watch('is_active')}
+                  required={watch('is_active') && watch('tampilkan_nomor_sk')}
                   error={errors.module_id?.message}
                   hint="Asal permohonan dicatat sebagai SPMB; unit INDO di Arsip menerbitkan nomor."
                 />
@@ -412,7 +429,7 @@ export default function CreateTemplateSuratPage() {
                   onChange={(opt: { value: string; label: string } | null) => field.onChange(opt ? opt.value : '')}
                   loadOptions={loadKlasifikasiOptions}
                   isClearable
-                  required={watch('is_active')}
+                  required={watch('is_active') && watch('tampilkan_nomor_sk')}
                   error={errors.klasifikasi_surat_id?.message}
                   hint="Diambil dari master Klasifikasi Surat Arsip."
                 />
@@ -430,7 +447,7 @@ export default function CreateTemplateSuratPage() {
                   onChange={(opt: { value: string; label: string } | null) => field.onChange(opt ? opt.value : '')}
                   loadOptions={loadUnitOptions}
                   isClearable
-                  required={watch('is_active')}
+                  required={watch('is_active') && watch('tampilkan_nomor_sk')}
                   error={errors.unit_surat_id?.message}
                   hint="Nomor SK SPMB wajib memakai unit penerbit INDO dari master Arsip."
                 />

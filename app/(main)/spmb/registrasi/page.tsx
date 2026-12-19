@@ -1215,6 +1215,14 @@ export default function RegistrasiSpmbPage() {
         jalur_masuk_id: Number(data.jalur_id),
         kode_diskon: String(data.kode_diskon || '').trim().toUpperCase() || null,
       });
+      if (isEditingBiodata) {
+        // Pendaftaran sudah terkirim (bukan draft): hanya perbarui biodata, jangan terbitkan invoice/finalize ulang.
+        const refreshedEdit = await spmbService.getMyPendaftaran();
+        setIsEditingBiodata(false);
+        toast.success('Biodata pendaftaran berhasil diperbarui.');
+        setSuksesData((prev: any) => ({ ...prev, ...refreshedEdit?.data }));
+        return;
+      }
       const invoice = await spmbService.issueRegistrationInvoice({
         kode_diskon: String(data.kode_diskon || '').trim().toUpperCase() || null,
       });

@@ -500,6 +500,8 @@ export interface TemplateSuratSpmb {
   jalur_masuk_id?: number | null;
   gelombang_id?: number | null;
   is_active: boolean;
+  /** false = SK terbit tanpa nomor Arsip dan baris nomor tidak dicetak. */
+  tampilkan_nomor_sk?: boolean;
   kop_nama_institusi?: string | null;
   kop_nama_sub?: string | null;
   kop_alamat_kontak?: string | null;
@@ -543,6 +545,7 @@ export interface TemplateSuratSpmbPayload {
   jalur_masuk_id?: number | null;
   gelombang_id?: number | null;
   is_active?: boolean;
+  tampilkan_nomor_sk?: boolean;
   kop_nama_institusi?: string | null;
   kop_nama_sub?: string | null;
   kop_alamat_kontak?: string | null;

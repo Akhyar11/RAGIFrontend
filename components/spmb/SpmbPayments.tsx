@@ -8,9 +8,7 @@ import { CreditCard, Loader2, CheckCircle2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
-import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
-import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
@@ -140,100 +138,145 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
     }
   };
 
-  const columns: ColumnDef<SpmbPaymentBill>[] = [
-    {
-      key: 'nomor_tagihan',
-      label: 'Tagihan',
-      render: (bill) => (
-        <>
-          <p className="text-xs font-bold text-slate-900">{bill.nomor_tagihan}</p>
-          <p className="mt-1 text-2xs text-slate-500">
-            {bill.gateway_name?.toUpperCase() || 'Virtual Account'}
-            {bill.environment ? ` · ${bill.environment}` : ''}
+  const renderInstruction = (instruction: SpmbCheckout) => {
+    if (instruction.method !== 'h2h' && instruction.method !== 'virtual_account') return null;
+    return (
+      <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700" role="status">
+        <p>Bank: <strong>{instruction.bank_name}</strong></p>
+        <p>
+          {instruction.method === 'h2h' ? 'Nomor pembayaran' : 'Nomor Virtual Account'}:{' '}
+          <strong className="font-mono">{instruction.custid || instruction.va_number}</strong>
+        </p>
+        <p>Nominal: <strong>{rupiah(instruction.amount)}</strong></p>
+        {!!instruction.va_fee && (
+          <p>
+            Biaya layanan: {rupiah(instruction.va_fee)} · Total:{' '}
+            {rupiah(instruction.total_bridge ?? instruction.amount + instruction.va_fee)}
           </p>
-        </>
-      ),
-    },
-    {
-      key: 'details',
-      label: 'Rincian',
-      render: (bill) => (
-        <ul className="space-y-1">
-          {bill.details.map((detail) => (
-            <li key={detail.id} className="flex justify-between gap-5 text-2xs">
-              <span>{detail.keterangan}</span>
-              <span className="whitespace-nowrap">{rupiah(detail.nominal)}</span>
-            </li>
-          ))}
-        </ul>
-      ),
-    },
-    { key: 'total_tagihan', label: 'Total', align: 'right', render: (bill) => <span className="whitespace-nowrap text-xs">{rupiah(bill.total_tagihan)}</span> },
-    { key: 'total_potongan', label: 'Potongan', align: 'right', render: (bill) => <span className="whitespace-nowrap text-xs">{rupiah(bill.total_potongan)}</span> },
-    { key: 'total_bayar', label: 'Sudah dibayar', align: 'right', render: (bill) => <span className="whitespace-nowrap text-xs">{rupiah(bill.total_bayar)}</span> },
-    {
-      key: 'sisa_tagihan',
-      label: 'Sisa',
-      align: 'right',
-      render: (bill) => <span className="whitespace-nowrap text-xs font-bold">{rupiah(bill.sisa_tagihan)}</span>,
-    },
-    { key: 'jatuh_tempo', label: 'Jatuh tempo', render: (bill) => <span className="whitespace-nowrap text-2xs">{bill.jatuh_tempo || '–'}</span> },
-    {
-      key: 'status',
-      label: 'Status',
-      render: (bill) => {
-        const statusConfig = getPaymentStatusConfig(bill.status);
-        return <Badge className="text-2xs" variant={statusConfig.variant}>{statusConfig.label}</Badge>;
-      },
-    },
-    {
-      key: 'aksi',
-      label: 'Aksi',
-      render: (bill) => {
-        const paid = bill.status === 'lunas';
-        if (paid) {
-          return (
-            <span className="inline-flex items-center gap-1 text-2xs text-slate-600">
-              <CheckCircle2 size={14} /> Lunas
-            </span>
-          );
-        }
+        )}
+        <p className="text-2xs text-slate-500">Status diperbarui setelah konfirmasi bank.</p>
+      </div>
+    );
+  };
 
-        const instruction = instructions[bill.id];
-        const items = [
-          {
-            label: busy === bill.id ? 'Menyiapkan pembayaran...' : 'Bayar Sekarang',
-            icon: <CreditCard size={16} />,
-            disabled: busy !== null,
-            onClick: () => checkout(bill),
-          },
-        ];
-        // Daftar ulang boleh dibayar dengan nominal bebas (<= sisa) untuk kanal gateway online.
-        if (tahap === 'daftar_ulang' && bill.gateway_name && bill.sisa_tagihan > 0) {
-          items.push({
-            label: 'Bayar Sebagian (nominal bebas)',
-            icon: <CreditCard size={16} />,
-            disabled: busy !== null,
-            onClick: async () => {
-              partialForm.reset({ nominal: undefined });
-              setPartialBill(bill);
-            },
-          });
-        }
-        if (instruction?.method === 'redirect' && instruction.redirect_url) {
-          items.push({
-            label: `Lanjutkan ke ${instruction.gateway_name?.toUpperCase() || 'Gateway'}`,
-            icon: <CreditCard size={16} />,
-            disabled: false,
-            onClick: async () => {
-              window.open(instruction.redirect_url!, '_blank', 'noopener,noreferrer');
-            },
-          });
-        }
-        return <DropdownMenu items={items} />;
-      },
-    },
-  ];
+  const renderInvoice = (bill: SpmbPaymentBill) => {
+    const statusConfig = getPaymentStatusConfig(bill.status);
+    const paid = bill.status === 'lunas';
+    const instruction = instructions[bill.id];
+    const canPartial = tahap === 'daftar_ulang' && !!bill.gateway_name && bill.sisa_tagihan > 0;
+    const detailTotal = bill.details.reduce((sum, detail) => sum + detail.nominal, 0);
+
+    return (
+      <Card key={bill.id} className="overflow-hidden p-0">
+        <div className="flex flex-col gap-4 border-b border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-2xs font-bold uppercase tracking-wider text-slate-500">Invoice</p>
+            <p className="font-mono text-sm font-bold text-slate-900">{bill.nomor_tagihan}</p>
+            <p className="text-2xs text-slate-500">
+              Kanal: {bill.gateway_name?.toUpperCase() || 'Virtual Account'}
+              {bill.environment ? ` · ${bill.environment}` : ''}
+            </p>
+          </div>
+          <div className="space-y-1 sm:text-right">
+            <Badge className="text-2xs" variant={statusConfig.variant}>{statusConfig.label}</Badge>
+            <p className="text-2xs text-slate-500">Jatuh tempo: {bill.jatuh_tempo || '–'}</p>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-4">
+          <div>
+            <p className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500">Rincian Tagihan</p>
+            <ul className="divide-y divide-slate-100 text-xs">
+              {bill.details.map((detail) => (
+                <li key={detail.id} className="flex justify-between gap-4 py-2">
+                  <span className="text-slate-700">{detail.keterangan}</span>
+                  <span className="whitespace-nowrap font-mono text-slate-900">{rupiah(detail.nominal)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-xs">
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-500">Subtotal</span>
+              <span className="font-mono">{rupiah(detailTotal || bill.total_tagihan)}</span>
+            </div>
+            {bill.total_potongan > 0 && (
+              <div className="flex justify-between gap-4 text-green-700">
+                <span>Potongan</span>
+                <span className="font-mono">- {rupiah(bill.total_potongan)}</span>
+              </div>
+            )}
+            {bill.total_denda > 0 && (
+              <div className="flex justify-between gap-4 text-red-700">
+                <span>Denda</span>
+                <span className="font-mono">{rupiah(bill.total_denda)}</span>
+              </div>
+            )}
+            <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 font-semibold text-slate-900">
+              <span>Total Tagihan</span>
+              <span className="font-mono">{rupiah(bill.total_tagihan + bill.total_denda - bill.total_potongan)}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-500">Sudah Dibayar</span>
+              <span className="font-mono">{rupiah(bill.total_bayar)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t-2 border-slate-300 pt-3">
+              <span className="text-sm font-bold text-slate-900">Sisa yang Harus Dibayar</span>
+              <span className="font-mono text-lg font-bold text-slate-900">{rupiah(bill.sisa_tagihan)}</span>
+            </div>
+          </div>
+
+          {paid ? (
+            <p className="inline-flex items-center gap-2 text-xs font-semibold text-green-700">
+              <CheckCircle2 size={16} /> Pembayaran telah dikonfirmasi.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Button
+                  type="button"
+                  icon={<CreditCard size={16} />}
+                  loading={busy === bill.id}
+                  disabled={busy !== null}
+                  onClick={() => checkout(bill)}
+                  className="w-full sm:w-auto"
+                >
+                  {busy === bill.id ? 'Menyiapkan pembayaran...' : `Bayar ${rupiah(bill.sisa_tagihan)}`}
+                </Button>
+                {canPartial && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      partialForm.reset({ nominal: undefined });
+                      setPartialBill(bill);
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    Bayar Sebagian
+                  </Button>
+                )}
+                {instruction?.method === 'redirect' && instruction.redirect_url && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    icon={<CreditCard size={16} />}
+                    onClick={() => window.open(instruction.redirect_url!, '_blank', 'noopener,noreferrer')}
+                    className="w-full sm:w-auto"
+                  >
+                    Lanjutkan ke {instruction.gateway_name?.toUpperCase() || 'Gateway'}
+                  </Button>
+                )}
+              </div>
+              {instruction && renderInstruction(instruction)}
+            </div>
+          )}
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <div className="page-container space-y-4">
@@ -257,11 +300,7 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
             <Button type="button" variant="outline" onClick={() => setPartialBill(null)}>
               Batal
             </Button>
-            <Button
-              type="submit"
-              form="form-bayar-sebagian"
-              disabled={busy !== null}
-            >
+            <Button type="submit" form="form-bayar-sebagian" disabled={busy !== null}>
               Lanjutkan Pembayaran
             </Button>
           </>
@@ -296,41 +335,7 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
       ) : bills.length === 0 ? (
         <Card className="p-4 text-xs">Belum ada tagihan pada tahap ini.</Card>
       ) : (
-        <DataTable
-          columns={columns}
-          data={bills}
-          keyExtractor={(bill) => bill.id}
-          renderExpandedRow={(bill) => {
-            const instruction = instructions[bill.id];
-            if (bill.status === 'lunas') {
-              return <p className="text-2xs text-slate-600">Pembayaran telah dikonfirmasi.</p>;
-            }
-            if (!instruction) {
-              return <p className="text-2xs text-slate-500">Pilih Bayar Sekarang pada menu aksi untuk memuat instruksi pembayaran.</p>;
-            }
-            if (instruction.method === 'redirect') {
-              return <p className="text-2xs text-slate-600">Lanjutkan pembayaran melalui {instruction.gateway_name?.toUpperCase()} dari menu aksi.</p>;
-            }
-            if (instruction.method !== 'h2h' && instruction.method !== 'virtual_account') return null;
-            return (
-              <div className="space-y-1 text-2xs text-slate-600" role="status">
-                <p>Bank: <strong>{instruction.bank_name}</strong></p>
-                <p>
-                  {instruction.method === 'h2h' ? 'Nomor pembayaran' : 'Nomor Virtual Account'}:{' '}
-                  <strong>{instruction.custid || instruction.va_number}</strong>
-                </p>
-                <p>Nominal: <strong>{rupiah(instruction.amount)}</strong></p>
-                {!!instruction.va_fee && (
-                  <p>
-                    Biaya layanan: {rupiah(instruction.va_fee)} · Total:{' '}
-                    {rupiah(instruction.total_bridge ?? instruction.amount + instruction.va_fee)}
-                  </p>
-                )}
-                <p>Status diperbarui setelah konfirmasi bank.</p>
-              </div>
-            );
-          }}
-        />
+        <div className="space-y-6">{bills.map(renderInvoice)}</div>
       )}
       <div className="flex justify-end pt-2">
         <Pagination

@@ -50,7 +50,7 @@ export const CBT_AKTIF_FILTER_OPTIONS: SelectOption[] = [
 ];
 
 export const CBT_SORT_BY_OPTIONS: SelectOption[] = [
-  { value: 'id', label: 'Terbaru' },
+  { value: 'id', label: 'Data Masuk Terbaru' },
   { value: 'bobot', label: 'Bobot' },
   { value: 'tipe_soal', label: 'Tipe Soal' },
   { value: 'tingkat_kesulitan', label: 'Kesulitan' },
@@ -124,7 +124,7 @@ export const CBT_KATEGORI_SORT_BY_OPTIONS = [
 ];
 
 export const CBT_UJIAN_SORT_BY_OPTIONS = [
-  { value: 'id', label: 'Terbaru' },
+  { value: 'id', label: 'Data Masuk Terbaru' },
   { value: 'kode_ujian', label: 'Kode Ujian' },
   { value: 'judul', label: 'Judul Ujian' },
   { value: 'dibuka_at', label: 'Jadwal Buka' },
@@ -132,9 +132,9 @@ export const CBT_UJIAN_SORT_BY_OPTIONS = [
 ];
 
 export const CBT_REKAP_SORT_BY_OPTIONS = [
-  { value: 'id', label: 'Terbaru' },
+  { value: 'id', label: 'Data Masuk Terbaru' },
   { value: 'nilai_akhir', label: 'Nilai Akhir' },
-  { value: 'submitted_at', label: 'Waktu Submit' },
+  { value: 'submitted_at', label: 'Waktu Selesai Ujian' },
   { value: 'rekomendasi_hasil', label: 'Rekomendasi' },
 ];
 
@@ -146,7 +146,7 @@ export const CBT_STATUS_ATTEMPT_OPTIONS = [
 ];
 
 export const CBT_BATCH_SORT_BY_OPTIONS = [
-  { value: 'id', label: 'Terbaru' },
+  { value: 'id', label: 'Data Masuk Terbaru' },
   { value: 'judul', label: 'Judul' },
   { value: 'soal_count', label: 'Jumlah Soal' },
   { value: 'is_active', label: 'Status' },

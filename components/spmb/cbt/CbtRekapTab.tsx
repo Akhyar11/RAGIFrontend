@@ -79,7 +79,7 @@ export default function CbtRekapTab({
   const [prodiId, setProdiId] = useState('');
   const [rekomendasiFilter, setRekomendasiFilter] = useState('');
   const [statusAttemptFilter, setStatusAttemptFilter] = useState('');
-  const [sortBy, setSortBy] = useState('id');
+  const [sortBy, setSortBy] = useState('submitted_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -89,7 +89,7 @@ export default function CbtRekapTab({
   const [draftProdi, setDraftProdi] = useState('');
   const [draftRekomendasi, setDraftRekomendasi] = useState('');
   const [draftStatusAttempt, setDraftStatusAttempt] = useState('');
-  const [draftSortBy, setDraftSortBy] = useState('id');
+  const [draftSortBy, setDraftSortBy] = useState('submitted_at');
   const [draftSortOrder, setDraftSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const loadUjianOptions = useCallback(async (q: string) => {
@@ -200,7 +200,7 @@ export default function CbtRekapTab({
     setProdiId('');
     setRekomendasiFilter('');
     setStatusAttemptFilter('');
-    setSortBy('id');
+    setSortBy('submitted_at');
     setSortOrder('desc');
     setDraftUjian('');
     setDraftGelombang('');
@@ -208,7 +208,7 @@ export default function CbtRekapTab({
     setDraftProdi('');
     setDraftRekomendasi('');
     setDraftStatusAttempt('');
-    setDraftSortBy('id');
+    setDraftSortBy('submitted_at');
     setDraftSortOrder('desc');
     setPage(1);
     setIsDrawerOpen(false);

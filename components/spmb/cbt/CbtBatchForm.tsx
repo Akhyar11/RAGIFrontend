@@ -376,7 +376,7 @@ function SoalCard({
             label="Bobot"
             type="number"
             step="0.01"
-            readOnly={terkunci}
+            hint={terkunci ? 'Bobot tetap dapat diubah; nilai peserta yang sudah selesai dihitung ulang.' : undefined}
             error={errors?.bobot?.message}
             {...form.register(`soal.${index}.bobot`)}
           />
@@ -549,7 +549,7 @@ export default function CbtBatchForm({ batchId }: { batchId?: number }) {
           )}
           {terkunci && (
             <Card className="border-amber-300 bg-amber-50 p-4 text-xs text-amber-800">
-              Batch ini sudah dikerjakan peserta. Hanya redaksi yang dapat diperbaiki.
+              Batch ini sudah dikerjakan peserta. Redaksi dan bobot soal masih dapat diperbaiki; tipe, kunci, opsi, serta jumlah soal terkunci.
             </Card>
           )}
           <Card className="space-y-3 border-t-8 border-t-[var(--module-primary)] p-5">

@@ -177,6 +177,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
   const selectedProdi = useWatch({ control, name: 'program_studi_id' }) || '';
   const selectedGelombang = useWatch({ control, name: 'gelombang_id' }) || '';
   const kodeDiskonInput = (useWatch({ control, name: 'kode_diskon' }) || '').trim().toUpperCase();
+  const tagihanTerbit = Boolean(pendaftar?.tagihan_pendaftaran?.sudah_terbit);
   const diskonKey = `${kodeDiskonInput}|${selectedJalur}|${selectedProdi}|${selectedGelombang}`;
   const currentDiskon = diskonCheck?.key === diskonKey ? diskonCheck : null;
   const prodiTersedia = useProdiTersedia(selectedJalur, 'manual');
@@ -446,7 +447,8 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
     const payload: Record<string, string | number | number[] | null> = {};
     for (const [key, value] of Object.entries(values)) {
       if (key === 'pihak_ketiga_user_ids' || key === 'bukti_transfer' || key === 'nominal_bukti') continue;
-      if (key === 'kode_diskon' && (kodeDiskon || !value)) continue;
+      // Kode tidak dikirim bila sudah terpasang atau tagihan sudah terbit (kode hanya bisa dimasukkan sebelum tagihan).
+      if (key === 'kode_diskon' && (kodeDiskon || tagihanTerbit || !value)) continue;
       payload[key] = value === '' || value === undefined ? null : (value as string);
     }
     payload.email = values.email;
@@ -688,9 +690,9 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
         </section>
 
         <section className="card space-y-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Kode Diskon</h2><p className="text-2xs text-slate-500">{kodeDiskon ? 'Kode sudah diterapkan dan tidak dapat diganti.' : 'Belum ada kode diskon. Kode dapat diisi sekali; setelah tersimpan tidak dapat diganti.'}</p></div>
-          {kodeDiskon ? (
-            <Input label="Kode Diskon" value={kodeDiskon} disabled readOnly />
+          <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Kode Diskon</h2><p className="text-2xs text-slate-500">{kodeDiskon ? 'Kode sudah diterapkan dan tidak dapat diganti.' : tagihanTerbit ? 'Tagihan pendaftaran sudah terbit, sehingga kode diskon tidak dapat ditambahkan lagi.' : 'Belum ada kode diskon. Kode dapat diisi sekali; setelah tersimpan tidak dapat diganti.'}</p></div>
+          {kodeDiskon || tagihanTerbit ? (
+            <Input label="Kode Diskon" value={kodeDiskon || '-'} disabled readOnly />
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
               <div className="flex-1">
@@ -699,7 +701,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
               <Button type="button" variant="outline" className="min-h-11 sm:mt-6" loading={checkingDiskon} disabled={!kodeDiskonInput} onClick={cekKodeDiskon}>Cek Kode</Button>
             </div>
           )}
-          {!kodeDiskon && currentDiskon && !currentDiskon.preview && <p className="text-xs font-semibold text-[var(--danger)]">{currentDiskon.message}</p>}
+          {!kodeDiskon && !tagihanTerbit && currentDiskon && !currentDiskon.preview && <p className="text-xs font-semibold text-[var(--danger)]">{currentDiskon.message}</p>}
           {!kodeDiskon && currentDiskon?.preview && (
             <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
               <p className="font-semibold">Kode diskon {currentDiskon.preview.kode} diinput dan valid. Kode diterapkan saat Simpan Perubahan.</p>
@@ -753,7 +755,7 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
 
         <section className="card space-y-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2"><h2 className="text-xs font-bold text-slate-900">Bukti Transfer Biaya Pendaftaran</h2><p className="text-2xs text-slate-500">Bukti yang diunggah bersama nominalnya langsung diterima dan dicatat sebagai pembayaran pendaftaran di SIKEU atas nama Anda sebagai penginput, lalu status pembayaran menjadi lunas. Nominal harus sama persis dengan tagihan; selain itu ditolak.</p></div>
-          {!kodeDiskon && currentDiskon?.preview && !pendaftar.tagihan_pendaftaran?.sudah_terbit && (
+          {!kodeDiskon && !tagihanTerbit && currentDiskon?.preview && (
             <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
               <p>Dengan kode <span className="font-semibold">{currentDiskon.preview.kode}</span>, nominal yang harus dibayar: <span className="text-sm font-bold">{formatRupiah(currentDiskon.preview.total_setelah_diskon)}</span></p>
               <p className="mt-1 text-2xs">Kode diterapkan lebih dulu saat Simpan Perubahan, lalu bukti transfer dicatat.</p>

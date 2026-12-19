@@ -4,6 +4,11 @@ import apiClient from '@/lib/axios';
 
 let echo: Echo<'reverb'> | null = null;
 
+/** wsHost harus berupa nama host saja; buang skema (https://), jalur, dan garis miring akhir bila ikut terisi di env. */
+function normalizeHost(value: string | undefined): string {
+  return (value ?? '').trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
+}
+
 /** Koneksi WebSocket bersama; null bila server realtime belum dikonfigurasi. */
 export function getEcho(): Echo<'reverb'> | null {
   const key = process.env.NEXT_PUBLIC_REVERB_APP_KEY;
@@ -15,7 +20,7 @@ export function getEcho(): Echo<'reverb'> | null {
     broadcaster: 'reverb',
     Pusher,
     key,
-    wsHost: process.env.NEXT_PUBLIC_REVERB_HOST || window.location.hostname,
+    wsHost: normalizeHost(process.env.NEXT_PUBLIC_REVERB_HOST) || window.location.hostname,
     wsPort: port,
     wssPort: port,
     forceTLS: tls,

@@ -447,7 +447,9 @@ export default function CbtRekapTab({
                 ? 'Real-time: Tersambung'
                 : statusRealtime === 'tidak_tersedia'
                   ? 'Real-time: Tidak tersedia'
-                  : 'Real-time: Menyambung...'}
+                  : statusRealtime === 'terputus'
+                    ? 'Real-time: Terputus'
+                    : 'Real-time: Menyambung...'}
           </Button>
           <Button variant="outline" icon={<FileDown size={16} />} onClick={handleExport} disabled={exporting}>
             {exporting ? 'Mengekspor...' : 'Ekspor Excel'}

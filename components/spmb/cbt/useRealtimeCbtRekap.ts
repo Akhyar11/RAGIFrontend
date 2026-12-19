@@ -8,7 +8,7 @@ const EVENT = '.rekap.berubah';
 /** Menggabungkan sinyal beruntun (banyak peserta submit bersamaan) menjadi satu pemuatan. */
 const REDAM_MS = 800;
 
-export type StatusRealtime = 'tersambung' | 'menyambung' | 'tidak_tersedia';
+export type StatusRealtime = 'tersambung' | 'menyambung' | 'terputus' | 'tidak_tersedia';
 
 /**
  * Memanggil `segarkan` saat server menyiarkan perubahan rekap CBT lewat WebSocket,
@@ -38,7 +38,13 @@ export function useRealtimeCbtRekap(aktif: boolean, segarkan: () => void): Statu
     };
 
     const koneksi = echo.connector.pusher.connection;
-    const sinkronStatus = () => setStatus(koneksi.state === 'connected' ? 'tersambung' : 'menyambung');
+    const sinkronStatus = () => {
+      const state = koneksi.state;
+      if (state === 'connected') setStatus('tersambung');
+      else if (state === 'connecting' || state === 'initialized') setStatus('menyambung');
+      // unavailable/failed/disconnected: server realtime tidak terjangkau, bukan sekadar menunggu.
+      else setStatus('terputus');
+    };
     const tersambung = () => {
       sinkronStatus();
       // Sinyal yang terlewat saat putus dikejar dengan satu pemuatan ulang.
@@ -47,6 +53,8 @@ export function useRealtimeCbtRekap(aktif: boolean, segarkan: () => void): Statu
 
     const saluran = echo.private(SALURAN);
     saluran.listen(EVENT, jadwalkan);
+    // Otorisasi saluran ditolak (izin/token): koneksi tetap hidup tetapi sinyal tidak akan datang.
+    saluran.error(() => setStatus('terputus'));
     koneksi.bind('connected', tersambung);
     koneksi.bind('state_change', sinkronStatus);
     void Promise.resolve().then(sinkronStatus);

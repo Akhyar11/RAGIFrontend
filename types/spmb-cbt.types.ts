@@ -262,6 +262,7 @@ export interface SpmbCbtPeserta {
     asal_sekolah?: string | null;
     program_studi?: { id: number; nama: string } | null;
     gelombang_penerimaan?: { id: number; nama: string } | null;
+    jalur_masuk?: { id: number; kode?: string; nama: string } | null;
   } | null;
 }
 

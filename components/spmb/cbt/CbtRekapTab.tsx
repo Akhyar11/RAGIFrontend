@@ -253,6 +253,15 @@ export default function CbtRekapTab({
       ),
     },
     {
+      key: 'jalur_penerimaan',
+      label: 'JALUR PENERIMAAN',
+      render: (row) => (
+        <span className="text-xs font-semibold text-slate-800">
+          {row.pendaftaran?.jalur_masuk?.nama || '-'}
+        </span>
+      ),
+    },
+    {
       key: 'ujian',
       label: 'PERIODE & PRODI',
       render: (row) => (
@@ -474,11 +483,11 @@ export default function CbtRekapTab({
               isClearable
             />
           <AsyncSelect
- label="Jalur Masuk"
+ label="Jalur Penerimaan"
               value={draftJalur}
               onChange={(v) => setDraftJalur(extractVal(v))}
               loadOptions={loadJalurOptions}
-              placeholder="Semua jalur masuk..."
+              placeholder="Semua jalur penerimaan..."
               isClearable
             />
           <AsyncSelect

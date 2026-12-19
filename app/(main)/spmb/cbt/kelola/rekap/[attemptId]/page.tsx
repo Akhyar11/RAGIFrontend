@@ -135,6 +135,10 @@ export default function SpmbCbtEvaluasiPage() {
               </div>
             </div>
             <div>
+              <div className="text-2xs text-slate-500">Jalur Penerimaan</div>
+              <div className="font-semibold text-slate-900">{attempt.pendaftaran?.jalur_masuk?.nama || '-'}</div>
+            </div>
+            <div>
               <div className="text-2xs text-slate-500">Periode CBT</div>
               <div className="font-semibold text-slate-900">{attempt.ujian?.judul}</div>
             </div>

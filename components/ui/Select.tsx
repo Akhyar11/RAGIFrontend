@@ -24,6 +24,15 @@ interface CustomSelectProps {
   disabled?: boolean;
 }
 
+/**
+ * Kecocokan angka bulat berbeda format (mis. "01" vs 1). Hanya untuk string digit murni: ID bertitik seperti
+ * kode wilayah "33.14" tidak boleh dibulatkan karena akan cocok dengan "33.01" (Cilacap) dan memilih opsi yang salah.
+ */
+const isSameInteger = (a: unknown, b: unknown): boolean => {
+  const digits = /^\d+$/;
+  return digits.test(String(a)) && digits.test(String(b)) && Number(a) === Number(b);
+};
+
 export const Select = forwardRef<any, CustomSelectProps>(
   ({ label, error, hint, required, options, value, onChange, placeholder, className, id, isClearable = false, isMulti = false, isDisabled = false, disabled = false, ...props }, ref) => {
     const reactId = useId();
@@ -48,7 +57,7 @@ export const Select = forwardRef<any, CustomSelectProps>(
 
     const selectedOption = isMulti
       ? safeOptions.filter(o => (Array.isArray(value) ? value : []).map(String).includes(String(o.value)))
-      : (safeOptions.find(o => String(o.value) === String(value) || (value !== null && value !== undefined && value !== '' && !isNaN(Number(value)) && Math.round(Number(o.value)) === Math.round(Number(value)))) || null);
+      : (safeOptions.find(o => String(o.value) === String(value) || isSameInteger(o.value, value)) || null);
 
     const handleChange = (selected: any) => {
       if (onChange) {

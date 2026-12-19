@@ -17,6 +17,7 @@ import { downloadBlobFile } from '@/lib/download';
 import { getApiErrorMessage } from '@/lib/utils';
 import { spmbService } from '@/services/spmb.service';
 import { spmbCbtService } from '@/services/spmbCbt.service';
+import { useRealtimeCbtRekap } from './useRealtimeCbtRekap';
 import type { PaginationMeta } from '@/types/api.types';
 import {
   CBT_REKOMENDASI_LABEL,
@@ -31,6 +32,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileDown,
+  Radio,
   Filter,
   RotateCcw,
   Users,
@@ -79,6 +81,8 @@ export default function CbtRekapTab({
   const [prodiId, setProdiId] = useState('');
   const [rekomendasiFilter, setRekomendasiFilter] = useState('');
   const [statusAttemptFilter, setStatusAttemptFilter] = useState('');
+  const [realtime, setRealtime] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [sortBy, setSortBy] = useState('submitted_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -122,9 +126,9 @@ export default function CbtRekapTab({
     }));
   }, []);
 
-  const fetchRekap = useCallback(async () => {
+  const fetchRekap = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = (await spmbCbtService.getRekapHasil({
         page,
         per_page: perPage,
@@ -141,10 +145,12 @@ export default function CbtRekapTab({
       setRows(Array.isArray(res?.data) ? res.data : []);
       setMeta((res?.meta as PaginationMeta) || null);
       setSummary(res?.summary || null);
+      setLastUpdated(new Date());
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Gagal memuat rekap hasil ujian CBT.'));
+      // Pembaruan otomatis yang gagal tidak mengganggu pengguna; data terakhir tetap tampil.
+      if (!silent) toast.error(getApiErrorMessage(err, 'Gagal memuat rekap hasil ujian CBT.'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [
     page,
@@ -161,8 +167,11 @@ export default function CbtRekapTab({
   ]);
 
   useEffect(() => {
-    void Promise.resolve().then(fetchRekap);
+    void Promise.resolve().then(() => fetchRekap());
   }, [fetchRekap]);
+
+  // Real-time lewat WebSocket: server menyiarkan sinyal saat attempt berubah, lalu rekap dimuat ulang diam-diam.
+  const statusRealtime = useRealtimeCbtRekap(realtime, () => void fetchRekap(true));
 
   const openFilterDrawer = () => {
     setDraftSearch(search);
@@ -425,6 +434,21 @@ export default function CbtRekapTab({
       {actionSlot &&
         createPortal(
           <>
+          <Button
+            variant="outline"
+            icon={<Radio size={16} />}
+            onClick={() => setRealtime((v) => !v)}
+            aria-pressed={realtime}
+            title={lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : undefined}
+          >
+            {!realtime
+              ? 'Real-time: Mati'
+              : statusRealtime === 'tersambung'
+                ? 'Real-time: Tersambung'
+                : statusRealtime === 'tidak_tersedia'
+                  ? 'Real-time: Tidak tersedia'
+                  : 'Real-time: Menyambung...'}
+          </Button>
           <Button variant="outline" icon={<FileDown size={16} />} onClick={handleExport} disabled={exporting}>
             {exporting ? 'Mengekspor...' : 'Ekspor Excel'}
           </Button>

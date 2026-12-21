@@ -11,7 +11,7 @@ import { useUiStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { authService } from '@/services/auth.service';
 import { menuService } from '@/services/menu.service';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, checkIsExternalSippmOnly } from '@/hooks/useAuth';
 import { Menu } from '@/types/menu';
 import { PUBLIC_ROUTES } from '@/lib/constants';
 import { getCookie, getAuthTokenKey } from '@/lib/domain';
@@ -89,18 +89,28 @@ export function MainLayoutClient({
               }
 
               try {
+                const isExternalOnly = checkIsExternalSippmOnly(userData);
+                const currentPath = pathname.replace(/\/$/, '');
+
+                if (isExternalOnly && currentPath !== '/sippm/reviewer') {
+                  setIsNotFound(false);
+                  router.replace('/sippm/reviewer');
+                  return;
+                }
+
                 const myMenus = await menuService.getMyMenus('all');
                 const allowedUrls = extractUrls(myMenus || []);
-                const baseAllowed = [
-                  '/dashboard',
-                  '/profile',
-                  '/profile/sessions',
-                  '/profile/mfa',
-                  '/notifikasi',
-                  '/lms/notifikasi',
-                  '/spmb/pembayaran',
-                ];
-                const currentPath = pathname.replace(/\/$/, '');
+                const baseAllowed = isExternalOnly
+                  ? []
+                  : [
+                      '/dashboard',
+                      '/profile',
+                      '/profile/sessions',
+                      '/profile/mfa',
+                      '/notifikasi',
+                      '/lms/notifikasi',
+                      '/spmb/pembayaran',
+                    ];
                 const isAllowed =
                   (PUBLIC_ROUTES as readonly string[]).includes(currentPath) ||
                   baseAllowed.includes(currentPath) ||

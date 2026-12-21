@@ -33,6 +33,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { ProposalLokasiPengabdianCard } from '@/components/sippm/ProposalLokasiPengabdianCard';
 import { SdgGoalSelector } from '@/components/sippm/SdgGoalPicker';
 import { sippmService } from '@/services/sippm.service';
+import { KELOMPOK_ILMU_OPTIONS } from '@/lib/sippm/constants';
 import { JENIS_TIM_OPTIONS, PERAN_TIM_OPTIONS, TKT_OPTIONS } from '@/lib/sippm/constants';
 import type { JenisKegiatan, JenisTim, MasterTemplateDokumen, ProposalKegiatan } from '@/types/sippm.types';
 import { useAuth } from '@/hooks/useAuth';
@@ -52,6 +53,7 @@ function buildProposalSchema(jenis: JenisKegiatan) {
         jenis === 'penelitian'
           ? z.string().min(2, 'Rumpun ilmu wajib diisi')
           : z.string().optional(),
+      kelompok_ilmu: z.enum(['sains', 'soshum']).optional().nullable(),
       sdg_goals: z.array(z.number().min(1).max(17)).optional(),
       target_tkt: z.number().min(1).max(9).optional(),
       anggaran_diajukan: z.number({ message: 'Masukkan nominal dana' }).min(0, 'Dana tidak boleh negatif'),
@@ -216,6 +218,7 @@ export function ProposalForm({ mode, jenis, initialData }: ProposalFormProps) {
       program_studi_id: undefined as any,
       judul: '',
       rumpun_ilmu: '',
+      kelompok_ilmu: 'sains',
       target_tkt: 1,
       anggaran_diajukan: 10000000,
       tgl_mulai: '',
@@ -288,6 +291,7 @@ export function ProposalForm({ mode, jenis, initialData }: ProposalFormProps) {
         program_studi_id: initialData.program_studi_id ?? undefined,
         judul: initialData.judul || '',
         rumpun_ilmu: initialData.rumpun_ilmu || '',
+        kelompok_ilmu: initialData.kelompok_ilmu || undefined,
         sdg_goals: Array.isArray(initialData.sdg_goals) ? initialData.sdg_goals : [],
         target_tkt: initialData.target_tkt || 1,
         anggaran_diajukan: Number(initialData.anggaran_diajukan ?? initialData.dana_diusulkan ?? 0),
@@ -778,6 +782,13 @@ export function ProposalForm({ mode, jenis, initialData }: ProposalFormProps) {
                 placeholder="Misal: Ilmu Komputer, Kesehatan, Manajemen..."
                 error={errors.rumpun_ilmu?.message as string | undefined}
                 {...register('rumpun_ilmu')}
+              />
+
+              <Select
+                label="Kelompok Ilmu Reviewer Eksternal"
+                value={watch('kelompok_ilmu') || 'sains'}
+                options={KELOMPOK_ILMU_OPTIONS}
+                onChange={(val) => setValue('kelompok_ilmu', val === 'soshum' ? 'soshum' : 'sains')}
               />
 
               {jenis === 'penelitian' && (

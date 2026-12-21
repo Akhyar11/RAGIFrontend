@@ -279,6 +279,17 @@ export const sippmService = {
     return data;
   },
 
+  assignExternalReviewer: async (
+    proposalId: number,
+    payload: { reviewer_eksternal_id: number; kelompok_ilmu?: 'sains' | 'soshum' }
+  ): Promise<ApiResponse<ProposalKegiatan>> => {
+    const { data } = await apiClient.post<ApiResponse<ProposalKegiatan>>(
+      `/sippm/reviewer/proposals/${proposalId}/assign-external-reviewer`,
+      payload
+    );
+    return data;
+  },
+
   myAssignedProposals: async (): Promise<ApiResponse<ReviewerKegiatan[]>> => {
     const { data } = await apiClient.get<ApiResponse<ReviewerKegiatan[]>>('/sippm/reviewer/assigned');
     return data;
@@ -1011,6 +1022,17 @@ export const sippmService = {
     return data;
   },
 
+  updateLolosProposalAnggaran: async (
+    proposalId: number,
+    anggaran_disetujui: number
+  ): Promise<ApiResponse<ProposalKegiatan>> => {
+    const { data } = await apiClient.patch<ApiResponse<ProposalKegiatan>>(
+      `/sippm/pengumuman/lolos-proposals/${proposalId}/anggaran`,
+      { anggaran_disetujui }
+    );
+    return data;
+  },
+
   getLolosProposalsForPengumuman: async (
     params?: Record<string, any>
   ): Promise<PaginatedResponse<ProposalKegiatan>> => {
@@ -1116,6 +1138,75 @@ export const sippmService = {
 
   destroySippmReviewer: async (userId: number): Promise<ApiResponse<void>> => {
     const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/reviewers/${userId}`);
+    return data;
+  },
+
+  // ------------------------------------------------------------
+  // Master Reviewer Eksternal SIPPM (Sains & Soshum)
+  // ------------------------------------------------------------
+  getSippmReviewerEksternal: async (params?: {
+    search?: string;
+    kelompok_ilmu?: string;
+    is_active?: string;
+    sort_by?: string;
+    sort_order?: string;
+    per_page?: number;
+    page?: number;
+  }): Promise<PaginatedResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>> => {
+    const { data } = await apiClient.get<
+      PaginatedResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>
+    >('/sippm/master/reviewer-eksternal', { params });
+    return data;
+  },
+
+  getSippmReviewerEksternalOptions: async (params?: {
+    kelompok_ilmu?: string;
+    search?: string;
+  }): Promise<ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem[]>> => {
+    const { data } = await apiClient.get<
+      ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem[]>
+    >('/sippm/master/reviewer-eksternal/options', { params });
+    return data;
+  },
+
+  storeSippmReviewerEksternal: async (payload: {
+    nama_lengkap: string;
+    email: string;
+    username?: string;
+    password: string;
+    nidn_nuptk?: string;
+    institusi_asal: string;
+    kelompok_ilmu: 'sains' | 'soshum';
+    bidang_keahlian?: string;
+    is_active?: boolean;
+  }): Promise<ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>
+    >('/sippm/master/reviewer-eksternal', payload);
+    return data;
+  },
+
+  updateSippmReviewerEksternal: async (
+    id: number,
+    payload: {
+      nama_lengkap?: string;
+      email?: string;
+      password?: string;
+      nidn_nuptk?: string;
+      institusi_asal?: string;
+      kelompok_ilmu?: 'sains' | 'soshum';
+      bidang_keahlian?: string;
+      is_active?: boolean;
+    }
+  ): Promise<ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>> => {
+    const { data } = await apiClient.put<
+      ApiResponse<import('@/types/sippm.types').SippmReviewerEksternalItem>
+    >(`/sippm/master/reviewer-eksternal/${id}`, payload);
+    return data;
+  },
+
+  destroySippmReviewerEksternal: async (id: number): Promise<ApiResponse<void>> => {
+    const { data } = await apiClient.delete<ApiResponse<void>>(`/sippm/master/reviewer-eksternal/${id}`);
     return data;
   },
 

@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import {
   CheckCircle2,
   Eye,
@@ -15,6 +18,8 @@ import {
   AlertCircle,
   FileSpreadsheet,
   RotateCcw,
+  Globe,
+  UserPlus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -29,15 +34,26 @@ import { Drawer } from '@/components/ui/Drawer';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { sippmService } from '@/services/sippm.service';
 import { fetchAllPaginated, exportSippmExcel } from '@/lib/sippm/export';
-import type { ProposalKegiatan, RubrikIndikator } from '@/types/sippm.types';
+import { KELOMPOK_ILMU_OPTIONS } from '@/lib/sippm/constants';
+import type { ProposalKegiatan, RubrikIndikator, SippmReviewerEksternalItem } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
 
-type ReviewerStageTab = 'tahap1' | 'tahap2' | 'revisi' | 'tahap3';
+type ReviewerStageTab = 'tahap1' | 'tahap2' | 'tahap3' | 'revisi' | 'final';
+
+const plotSchema = z.object({
+  kelompok_ilmu: z.enum(['sains', 'soshum'], {
+    message: 'Kelompok ilmu proposal wajib dipilih',
+  }),
+  reviewer_eksternal_id: z.string().min(1, 'Reviewer Eksternal wajib dipilih'),
+});
+
+type PlotFormValues = z.infer<typeof plotSchema>;
 
 interface FilterDraft {
   search: string;
   jenis_kegiatan: string;
+  kelompok_ilmu: string;
   periode_id: string;
   periode_label: string;
   skema_id: string;
@@ -51,6 +67,7 @@ interface FilterDraft {
 const DEFAULT_FILTER: FilterDraft = {
   search: '',
   jenis_kegiatan: '',
+  kelompok_ilmu: '',
   periode_id: '',
   periode_label: '',
   skema_id: '',
@@ -76,6 +93,13 @@ function getStatusBadge(status: string) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
         Lolos Tahap 1 (Prodi)
+      </span>
+    );
+  }
+  if (s === 'lolos_administrasi') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
+        Lolos Adm. (Review Tahap 3)
       </span>
     );
   }
@@ -107,9 +131,20 @@ function getStatusBadge(status: string) {
   );
 }
 
+const STAGE_1_PASSED_STATUSES = new Set<string>(['disetujui_kaprodi', 'lolos_administrasi', 'revisi']);
+const TERMINAL_REVIEW_STATUSES = new Set<string>(['ditolak', 'rejected', 'lolos', 'disetujui_admin', 'approved']);
+const PASSED_REVIEW_STATUSES = new Set<string>(['lolos', 'disetujui_admin', 'approved']);
+
+const matchesEvalStageRubrik = (tipeReviewer: string, stage: 'tahap1' | 'admin' | 'eksternal'): boolean => {
+  if (stage === 'tahap1') {
+    return tipeReviewer !== 'admin' && tipeReviewer !== 'eksternal';
+  }
+  return tipeReviewer === stage;
+};
+
 export default function ReviewerEvaluationPage() {
   const router = useRouter();
-  const { user, hasPermission } = useAuth();
+  const { user, isAdmin, isSuperAdmin, isExternalSippmOnly, hasRole, hasPermission } = useAuth();
 
   const canRead =
     hasPermission('sippm.reviewer.read') ||
@@ -119,7 +154,14 @@ export default function ReviewerEvaluationPage() {
   const canEvaluate =
     hasPermission('sippm.reviewer.evaluate') || hasPermission('sippm.proposal.finalize');
 
-  const [activeTab, setActiveTab] = useState<ReviewerStageTab>('tahap1');
+  const isExternalOnlyAuth = isExternalSippmOnly;
+
+  const isLppmAdmin =
+    isSuperAdmin || isAdmin || hasPermission('sippm.proposal.finalize') || hasRole('admin_lppm');
+
+  const [activeTab, setActiveTab] = useState<ReviewerStageTab>(
+    isExternalOnlyAuth ? 'tahap3' : 'tahap1'
+  );
   const [loading, setLoading] = useState(true);
   const [proposals, setProposals] = useState<ProposalKegiatan[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -133,11 +175,14 @@ export default function ReviewerEvaluationPage() {
     tahap2: 0,
     tahap3: 0,
     revisi: 0,
+    final: 0,
   });
   const [isProdiScoped, setIsProdiScoped] = useState(false);
   const [scopedProdis, setScopedProdis] = useState<
     Array<{ id: number; kode_prodi: string; nama: string; jenjang?: string }>
   >([]);
+  const [isExternalReviewer, setIsExternalReviewer] = useState(isExternalOnlyAuth);
+  const [externalProfile, setExternalProfile] = useState<SippmReviewerEksternalItem | null>(null);
 
   const [rubrikItems, setRubrikItems] = useState<RubrikIndikator[]>([]);
 
@@ -152,13 +197,36 @@ export default function ReviewerEvaluationPage() {
   // Evaluation Modal state
   const [evalModalOpen, setEvalModalOpen] = useState(false);
   const [selectedProposal, setSelectedProposal] = useState<ProposalKegiatan | null>(null);
-  const [evalStage, setEvalStage] = useState<'kaprodi' | 'admin'>('kaprodi');
+  const [evalStage, setEvalStage] = useState<'tahap1' | 'admin' | 'eksternal'>('tahap1');
   const [scores, setScores] = useState<Record<number, number>>({});
   const [catatanEvaluasi, setCatatanEvaluasi] = useState('');
   const [keputusanOverride, setKeputusanOverride] = useState<string>('otomatis');
-  const [anggaranDisetujui, setAnggaranDisetujui] = useState<string>('');
+  const [evalKelompokIlmu, setEvalKelompokIlmu] = useState<'sains' | 'soshum'>('sains');
+  const [evalExternalReviewerId, setEvalExternalReviewerId] = useState<string>('');
   const [penilaiNama, setPenilaiNama] = useState<string>('');
   const [submittingEval, setSubmittingEval] = useState(false);
+
+  // Plotting Reviewer Eksternal Modal + Preview Modal (khusus reviewer eksternal terisolasi)
+  const [plotModalProposal, setPlotModalProposal] = useState<ProposalKegiatan | null>(null);
+  const [externalOptions, setExternalOptions] = useState<SippmReviewerEksternalItem[]>([]);
+  const [submittingPlot, setSubmittingPlot] = useState(false);
+  const [previewProposal, setPreviewProposal] = useState<ProposalKegiatan | null>(null);
+
+  const {
+    watch: watchPlot,
+    setValue: setPlotValue,
+    reset: resetPlot,
+    handleSubmit: handleSubmitPlotForm,
+    formState: { errors: plotErrors },
+  } = useForm<PlotFormValues>({
+    resolver: zodResolver(plotSchema),
+    defaultValues: {
+      kelompok_ilmu: 'sains',
+      reviewer_eksternal_id: '',
+    },
+  });
+  const plotKelompokIlmu = watchPlot('kelompok_ilmu');
+  const plotReviewerId = watchPlot('reviewer_eksternal_id');
 
   const fetchProposals = useCallback(async () => {
     if (!canRead) return;
@@ -170,6 +238,7 @@ export default function ReviewerEvaluationPage() {
         per_page: limit,
         search: appliedFilter.search || undefined,
         jenis_kegiatan: appliedFilter.jenis_kegiatan || undefined,
+        kelompok_ilmu: appliedFilter.kelompok_ilmu || undefined,
         periode_id: appliedFilter.periode_id || undefined,
         skema_id: appliedFilter.skema_id || undefined,
         program_studi_id: appliedFilter.program_studi_id || undefined,
@@ -179,9 +248,26 @@ export default function ReviewerEvaluationPage() {
 
       setProposals(Array.isArray(res.data) ? res.data : []);
       if (res.meta) setMeta(res.meta);
-      if (res.stage_counts) setStageCounts(res.stage_counts);
+      if (res.stage_counts) {
+        setStageCounts({
+          tahap1: res.stage_counts.tahap1 ?? 0,
+          tahap2: res.stage_counts.tahap2 ?? 0,
+          tahap3: res.stage_counts.tahap3 ?? 0,
+          revisi: res.stage_counts.revisi ?? 0,
+          final: res.stage_counts.final ?? 0,
+        });
+      }
       setIsProdiScoped(Boolean(res.is_prodi_scoped));
       setScopedProdis(Array.isArray(res.scoped_prodis) ? res.scoped_prodis : []);
+      if (typeof res.is_external_reviewer === 'boolean') {
+        setIsExternalReviewer(res.is_external_reviewer);
+        if (res.is_external_reviewer && (activeTab === 'tahap1' || activeTab === 'tahap2')) {
+          setActiveTab('tahap3');
+        }
+      }
+      if (res.external_reviewer) {
+        setExternalProfile(res.external_reviewer);
+      }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal memuat daftar proposal evaluasi');
       setProposals([]);
@@ -232,39 +318,78 @@ export default function ReviewerEvaluationPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (canRead && isLppmAdmin) {
+      sippmService
+        .getSippmReviewerEksternalOptions()
+        .then((res) => setExternalOptions(Array.isArray(res?.data) ? res.data : []))
+        .catch(() => setExternalOptions([]));
+    }
+  }, [canRead, isLppmAdmin]);
+
   const openEvalModal = (proposal: ProposalKegiatan) => {
-    const stage: 'kaprodi' | 'admin' =
-      proposal.status === 'disetujui_kaprodi' ? 'admin' : 'kaprodi';
+    const stage: 'tahap1' | 'admin' | 'eksternal' =
+      proposal.status === 'lolos_administrasi' ||
+      (proposal.status === 'revisi' && proposal.revisi_dari_stage === 'eksternal')
+        ? 'eksternal'
+        : proposal.status === 'disetujui_kaprodi'
+        ? 'admin'
+        : 'tahap1';
 
     setSelectedProposal(proposal);
     setEvalStage(stage);
     setCatatanEvaluasi('');
     setKeputusanOverride('otomatis');
-    setAnggaranDisetujui(
-      String(proposal.anggaran_disetujui || proposal.anggaran_diajukan || 0)
-    );
-    setPenilaiNama(user?.pegawai?.nama_lengkap || user?.name || '');
+    setEvalKelompokIlmu(proposal.kelompok_ilmu || 'sains');
+    setEvalExternalReviewerId(proposal.reviewer_eksternal_id ? String(proposal.reviewer_eksternal_id) : '');
+    setPenilaiNama(externalProfile?.nama_lengkap || user?.pegawai?.nama_lengkap || user?.name || '');
 
-    const stageRubrik = rubrikItems.filter((r) => r.tipe_reviewer === stage);
+    const stageRubrik = rubrikItems.filter((r) => matchesEvalStageRubrik(r.tipe_reviewer, stage));
     const initialScores: Record<number, number> = {};
     stageRubrik.forEach((r) => {
-      const def = Number(r.skor_minimal_default || (stage === 'admin' ? 5 : 80));
-      initialScores[r.id] = stage === 'admin' && def <= 7 ? Math.max(5, def) : def;
+      const def = Number(r.skor_minimal_default || (stage === 'eksternal' ? 5 : 80));
+      initialScores[r.id] = stage === 'eksternal' && def <= 7 ? Math.max(5, def) : def;
     });
     setScores(initialScores);
     setEvalModalOpen(true);
   };
 
+  const openPlotModal = (proposal: ProposalKegiatan) => {
+    setPlotModalProposal(proposal);
+    resetPlot({
+      kelompok_ilmu: proposal.kelompok_ilmu || 'sains',
+      reviewer_eksternal_id: proposal.reviewer_eksternal_id ? String(proposal.reviewer_eksternal_id) : '',
+    });
+  };
+
+  const handleSubmitPlot = handleSubmitPlotForm(async (values) => {
+    if (!plotModalProposal) return;
+    try {
+      setSubmittingPlot(true);
+      await sippmService.assignExternalReviewer(plotModalProposal.id, {
+        reviewer_eksternal_id: Number(values.reviewer_eksternal_id),
+        kelompok_ilmu: values.kelompok_ilmu,
+      });
+      toast.success('Proposal berhasil di-plot ke Reviewer Eksternal.');
+      setPlotModalProposal(null);
+      fetchProposals();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal menetapkan Reviewer Eksternal');
+    } finally {
+      setSubmittingPlot(false);
+    }
+  });
+
   const activeStageRubrik = useMemo(
-    () => rubrikItems.filter((r) => r.tipe_reviewer === evalStage),
+    () => rubrikItems.filter((r) => matchesEvalStageRubrik(r.tipe_reviewer, evalStage)),
     [rubrikItems, evalStage]
   );
 
   const isScaleSeven = useMemo(
     () =>
-      evalStage === 'admin' &&
-      (activeStageRubrik.length === 0 ||
-        activeStageRubrik.every((r) => Number(r.skor_minimal_default || 0) <= 7)),
+      (evalStage === 'eksternal' || evalStage === 'admin') &&
+      activeStageRubrik.length > 0 &&
+      activeStageRubrik.every((r) => Number(r.skor_minimal_default || 0) <= 7),
     [evalStage, activeStageRubrik]
   );
 
@@ -324,22 +449,23 @@ export default function ReviewerEvaluationPage() {
           keputusanOverride === 'revisi' || keputusanOverride === 'ditolak'
             ? keputusanOverride
             : undefined,
-        anggaran_disetujui:
-          evalStage === 'admin' && anggaranDisetujui
-            ? Number(anggaranDisetujui)
-            : undefined,
-        penilai_nama: evalStage === 'admin' && penilaiNama ? penilaiNama : undefined,
-      } as any);
+        kelompok_ilmu: evalStage === 'admin' ? evalKelompokIlmu : undefined,
+        reviewer_eksternal_id:
+          evalStage === 'admin' && evalExternalReviewerId ? Number(evalExternalReviewerId) : undefined,
+        penilai_nama: evalStage === 'eksternal' && penilaiNama ? penilaiNama : undefined,
+      });
 
       const nextStatus = res.data?.next_status;
       if (nextStatus === 'revisi') {
         toast.success('Proposal dikembalikan dengan status Perlu Revisi');
       } else if (nextStatus === 'ditolak') {
         toast.success('Proposal ditolak pada tahap evaluasi');
-      } else if (evalStage === 'kaprodi') {
-        toast.success('Proposal disetujui Prodi & diteruskan ke Tahap 2 LPPM');
+      } else if (evalStage === 'tahap1') {
+        toast.success('Proposal disetujui Tahap 1 (Prodi) & diteruskan ke Tahap 2 Administrasi LPPM');
+      } else if (evalStage === 'admin') {
+        toast.success('Administrasi & template lolos (Tahap 2). Proposal diteruskan ke Tahap 3 Reviewer Eksternal.');
       } else {
-        toast.success('Proposal disetujui LPPM & Form Penilaian Usulan (PDF) berhasil dibuat');
+        toast.success('Proposal lolos Tahap 3 & Form Penilaian Usulan (PDF) berhasil dibuat');
         handleDownloadFormPenilaian(selectedProposal.id);
       }
 
@@ -525,34 +651,77 @@ export default function ReviewerEvaluationPage() {
     },
     {
       key: 'status',
-      label: 'Status',
-      render: (row) => getStatusBadge(row.status),
+      label: 'Status & Plotting Eksternal',
+      render: (row) => (
+        <div className="space-y-1">
+          {getStatusBadge(row.status)}
+          <div className="flex flex-wrap items-center gap-1.5 text-2xs text-slate-500">
+            {row.kelompok_ilmu && (
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold uppercase">
+                {row.kelompok_ilmu}
+              </span>
+            )}
+            {row.reviewer_eksternal && (
+              <span className="text-slate-600">
+                Ext: <strong>{row.reviewer_eksternal.nama_lengkap}</strong>
+              </span>
+            )}
+          </div>
+        </div>
+      ),
     },
     {
       key: 'aksi',
       label: 'Aksi',
       align: 'right',
       render: (row) => {
-        const items: DropdownMenuItem[] = [
-          {
+        const items: DropdownMenuItem[] = [];
+
+        if (isExternalReviewer) {
+          items.push({
+            label: 'Lihat Ringkasan & Berkas Proposal',
+            icon: <Eye size={14} />,
+            onClick: () => setPreviewProposal(row),
+          });
+        } else {
+          items.push({
             label: 'Lihat Detail Proposal',
             icon: <Eye size={14} />,
             onClick: () => router.push(`/sippm/proposal/${row.id}`),
-          },
-        ];
-
-        if (canEvaluate && !['ditolak', 'rejected', 'lolos', 'disetujui_admin'].includes(row.status)) {
-          items.push({
-            label:
-              row.status === 'disetujui_kaprodi'
-                ? 'Evaluasi Tahap 2 (LPPM)'
-                : 'Evaluasi Proposal (Rubrik)',
-            icon: <CheckCircle2 size={14} />,
-            onClick: () => openEvalModal(row),
           });
         }
 
-        if (['lolos', 'disetujui_admin', 'approved'].includes(row.status) || row.file_form_penilaian_url) {
+        if (
+          isLppmAdmin &&
+          !isExternalReviewer &&
+          STAGE_1_PASSED_STATUSES.has(row.status)
+        ) {
+          items.push({
+            label: row.reviewer_eksternal_id ? 'Ubah Plotting Reviewer Eksternal' : 'Plot Reviewer Eksternal',
+            icon: <UserPlus size={14} />,
+            onClick: () => openPlotModal(row),
+          });
+        }
+
+        if (canEvaluate && !TERMINAL_REVIEW_STATUSES.has(row.status)) {
+          const canUserEvalRow = isExternalReviewer
+            ? row.status === 'lolos_administrasi'
+            : true;
+          if (canUserEvalRow) {
+            items.push({
+              label:
+                row.status === 'lolos_administrasi'
+                  ? 'Evaluasi Tahap 3 (Isi Proposal)'
+                  : row.status === 'disetujui_kaprodi'
+                  ? 'Evaluasi Tahap 2 (Administrasi LPPM)'
+                  : 'Evaluasi Tahap 1 (Prodi / Roadmap)',
+              icon: <CheckCircle2 size={14} />,
+              onClick: () => openEvalModal(row),
+            });
+          }
+        }
+
+        if (PASSED_REVIEW_STATUSES.has(row.status) || row.file_form_penilaian_url) {
           items.push({
             label: 'Unduh Form Penilaian Usulan (PDF)',
             icon: <FileText size={14} />,
@@ -608,7 +777,43 @@ export default function ReviewerEvaluationPage() {
         }
       />
 
-      {isProdiScoped && (
+      {isExternalReviewer && (
+        <div
+          className="rounded-xl border px-4 py-3 flex items-start gap-3"
+          style={{
+            borderColor: 'var(--module-primary, #0d9488)',
+            backgroundColor: 'var(--module-primary-subtle, rgba(13,148,136,0.08))',
+          }}
+        >
+          <Globe
+            size={18}
+            className="shrink-0 mt-0.5"
+            style={{ color: 'var(--module-primary, #0d9488)' }}
+          />
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-slate-900">
+              Mode Reviewer Eksternal — Evaluasi Isi Proposal (Tahap 3)
+            </div>
+            <p className="text-2xs text-slate-600">
+              {externalProfile ? (
+                <>
+                  Terdaftar sebagai{' '}
+                  <strong className="text-slate-900">{externalProfile.nama_lengkap}</strong> (
+                  {externalProfile.institusi_asal}) • Kelompok Ilmu:{' '}
+                  <strong className="uppercase text-slate-900">
+                    {externalProfile.kelompok_ilmu}
+                  </strong>
+                  . Hanya proposal yang ditugaskan kepada Anda oleh Admin SIPPM yang tampil di bawah.
+                </>
+              ) : (
+                'Akun ini hanya menampilkan daftar proposal Tahap 3 yang ditugaskan kepada Anda.'
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isProdiScoped && !isExternalReviewer && (
         <div
           className="rounded-xl border px-4 py-3 flex items-start gap-3"
           style={{
@@ -646,33 +851,59 @@ export default function ReviewerEvaluationPage() {
 
       {/* TABS */}
       <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
-        {(
-          [
-            {
-              key: 'tahap1' as ReviewerStageTab,
-              label: 'Tahap 1: Evaluasi Prodi',
-              count: stageCounts.tahap1,
-              icon: <Clock size={14} />,
-            },
-            {
-              key: 'tahap2' as ReviewerStageTab,
-              label: 'Tahap 2: Evaluasi LPPM',
-              count: stageCounts.tahap2,
-              icon: <Award size={14} />,
-            },
-            {
-              key: 'revisi' as ReviewerStageTab,
-              label: 'Perlu Revisi',
-              count: stageCounts.revisi,
-              icon: <AlertCircle size={14} />,
-            },
-            {
-              key: 'tahap3' as ReviewerStageTab,
-              label: 'Keputusan Final',
-              count: stageCounts.tahap3,
-              icon: <CheckCircle2 size={14} />,
-            },
-          ] as const
+        {(isExternalReviewer
+          ? [
+              {
+                key: 'tahap3' as ReviewerStageTab,
+                label: 'Tahap 3: Evaluasi Substansi Proposal',
+                count: stageCounts.tahap3,
+                icon: <Award size={14} />,
+              },
+              {
+                key: 'revisi' as ReviewerStageTab,
+                label: 'Perlu Revisi',
+                count: stageCounts.revisi,
+                icon: <AlertCircle size={14} />,
+              },
+              {
+                key: 'final' as ReviewerStageTab,
+                label: 'Selesai Dinilai',
+                count: stageCounts.final,
+                icon: <CheckCircle2 size={14} />,
+              },
+            ]
+          : [
+              {
+                key: 'tahap1' as ReviewerStageTab,
+                label: 'Tahap 1: Prodi (Roadmap)',
+                count: stageCounts.tahap1,
+                icon: <Clock size={14} />,
+              },
+              {
+                key: 'tahap2' as ReviewerStageTab,
+                label: 'Tahap 2: Admin SIPPM (Adm & Template)',
+                count: stageCounts.tahap2,
+                icon: <Building2 size={14} />,
+              },
+              {
+                key: 'tahap3' as ReviewerStageTab,
+                label: 'Tahap 3: Eksternal (Isi Proposal)',
+                count: stageCounts.tahap3,
+                icon: <Award size={14} />,
+              },
+              {
+                key: 'revisi' as ReviewerStageTab,
+                label: 'Perlu Revisi',
+                count: stageCounts.revisi,
+                icon: <AlertCircle size={14} />,
+              },
+              {
+                key: 'final' as ReviewerStageTab,
+                label: 'Keputusan Final',
+                count: stageCounts.final,
+                icon: <CheckCircle2 size={14} />,
+              },
+            ]
         ).map((tab) => {
           const active = activeTab === tab.key;
           return (
@@ -746,6 +977,23 @@ export default function ReviewerEvaluationPage() {
             value={draftFilter.search}
             onChange={(e) => setDraftFilter((prev) => ({ ...prev, search: e.target.value }))}
           />
+
+          {!isExternalReviewer && (
+            <Select
+              label="Kelompok Ilmu"
+              value={draftFilter.kelompok_ilmu}
+              options={[
+                { value: '', label: 'Semua Kelompok Ilmu' },
+                ...KELOMPOK_ILMU_OPTIONS,
+              ]}
+              onChange={(val: any) =>
+                setDraftFilter((prev) => ({
+                  ...prev,
+                  kelompok_ilmu: typeof val === 'object' ? val?.value || '' : String(val || ''),
+                }))
+              }
+            />
+          )}
 
           <Select
             label="Jenis Kegiatan"
@@ -867,24 +1115,26 @@ export default function ReviewerEvaluationPage() {
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-200 space-y-2">
-            <Button
-              variant="outline"
-              className="w-full"
-              icon={<FileSpreadsheet size={16} />}
-              loading={exporting}
-              onClick={() => {
-                setShowFilter(false);
-                handleExportExcel();
-              }}
-              style={{
-                borderColor: 'var(--module-primary)',
-                color: 'var(--module-primary)',
-              }}
-            >
-              Export Excel
-            </Button>
-          </div>
+          {!isExternalReviewer && (
+            <div className="pt-2 border-t border-slate-200 space-y-2">
+              <Button
+                variant="outline"
+                className="w-full"
+                icon={<FileSpreadsheet size={16} />}
+                loading={exporting}
+                onClick={() => {
+                  setShowFilter(false);
+                  handleExportExcel();
+                }}
+                style={{
+                  borderColor: 'var(--module-primary)',
+                  color: 'var(--module-primary)',
+                }}
+              >
+                Export Excel
+              </Button>
+            </div>
+          )}
         </div>
       </Drawer>
 
@@ -893,9 +1143,11 @@ export default function ReviewerEvaluationPage() {
         isOpen={evalModalOpen}
         onClose={() => !submittingEval && setEvalModalOpen(false)}
         title={
-          evalStage === 'admin'
-            ? 'Evaluasi Tahap 2 (Keputusan LPPM)'
-            : 'Evaluasi Proposal (Admin Prodi / Kaprodi)'
+          evalStage === 'eksternal'
+            ? 'Evaluasi Tahap 3 (Reviewer Eksternal — Isi Proposal)'
+            : evalStage === 'admin'
+            ? 'Evaluasi Tahap 2 (Admin SIPPM — Administrasi & Template)'
+            : 'Evaluasi Tahap 1 (Admin Prodi — Keselarasan Roadmap)'
         }
         size="lg"
       >
@@ -944,7 +1196,13 @@ export default function ReviewerEvaluationPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                     <SlidersHorizontal size={14} />
-                    Penilaian Indikator Rubrik ({evalStage === 'kaprodi' ? 'Tahap 1 Prodi' : 'Tahap 2 LPPM'})
+                    Penilaian Indikator Rubrik (
+                    {evalStage === 'tahap1'
+                      ? 'Tahap 1 Prodi'
+                      : evalStage === 'admin'
+                      ? 'Tahap 2 Administrasi LPPM'
+                      : 'Tahap 3 Reviewer Eksternal'}
+                    )
                   </div>
                   <div className="text-xs font-bold">
                     {isScaleSeven ? (
@@ -1073,20 +1331,45 @@ export default function ReviewerEvaluationPage() {
               />
 
               {evalStage === 'admin' && (
-                <Input
-                  label="Anggaran Disetujui (Rp)"
-                  type="number"
-                  min={0}
-                  value={anggaranDisetujui}
-                  onChange={(e) => setAnggaranDisetujui(e.target.value)}
-                />
+                <>
+                  <Select
+                    label="Kelompok Ilmu Proposal"
+                    value={evalKelompokIlmu}
+                    options={KELOMPOK_ILMU_OPTIONS}
+                    onChange={(val: any) => {
+                      const nextKelompok = (typeof val === 'object' ? val?.value : val) === 'soshum' ? 'soshum' : 'sains';
+                      setEvalKelompokIlmu(nextKelompok);
+                      setEvalExternalReviewerId('');
+                    }}
+                  />
+                  <div className="md:col-span-2">
+                    <Select
+                      label="Plot ke Reviewer Eksternal (Tahap 3 — Opsional saat Tahap 2)"
+                      value={evalExternalReviewerId}
+                      options={[
+                        { value: '', label: '-- Pilih nanti atau plot langsung --' },
+                        ...externalOptions
+                          .filter((ext) => ext.kelompok_ilmu === evalKelompokIlmu)
+                          .map((ext) => ({
+                            value: String(ext.id),
+                            label: `${ext.nama_lengkap} (${ext.institusi_asal})`,
+                          })),
+                      ]}
+                      onChange={(val: any) =>
+                        setEvalExternalReviewerId(
+                          typeof val === 'object' ? String(val?.value || '') : String(val || '')
+                        )
+                      }
+                    />
+                  </div>
+                </>
               )}
 
-              {evalStage === 'admin' && (
-                <div className="md:col-span-2">
+              {evalStage === 'eksternal' && (
+                <div>
                   <Input
                     label="Nama Penilai (Tercetak di Form Penilaian Usulan)"
-                    placeholder="Contoh: Ir. Suci Purwandari, M.M., Ph.D"
+                    placeholder="Nama Lengkap Reviewer Eksternal"
                     value={penilaiNama}
                     onChange={(e) => setPenilaiNama(e.target.value)}
                   />
@@ -1116,6 +1399,143 @@ export default function ReviewerEvaluationPage() {
               </Button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      {/* MODAL PLOTTING REVIEWER EKSTERNAL */}
+      <Modal
+        isOpen={Boolean(plotModalProposal)}
+        onClose={() => !submittingPlot && setPlotModalProposal(null)}
+        title="Plot / Bagi Proposal ke Reviewer Eksternal (Tahap 3)"
+        size="md"
+      >
+        {plotModalProposal && (
+          <form onSubmit={handleSubmitPlot} className="space-y-4">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+              <div className="text-xs font-bold text-slate-900 line-clamp-2">
+                {plotModalProposal.judul}
+              </div>
+              <div className="text-2xs text-slate-500">
+                Pengusul: {plotModalProposal.ketua_pegawai?.nama_lengkap || '-'} • Prodi:{' '}
+                {plotModalProposal.program_studi?.nama || '-'}
+              </div>
+            </div>
+
+            <Select
+              label="Kelompok Ilmu Proposal"
+              required
+              value={plotKelompokIlmu}
+              options={KELOMPOK_ILMU_OPTIONS}
+              onChange={(val: any) => {
+                const next = (typeof val === 'object' ? val?.value : val) === 'soshum' ? 'soshum' : 'sains';
+                setPlotValue('kelompok_ilmu', next, { shouldValidate: true });
+                setPlotValue('reviewer_eksternal_id', '', { shouldValidate: false });
+              }}
+              error={plotErrors.kelompok_ilmu?.message}
+            />
+
+            <Select
+              label={`Pilih Reviewer Eksternal (${plotKelompokIlmu.toUpperCase()})`}
+              required
+              value={plotReviewerId}
+              options={[
+                { value: '', label: '-- Pilih Reviewer Eksternal --' },
+                ...externalOptions
+                  .filter((ext) => ext.kelompok_ilmu === plotKelompokIlmu)
+                  .map((ext) => ({
+                    value: String(ext.id),
+                    label: `${ext.nama_lengkap} — ${ext.institusi_asal}`,
+                  })),
+              ]}
+              onChange={(val: any) => {
+                const nextId = typeof val === 'object' ? String(val?.value || '') : String(val || '');
+                setPlotValue('reviewer_eksternal_id', nextId, { shouldValidate: true });
+              }}
+              error={plotErrors.reviewer_eksternal_id?.message}
+            />
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={submittingPlot}
+                onClick={() => setPlotModalProposal(null)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" isLoading={submittingPlot} icon={<UserPlus size={16} />}>
+                Simpan Plotting
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* MODAL RINGKASAN PROPOSAL (KHUSUS REVIEWER EKSTERNAL TERISOLASI) */}
+      <Modal
+        isOpen={Boolean(previewProposal)}
+        onClose={() => setPreviewProposal(null)}
+        title="Ringkasan & Berkas Proposal"
+        size="lg"
+      >
+        {previewProposal && (
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <div className="text-2xs font-mono text-slate-500">
+                {previewProposal.kode_proposal || `PROP-${previewProposal.id}`} •{' '}
+                {previewProposal.jenis_kegiatan === 'pengabdian' ? 'Pengabdian Masyarakat' : 'Penelitian'}
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">{previewProposal.judul}</h3>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div>
+                <span className="text-slate-500">Ketua Pengusul:</span>{' '}
+                <strong>{previewProposal.ketua_pegawai?.nama_lengkap || '-'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">Program Studi:</span>{' '}
+                <strong>{previewProposal.program_studi?.nama || '-'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">Skema:</span>{' '}
+                <strong>{previewProposal.skema?.nama_skema || '-'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">Rumpun / Kelompok Ilmu:</span>{' '}
+                <strong>
+                  {previewProposal.rumpun_ilmu || '-'} ({(previewProposal.kelompok_ilmu || '-').toUpperCase()})
+                </strong>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="text-xs font-bold text-slate-700">Abstrak / Ringkasan</div>
+              <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto rounded-lg border border-slate-200 p-3 bg-white">
+                {previewProposal.abstrak || '-'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              {previewProposal.file_proposal_url ? (
+                <a
+                  href={previewProposal.file_proposal_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold underline"
+                  style={{ color: 'var(--module-primary, #0d9488)' }}
+                >
+                  <FileText size={14} />
+                  Buka / Unduh Dokumen Proposal (PDF)
+                </a>
+              ) : (
+                <span className="text-2xs text-slate-400">Berkas PDF proposal belum diunggah.</span>
+              )}
+              <Button type="button" variant="secondary" onClick={() => setPreviewProposal(null)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
         )}
       </Modal>
     </div>

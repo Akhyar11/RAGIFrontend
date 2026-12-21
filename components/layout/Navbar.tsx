@@ -18,7 +18,8 @@ import NotifikasiBell from '@/components/lms/NotifikasiBell';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 
 export function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, logout, isExternalSippmOnly } = useAuth();
+  const isExternalReviewerOnly = isExternalSippmOnly;
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const isImpersonating = useImpersonateStore((s) => s.isImpersonating);
   const adminToken = useImpersonateStore((s) => s.adminToken);
@@ -60,12 +61,16 @@ export function Navbar() {
 
       {/* Right side actions */}
       <div className="topbar-section">
-        {/* Language Switcher (ID/EN di LMS & Presensi) */}
-        <LanguageSwitcher />
-        {/* Module Switcher 9-dot */}
-        <AppLauncher />
-        {/* Notification Bell (LMS-04) — lonceng notifikasi in-app */}
-        <NotifikasiBell />
+        {!isExternalReviewerOnly && (
+          <>
+            {/* Language Switcher (ID/EN di LMS & Presensi) */}
+            <LanguageSwitcher />
+            {/* Module Switcher 9-dot */}
+            <AppLauncher />
+            {/* Notification Bell (LMS-04) — lonceng notifikasi in-app */}
+            <NotifikasiBell />
+          </>
+        )}
 
         {/* User Menu Dropdown */}
         <div className="topbar-user-menu">
@@ -103,15 +108,17 @@ export function Navbar() {
                 </div>
               </div>
 
-              <Link
-                href="/profile"
-                onClick={() => setShowDropdown(false)}
-                className="dropdown-item"
-                role="menuitem"
-              >
-                <User size={16} />
-                <span>Pengaturan Profil</span>
-              </Link>
+              {!isExternalReviewerOnly && (
+                <Link
+                  href="/profile"
+                  onClick={() => setShowDropdown(false)}
+                  className="dropdown-item"
+                  role="menuitem"
+                >
+                  <User size={16} />
+                  <span>Pengaturan Profil</span>
+                </Link>
+              )}
 
               {isMahasiswa && (
                 <Link

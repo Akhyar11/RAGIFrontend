@@ -18,6 +18,8 @@ import {
   Eye,
   FileSpreadsheet,
   RotateCcw,
+  Pencil,
+  Lock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -53,6 +55,14 @@ const publishLolosSchema = z.object({
 });
 
 type PublishLolosValues = z.infer<typeof publishLolosSchema>;
+
+const budgetSchema = z.object({
+  anggaran_disetujui: z
+    .number({ message: 'Nominal anggaran disetujui wajib berupa angka' })
+    .min(0, 'Nominal anggaran tidak boleh negatif'),
+});
+
+type BudgetFormValues = z.infer<typeof budgetSchema>;
 
 function formatRupiah(nominal: number | string | undefined): string {
   return new Intl.NumberFormat('id-ID', {
@@ -116,6 +126,19 @@ export default function PengumumanHibahPage() {
   const [templateType, setTemplateType] = useState<'mitra_indo' | 'mitra_intl'>('mitra_indo');
   const [templateFile, setTemplateFile] = useState<File | null>(null);
   const [confirmPublishId, setConfirmPublishId] = useState<number | null>(null);
+
+  const [editBudgetTarget, setEditBudgetTarget] = useState<ProposalKegiatan | null>(null);
+  const [savingBudget, setSavingBudget] = useState(false);
+
+  const {
+    register: registerBudget,
+    handleSubmit: handleSubmitBudget,
+    reset: resetBudget,
+    formState: { errors: budgetErrors },
+  } = useForm<BudgetFormValues>({
+    resolver: zodResolver(budgetSchema),
+    defaultValues: { anggaran_disetujui: 0 },
+  });
 
   const today = new Date().toISOString().split('T')[0];
   const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
@@ -404,6 +427,23 @@ export default function PengumumanHibahPage() {
     }
   };
 
+  const handleSaveBudget = handleSubmitBudget(async (values) => {
+    if (!editBudgetTarget) return;
+
+    try {
+      setSavingBudget(true);
+      await sippmService.updateLolosProposalAnggaran(editBudgetTarget.id, values.anggaran_disetujui);
+      toast.success('Biaya disetujui berhasil diperbarui.');
+      setEditBudgetTarget(null);
+      fetchLolosProposals();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || 'Gagal mengubah biaya disetujui.');
+    } finally {
+      setSavingBudget(false);
+    }
+  });
+
   const executePublish = async () => {
     if (!confirmPublishId) return;
     setSubmitting(true);
@@ -500,9 +540,16 @@ export default function PengumumanHibahPage() {
       label: 'Dana Disetujui',
       align: 'right',
       render: (row) => (
-        <span className="text-xs font-bold text-emerald-700">
-          {formatRupiah(row.anggaran_disetujui || row.anggaran_diajukan)}
-        </span>
+        <div className="space-y-0.5 text-right">
+          <div className="text-xs font-bold text-emerald-700">
+            {formatRupiah(row.anggaran_disetujui || row.anggaran_diajukan)}
+          </div>
+          {row.is_pengumuman_locked && (
+            <div className="inline-flex items-center gap-1 text-2xs text-slate-400">
+              <Lock size={10} /> Terkunci (Pengumuman Terbit)
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -532,6 +579,19 @@ export default function PengumumanHibahPage() {
             onClick: () => openFormPenilaianPdf(row.id),
           },
         ];
+
+        if (canCreate && !row.is_pengumuman_locked) {
+          menuItems.push({
+            label: 'Ubah Biaya Disetujui',
+            icon: <Pencil size={14} />,
+            onClick: () => {
+              setEditBudgetTarget(row);
+              resetBudget({
+                anggaran_disetujui: Number(row.anggaran_disetujui || row.anggaran_diajukan || 0),
+              });
+            },
+          });
+        }
 
         return <DropdownMenu items={menuItems} align="right" />;
       },
@@ -1145,6 +1205,55 @@ export default function PengumumanHibahPage() {
           </div>
         </Modal>
       )}
+
+      {/* Modal Ubah Biaya Disetujui (Khusus sebelum dokumen pengumuman diterbitkan) */}
+      <Modal
+        open={Boolean(editBudgetTarget)}
+        onClose={() => !savingBudget && setEditBudgetTarget(null)}
+        title="Ubah Dana / Biaya Disetujui"
+        size="sm"
+      >
+        {editBudgetTarget && (
+          <form onSubmit={handleSaveBudget} className="space-y-4">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+              <div className="text-xs font-bold text-slate-900 line-clamp-2">
+                {editBudgetTarget.judul}
+              </div>
+              <div className="text-2xs text-slate-500">
+                Pengusul: {editBudgetTarget.ketua_pegawai?.nama_lengkap || '-'} • Usulan awal:{' '}
+                {formatRupiah(editBudgetTarget.anggaran_diajukan)}
+              </div>
+            </div>
+
+            <Input
+              label="Dana Disetujui (Rp)"
+              type="number"
+              min={0}
+              required
+              {...registerBudget('anggaran_disetujui', { valueAsNumber: true })}
+              error={budgetErrors.anggaran_disetujui?.message}
+            />
+
+            <p className="text-2xs text-slate-500">
+              Perubahan biaya hanya dapat dilakukan sebelum dokumen Pengumuman Hibah untuk proposal ini dibuat.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingBudget}
+                onClick={() => setEditBudgetTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" isLoading={savingBudget}>
+                Simpan Biaya
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Confirm Dialog for Publish */}
       <ConfirmDialog

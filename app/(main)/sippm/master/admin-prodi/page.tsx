@@ -25,6 +25,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SippmReviewerTab } from '@/components/sippm/SippmReviewerTab';
+import { SippmExternalReviewerTab } from '@/components/sippm/SippmExternalReviewerTab';
 import { sippmService } from '@/services/sippm.service';
 import type { SippmAdminProdiItem } from '@/types/sippm.types';
 import type { PaginationMeta } from '@/types/api.types';
@@ -71,9 +72,11 @@ export default function MasterSippmAdminProdiPage() {
   const canDelete =
     hasPermission('sippm.master.delete') || hasPermission('sippm.proposal.finalize');
 
-  const [activeTab, setActiveTab] = useState<'admin-prodi' | 'reviewer-sippm'>('admin-prodi');
+  const [activeTab, setActiveTab] = useState<'admin-prodi' | 'reviewer-sippm' | 'reviewer-eksternal'>('admin-prodi');
   const [showReviewerFilter, setShowReviewerFilter] = useState(false);
   const [reviewerModalOpen, setReviewerModalOpen] = useState(false);
+  const [showExternalFilter, setShowExternalFilter] = useState(false);
+  const [externalModalOpen, setExternalModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<SippmAdminProdiItem[]>([]);
@@ -391,8 +394,10 @@ export default function MasterSippmAdminProdiPage() {
                 if (activeTab === 'admin-prodi') {
                   setDraftFilter(appliedFilter);
                   setShowFilter(true);
-                } else {
+                } else if (activeTab === 'reviewer-sippm') {
                   setShowReviewerFilter(true);
+                } else {
+                  setShowExternalFilter(true);
                 }
               }}
             >
@@ -404,23 +409,29 @@ export default function MasterSippmAdminProdiPage() {
                 onClick={() => {
                   if (activeTab === 'admin-prodi') {
                     openCreateModal();
-                  } else {
+                  } else if (activeTab === 'reviewer-sippm') {
                     setReviewerModalOpen(true);
+                  } else {
+                    setExternalModalOpen(true);
                   }
                 }}
               >
-                {activeTab === 'admin-prodi' ? 'Tambah Admin Prodi' : 'Tambah Reviewer'}
+                {activeTab === 'admin-prodi'
+                  ? 'Tambah Admin Prodi'
+                  : activeTab === 'reviewer-sippm'
+                  ? 'Tambah Reviewer'
+                  : 'Tambah Reviewer Eksternal'}
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="flex items-center gap-1 border-b border-slate-200">
+      <div className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab('admin-prodi')}
-          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'admin-prodi'
               ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
               : 'text-slate-500 hover:text-slate-700'
@@ -431,13 +442,24 @@ export default function MasterSippmAdminProdiPage() {
         <button
           type="button"
           onClick={() => setActiveTab('reviewer-sippm')}
-          className={`px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'reviewer-sippm'
               ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
               : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           Reviewer SIPPM (SSO)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reviewer-eksternal')}
+          className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === 'reviewer-eksternal'
+              ? 'border-[var(--module-primary)] text-[var(--module-primary)] bg-[var(--module-primary-subtle)] rounded-t-lg border-b-2'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Reviewer Eksternal (Tahap 3)
         </button>
       </div>
 
@@ -450,6 +472,17 @@ export default function MasterSippmAdminProdiPage() {
           setShowFilter={setShowReviewerFilter}
           modalOpen={reviewerModalOpen}
           setModalOpen={setReviewerModalOpen}
+        />
+      ) : activeTab === 'reviewer-eksternal' ? (
+        <SippmExternalReviewerTab
+          canRead={canRead}
+          canCreate={canCreate}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          showFilter={showExternalFilter}
+          setShowFilter={setShowExternalFilter}
+          modalOpen={externalModalOpen}
+          setModalOpen={setExternalModalOpen}
         />
       ) : (
         <>

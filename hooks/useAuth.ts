@@ -30,6 +30,28 @@ function clearAuthCookies() {
   document.cookie = `${roleKey}=; path=/; max-age=0; SameSite=Lax`;
 }
 
+interface RoleEntryLike {
+  slug?: string;
+  role?: {
+    slug?: string;
+  };
+}
+
+interface UserWithRolesLike {
+  roles?: RoleEntryLike[] | null;
+}
+
+/**
+ * Helper terpusat untuk mendeteksi akun terisolasi Reviewer Eksternal SIPPM (role tunggal).
+ */
+export function checkIsExternalSippmOnly(userObj: unknown): boolean {
+  const candidate = userObj as UserWithRolesLike | null | undefined;
+  const roles = Array.isArray(candidate?.roles) ? candidate.roles : [];
+  if (roles.length !== 1) return false;
+  const slug = String(roles[0]?.role?.slug || roles[0]?.slug || '').toLowerCase();
+  return slug === 'reviewer_eksternal_sippm';
+}
+
 export function useAuth() {
   const router = useRouter();
   const {
@@ -75,6 +97,17 @@ export function useAuth() {
           setAuthCookies(tokenStr, userObj.roles?.[0]?.role?.slug || userObj.roles?.[0]?.slug || 'user');
           setAuth(userObj, tokenStr, refreshToken);
           toast.success(res?.message || `Selamat datang, ${userObj.username || 'Pengguna'}!`);
+
+          const userRoleSlugs = (userObj.roles || []).map((r: { role?: { slug?: string }; slug?: string }) =>
+            String(r?.role?.slug || r?.slug || '').toLowerCase()
+          ).filter(Boolean);
+          const isExternalOnly =
+            userRoleSlugs.includes('reviewer_eksternal_sippm') &&
+            userRoleSlugs.every((slug: string) => slug === 'reviewer_eksternal_sippm');
+          if (isExternalOnly) {
+            router.push('/sippm/reviewer');
+            return;
+          }
 
           // F-001: hanya navigasi ke target allowlist; input mentah tidak
           // pernah dipakai langsung (cegah open redirect pasca-login).
@@ -251,6 +284,16 @@ export function useAuth() {
     return hasRole('admin_simpeg');
   }, [user, isAdmin, isSuperAdmin, hasRole]);
 
+  const isExternalSippmOnly = useMemo(() => {
+    if (!user) return false;
+    return (
+      checkIsExternalSippmOnly(user) &&
+      !hasPermission('sippm.dashboard.read') &&
+      !hasPermission('sippm.proposal.read') &&
+      !hasPermission('sippm.proposal.finalize')
+    );
+  }, [user, hasPermission]);
+
   return {
     user,
     access_token,
@@ -264,6 +307,7 @@ export function useAuth() {
     isTendik,
     isMahasiswa,
     isAdminSimpeg,
+    isExternalSippmOnly,
     login,
     registerAndLogin,
     logout,

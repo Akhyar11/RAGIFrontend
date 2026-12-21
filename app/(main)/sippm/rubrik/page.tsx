@@ -24,7 +24,7 @@ import type { PaginationMeta } from '@/types/api.types';
 import { useAuth } from '@/hooks/useAuth';
 
 const rubrikSchema = z.object({
-  tipe_reviewer: z.enum(['kaprodi', 'admin'] as const),
+  tipe_reviewer: z.string().min(1, 'Tipe reviewer wajib dipilih'),
   nama_indikator: z.string().min(3, 'Nama indikator minimal 3 karakter'),
   deskripsi: z.string().optional().nullable(),
   bobot: z.number().min(1, 'Bobot minimal 1%').max(100, 'Bobot maksimal 100%'),
@@ -200,11 +200,15 @@ export default function MasterRubrikPage() {
       render: (row) =>
         row.tipe_reviewer === 'kaprodi' ? (
           <Badge variant="blue">
-            <UserCheck size={12} className="inline mr-1" /> Tahap 1: Kaprodi
+            <UserCheck size={12} className="inline mr-1" /> Tahap 1: Prodi (Roadmap)
+          </Badge>
+        ) : row.tipe_reviewer === 'admin' ? (
+          <Badge variant="warning">
+            <ShieldCheck size={12} className="inline mr-1" /> Tahap 2: Admin SIPPM (Administrasi)
           </Badge>
         ) : (
           <Badge variant="success">
-            <ShieldCheck size={12} className="inline mr-1" /> Tahap 2: Admin SIPPM
+            <Award size={12} className="inline mr-1" /> Tahap 3: Reviewer Eksternal (Isi Proposal)
           </Badge>
         ),
     },
@@ -391,7 +395,8 @@ export default function MasterRubrikPage() {
             options={[
               { value: '', label: 'Semua Reviewer' },
               { value: 'kaprodi', label: 'Tahap 1: Reviewer Kaprodi (Keilmuan)' },
-              { value: 'admin', label: 'Tahap 2: Reviewer Admin SIPPM (Administrasi)' },
+              { value: 'admin', label: 'Tahap 2: Admin SIPPM (Administrasi & Template)' },
+              { value: 'eksternal', label: 'Tahap 3: Reviewer Eksternal (Isi Proposal)' },
             ]}
           />
 
@@ -468,7 +473,8 @@ export default function MasterRubrikPage() {
             onChange={(val) => setValue('tipe_reviewer', val as any)}
             options={[
               { value: 'kaprodi', label: 'Tahap 1: Reviewer Kaprodi (Keilmuan & Linieritas)' },
-              { value: 'admin', label: 'Tahap 2: Reviewer Admin SIPPM (Administrasi & Kelayakan)' },
+              { value: 'admin', label: 'Tahap 2: Admin SIPPM (Administrasi & Template)' },
+              { value: 'eksternal', label: 'Tahap 3: Reviewer Eksternal (Isi Proposal)' },
             ]}
             error={errors.tipe_reviewer?.message}
           />

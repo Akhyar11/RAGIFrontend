@@ -27,6 +27,7 @@ export type StatusProposal =
   | 'contracted'
   | 'completed'
   | 'disetujui_kaprodi'
+  | 'lolos_administrasi'
   | 'disetujui_admin';
 
 export type PeranAnggota = 'ketua' | 'anggota_dosen' | 'anggota_mahasiswa' | 'mitra';
@@ -72,9 +73,11 @@ export interface SdgGoalOption {
 
 export type StatusVerifikasiLuaran = 'pending' | 'verified' | 'rejected';
 
+export type TipeReviewerRubrik = 'tahap1' | 'admin' | 'eksternal' | (string & {});
+
 export interface RubrikIndikator {
   id: number;
-  tipe_reviewer: 'kaprodi' | 'admin';
+  tipe_reviewer: TipeReviewerRubrik;
   nama_indikator: string;
   deskripsi?: string;
   bobot: number;
@@ -85,7 +88,7 @@ export interface RubrikIndikator {
 }
 
 export interface CreateRubrikPayload {
-  tipe_reviewer: 'kaprodi' | 'admin';
+  tipe_reviewer: TipeReviewerRubrik;
   nama_indikator: string;
   deskripsi?: string;
   bobot: number;
@@ -307,10 +310,12 @@ export interface ProposalKegiatan {
   judul: string;
   abstrak: string;
   rumpun_ilmu?: string;
+  kelompok_ilmu?: 'sains' | 'soshum' | null;
   sdg_goals?: number[] | null;
   target_tkt?: number;
   anggaran_diajukan: number;
   anggaran_disetujui?: number;
+  is_pengumuman_locked?: boolean;
   tgl_mulai?: string;
   tgl_selesai?: string;
   tempat_pengabdian?: string;
@@ -320,6 +325,10 @@ export interface ProposalKegiatan {
   kecamatan?: string;
   kelurahan_desa?: string;
   status: StatusProposal;
+  revisi_dari_stage?: TipeReviewerRubrik | null;
+  reviewer_eksternal_id?: number | null;
+  tgl_plot_eksternal?: string | null;
+  reviewer_eksternal?: SippmReviewerEksternalItem | null;
   file_proposal?: string;
   file_proposal_url?: string;
   file_form_penilaian_path?: string;
@@ -1347,12 +1356,35 @@ export interface SippmReviewerItem {
   created_at?: string;
 }
 
+export interface SippmReviewerEksternalItem {
+  id: number;
+  user_id: number;
+  nama_lengkap: string;
+  email: string;
+  nidn_nuptk?: string | null;
+  institusi_asal: string;
+  kelompok_ilmu: 'sains' | 'soshum';
+  bidang_keahlian?: string | null;
+  is_active: boolean;
+  assigned_proposals_count?: number;
+  user?: {
+    id: number;
+    name: string;
+    username: string;
+    email: string;
+    is_active: boolean;
+  };
+  created_at?: string;
+}
+
 export interface EvaluateReviewerProposalPayload {
-  stage: 'kaprodi' | 'admin';
+  stage: 'tahap1' | 'admin' | 'eksternal' | (string & {});
   scores: Record<number, number>;
   catatan?: string;
   keputusan?: 'lanjut' | 'revisi' | 'ditolak';
-  anggaran_disetujui?: number;
+  kelompok_ilmu?: 'sains' | 'soshum';
+  reviewer_eksternal_id?: number;
+  penilai_nama?: string;
 }
 
 export interface ReviewerProposalsResponse {
@@ -1364,9 +1396,12 @@ export interface ReviewerProposalsResponse {
     tahap1: number;
     tahap2: number;
     tahap3: number;
+    final?: number;
     revisi: number;
   };
   is_prodi_scoped: boolean;
+  is_external_reviewer?: boolean;
+  external_reviewer?: SippmReviewerEksternalItem | null;
   scoped_prodis: Array<{
     id: number;
     kode_prodi: string;

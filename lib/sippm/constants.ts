@@ -31,3 +31,8 @@ export const TIPE_DOKUMEN_OPTIONS: SelectOption[] = [
   { value: 'proposal', label: 'Template Proposal' },
   { value: 'laporan', label: 'Template Laporan' },
 ];
+
+export const KELOMPOK_ILMU_OPTIONS: SelectOption[] = [
+  { value: 'sains', label: 'Sains' },
+  { value: 'soshum', label: 'Soshum' },
+];

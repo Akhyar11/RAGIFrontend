@@ -532,6 +532,21 @@ export const sippmService = {
     return data;
   },
 
+  bulkVerifyPublikasi: async (
+    ids: number[],
+    status: 'verified' | 'rejected' = 'verified',
+    catatan_verifikasi?: string
+  ): Promise<ApiResponse<{ updated_count: number; status_verifikasi: 'verified' | 'rejected'; items: PublikasiIlmiah[] }>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<{ updated_count: number; status_verifikasi: 'verified' | 'rejected'; items: PublikasiIlmiah[] }>
+    >('/sippm/luaran/publikasi/bulk-verify', {
+      ids,
+      status,
+      ...(catatan_verifikasi ? { catatan_verifikasi } : {}),
+    });
+    return data;
+  },
+
   indexHki: async (params?: Record<string, any>): Promise<ApiResponse<HkiDanBuku[]>> => {
     const { data } = await apiClient.get<ApiResponse<HkiDanBuku[]>>('/sippm/luaran/hki', { params });
     return data;
@@ -585,6 +600,21 @@ export const sippmService = {
     catatan_verifikasi?: string
   ): Promise<ApiResponse<HkiDanBuku>> => {
     const { data } = await apiClient.post<ApiResponse<HkiDanBuku>>(`/sippm/luaran/hki/${id}/verify`, {
+      status,
+      ...(catatan_verifikasi ? { catatan_verifikasi } : {}),
+    });
+    return data;
+  },
+
+  bulkVerifyHki: async (
+    ids: number[],
+    status: 'verified' | 'rejected' = 'verified',
+    catatan_verifikasi?: string
+  ): Promise<ApiResponse<{ updated_count: number; status_verifikasi: 'verified' | 'rejected'; items: HkiDanBuku[] }>> => {
+    const { data } = await apiClient.post<
+      ApiResponse<{ updated_count: number; status_verifikasi: 'verified' | 'rejected'; items: HkiDanBuku[] }>
+    >('/sippm/luaran/hki/bulk-verify', {
+      ids,
       status,
       ...(catatan_verifikasi ? { catatan_verifikasi } : {}),
     });

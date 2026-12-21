@@ -20,6 +20,7 @@ import {
   Pencil,
   Trash2,
   Check,
+  CheckCheck,
   X,
   CloudDownload,
   ShieldAlert,
@@ -36,6 +37,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { LuaranBulkActionBar, LuaranBulkVerifyModal } from '@/components/sippm/LuaranBulkVerifyControls';
 import { SisterLuaranSyncModal } from '@/components/sippm/SisterLuaranSyncModal';
 import { SdgBadgeList } from '@/components/sippm/SdgGoalPicker';
 import { SDG_CATALOG } from '@/lib/sippm-sdg-constants';
@@ -94,6 +96,11 @@ export default function PublikasiRegistryPage() {
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PublikasiIlmiah | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkVerifyModal, setBulkVerifyModal] = useState<{ open: boolean; status: 'verified' | 'rejected' }>({
+    open: false,
+    status: 'verified',
+  });
 
   // Pagination Meta State
   const [page, setPage] = useState(1);
@@ -371,6 +378,35 @@ export default function PublikasiRegistryPage() {
     }
   };
 
+  const selectedIds = selectedKeys
+    .map((key) => Number(key))
+    .filter((id) => !Number.isNaN(id) && id > 0);
+
+  const openBulkVerify = (status: 'verified' | 'rejected' = 'verified') => {
+    if (selectedIds.length === 0) {
+      toast('Centang minimal 1 publikasi pada tabel untuk verifikasi massal.');
+      return;
+    }
+    setBulkVerifyModal({ open: true, status });
+  };
+
+  const handleBulkVerifySubmit = async (status: 'verified' | 'rejected', catatan?: string) => {
+    if (selectedIds.length === 0) return;
+    try {
+      const res = await sippmService.bulkVerifyPublikasi(selectedIds, status, catatan);
+      const count = res?.data?.updated_count ?? selectedIds.length;
+      toast.success(
+        `${count} publikasi berhasil ${status === 'verified' ? 'diverifikasi' : 'ditolak'} secara massal`
+      );
+      setBulkVerifyModal({ open: false, status: 'verified' });
+      setSelectedKeys([]);
+      fetchPublikasi();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr.response?.data?.message || 'Gagal memproses verifikasi massal publikasi');
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -598,6 +634,16 @@ export default function PublikasiRegistryPage() {
                 Tarik SISTER
               </Button>
             )}
+            {canVerify && (
+              <Button
+                variant="outline"
+                icon={<CheckCheck size={16} />}
+                onClick={() => openBulkVerify('verified')}
+                className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+              >
+                {selectedIds.length > 0 ? `Verifikasi Massal (${selectedIds.length})` : 'Verifikasi Massal'}
+              </Button>
+            )}
             <Button
               variant="outline"
               icon={<Filter size={16} />}
@@ -619,14 +665,31 @@ export default function PublikasiRegistryPage() {
         }
       />
 
+      {canVerify && (
+        <LuaranBulkActionBar
+          selectedCount={selectedIds.length}
+          itemLabel="publikasi ilmiah"
+          onClear={() => setSelectedKeys([])}
+          onApproveClick={() => openBulkVerify('verified')}
+          onRejectClick={() => openBulkVerify('rejected')}
+        />
+      )}
+
       {/* DataTable Component */}
       <DataTable
         columns={columns}
         data={safeList}
         isLoading={loading}
         meta={meta}
-        onPageChange={(newPage) => setPage(newPage)}
+        selectable={canVerify}
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
+        onPageChange={(newPage) => {
+          setSelectedKeys([]);
+          setPage(newPage);
+        }}
         onLimitChange={(newLimit) => {
+          setSelectedKeys([]);
           setLimit(newLimit);
           setPage(1);
         }}
@@ -935,6 +998,15 @@ export default function PublikasiRegistryPage() {
             : 'Apakah Anda yakin ingin menghapus publikasi ini?'
         }
         confirmText="Ya, Hapus"
+      />
+
+      <LuaranBulkVerifyModal
+        open={bulkVerifyModal.open}
+        onClose={() => setBulkVerifyModal((prev) => ({ ...prev, open: false }))}
+        selectedCount={selectedIds.length}
+        itemLabel="publikasi ilmiah"
+        initialStatus={bulkVerifyModal.status}
+        onSubmit={handleBulkVerifySubmit}
       />
     </div>
   );

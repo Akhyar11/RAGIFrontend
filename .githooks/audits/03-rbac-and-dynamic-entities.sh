@@ -8,12 +8,8 @@
 # 2. RBAC Policy: Pengecekan izin/role murni, dilarang atribut statis 'user_type'
 # ==============================================================================
 
-echo "🛡️ [Audit 3/3: RBAC & Dynamic Entities] Memeriksa kebijakan Zero Hardcode & RBAC frontend dengan AI (Big Pickle)..."
+echo "🛡️ [Audit 3/3: RBAC & Dynamic Entities] Memeriksa kebijakan Zero Hardcode & RBAC frontend dengan AI..."
 
-export PATH="$HOME/.local/bin:$HOME/.opencode/bin:/usr/local/bin:$PATH"
-AI_ENGINE="opencode"
-OPENCODE_BIN=$(command -v opencode || echo "$HOME/.opencode/bin/opencode")
-MODEL="${OPENCODE_MODEL:-opencode/big-pickle}"
 
 if [ -n "$DIFF_TARGET" ]; then
     STAGED_DIFF=$(git diff "$DIFF_TARGET" -- "app/**" "components/**" "services/**" "types/**")
@@ -113,32 +109,9 @@ Format Respon:
   * Solusi / Rekomendasi Perbaikan: (contoh perbaikan konkrit)
 EOF
 
-AI_EXIT_CODE=1
-if command -v agy &> /dev/null; then
-    AGY_OUT=$(timeout 180s agy --model gemini-4-hydrogen-low --disable-slash-commands --print "$(cat "$PROMPT_FILE")" < /dev/null 2>&1)
-    AI_EXIT_CODE=$?
-    RESULT="$AGY_OUT"
-fi
-
-if [ $AI_EXIT_CODE -ne 0 ] && [ -x "$OPENCODE_BIN" ]; then
-    RESULT=$(timeout 180s "$OPENCODE_BIN" run -m "$MODEL" "$(cat "$PROMPT_FILE")" 2>&1)
-    AI_EXIT_CODE=$?
-    if [ $AI_EXIT_CODE -ne 0 ] || echo "$RESULT" | grep -qi "Unexpected server error"; then
-        echo "⚠️ [Audit 3/3] Model $MODEL tidak merespon/error, beralih ke model cadangan..."
-        RESULT=$(timeout 90s "$OPENCODE_BIN" run -m "opencode/cat-jam-free" "$(cat "$PROMPT_FILE")" 2>&1)
-        AI_EXIT_CODE=$?
-    fi
-fi
-
-# Penilai cadangan terakhir: Claude CLI, bila penilai lain gagal (mis. kuota habis) atau tidak memberi putusan.
-if { [ $AI_EXIT_CODE -ne 0 ] || ! echo "$RESULT" | grep -qE "PASSED|REJECTED"; } && command -v claude &> /dev/null; then
-    echo "⚠️ [Audit] Penilai lain gagal, beralih ke Claude (${CLAUDE_AUDIT_MODEL:-sonnet})..."
-    # Tanpa tool, MCP, dan pengaturan proyek: Claude hanya menilai teks prompt.
-    RESULT=$(timeout "${CLAUDE_AUDIT_TIMEOUT:-300}s" claude -p --model "${CLAUDE_AUDIT_MODEL:-sonnet}" --tools "" \
-        --strict-mcp-config --setting-sources "" --disable-slash-commands --no-session-persistence < "$PROMPT_FILE" 2>&1)
-    AI_EXIT_CODE=$?
-    REVIEWER="penilai cadangan (Claude)"
-fi
+# Penilai AI: urutan & model diatur lewat env (lihat .githooks/audits/lib/ai-review.sh dan .env.example).
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ai-review.sh"
+run_ai_review "$PROMPT_FILE" "Audit 3/3"
 
 rm -f "$PROMPT_FILE"
 
@@ -163,5 +136,5 @@ elif ! echo "$RESULT" | grep -qi "PASSED"; then
     exit 1
 fi
 
-echo "✅ [Audit 3/3: RBAC & Dynamic Entities] PASSED (Divalidasi ${REVIEWER:-Big Pickle})."
+echo "✅ [Audit 3/3: RBAC & Dynamic Entities] PASSED (Divalidasi $REVIEWER)."
 exit 0

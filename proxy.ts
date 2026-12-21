@@ -175,7 +175,7 @@ export async function proxy(request: NextRequest) {
         if (effectiveBaseDomain) {
           const targetHost = `${envPrefix}sso.${effectiveBaseDomain}`;
           if (targetHost !== host && targetHost !== hostname) {
-            const targetUrl = new URL(restPath || '/', `https://${targetHost}`);
+            const targetUrl = new URL(pathname, `https://${targetHost}`);
             targetUrl.search = request.nextUrl.search;
             return NextResponse.redirect(targetUrl, 307);
           }
@@ -187,7 +187,7 @@ export async function proxy(request: NextRequest) {
       )?.[0];
 
       if (mappedModuleHost && mappedModuleHost !== host && mappedModuleHost !== hostname) {
-        const targetUrl = new URL(restPath || '/', `https://${mappedModuleHost}`);
+        const targetUrl = new URL(pathname, `https://${mappedModuleHost}`);
         targetUrl.search = request.nextUrl.search;
         return NextResponse.redirect(targetUrl, 307);
       }
@@ -195,7 +195,7 @@ export async function proxy(request: NextRequest) {
       if (effectiveBaseDomain) {
         const targetHost = `${envPrefix}${firstSegment}.${effectiveBaseDomain}`;
         if (targetHost !== host && targetHost !== hostname) {
-          const targetUrl = new URL(restPath || '/', `https://${targetHost}`);
+          const targetUrl = new URL(pathname, `https://${targetHost}`);
           targetUrl.search = request.nextUrl.search;
           return NextResponse.redirect(targetUrl, 307);
         }

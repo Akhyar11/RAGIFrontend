@@ -671,6 +671,10 @@ export interface SpmbKodeDiskonUsage {
   kode_diskon: string;
   subtotal_komponen: number | string;
   nominal_diskon: number | string;
+  rincian_daftar_ulang?: {
+    nominal_diskon: number;
+    rincian: Array<{ komponen_biaya_id: number; nama: string; nominal_biaya: number; nominal_diskon: number }>;
+  };
   tagihan_id: number | null;
   digunakan_at?: string;
 }

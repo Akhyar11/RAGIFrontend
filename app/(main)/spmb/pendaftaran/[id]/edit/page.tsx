@@ -724,6 +724,17 @@ export default function EditPendaftaranPage({ params }: { params: Promise<{ id: 
             <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
               <p className="font-semibold">Kode diskon {diskonUsage.kode_diskon} sudah diinput.</p>
               <p>Biaya pendaftaran: <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen))}</span> menjadi <span className="font-semibold">{formatRupiah(Number(diskonUsage.subtotal_komponen) - Number(diskonUsage.nominal_diskon))}</span> (potongan {formatRupiah(Number(diskonUsage.nominal_diskon))})</p>
+              {Number(diskonUsage.rincian_daftar_ulang?.nominal_diskon ?? 0) > 0 && (
+                <>
+                  {diskonUsage.rincian_daftar_ulang?.rincian.map((line) => (
+                    <p key={line.komponen_biaya_id}>Daftar ulang, {line.nama}: {formatRupiah(line.nominal_biaya)} menjadi {formatRupiah(line.nominal_biaya - line.nominal_diskon)}</p>
+                  ))}
+                  <p>Total potongan daftar ulang: <span className="font-semibold">{formatRupiah(Number(diskonUsage.rincian_daftar_ulang?.nominal_diskon))}</span></p>
+                </>
+              )}
+              {Number(diskonUsage.nominal_diskon) === 0 && Number(diskonUsage.rincian_daftar_ulang?.nominal_diskon ?? 0) === 0 && (
+                <p className="font-semibold text-amber-800">Kode ini belum memberi potongan di pendaftaran maupun daftar ulang. Periksa aturan kode dan Master Biaya jalur ini.</p>
+              )}
             </div>
           )}
         </section>

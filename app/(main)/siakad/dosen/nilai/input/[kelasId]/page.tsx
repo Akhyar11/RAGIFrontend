@@ -223,7 +223,7 @@ export default function InputNilaiKelasPage() {
       toast.success(res.message || (isFinal ? 'Nilai berhasil dipublikasikan (Final)' : 'Nilai draft berhasil disimpan'));
 
       if (isFinal) {
-        router.push('/siakad/nilai');
+        router.push('/siakad/dosen/nilai');
       } else {
         fetchData();
       }
@@ -454,7 +454,7 @@ export default function InputNilaiKelasPage() {
         description={`Mata Kuliah: ${mkInfo?.nama || '-'} (${kelasData?.kode_kelas || '-'}) • Dosen: ${dosenName}`}
         breadcrumbs={[
           { label: 'SIAKAD', href: '/siakad' },
-          { label: 'Penilaian Perkuliahan', href: '/siakad/nilai' },
+          { label: 'Penilaian Perkuliahan', href: '/siakad/dosen/nilai' },
           { label: 'Input Nilai Kelas' },
         ]}
         action={
@@ -462,7 +462,7 @@ export default function InputNilaiKelasPage() {
             <Button
               variant="outline"
               icon={<ArrowLeft size={15} />}
-              onClick={() => router.push('/siakad/nilai')}
+              onClick={() => router.push('/siakad/dosen/nilai')}
               className="text-xs font-bold"
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             >

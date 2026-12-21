@@ -317,6 +317,10 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
 
   // Shortcut Ctrl+K / Cmd+K: buka panel lalu fokus ke pencarian.
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
+  // Di mobile (<= 1024px) sidebar berupa drawer: tutup setelah memilih menu agar langsung terlihat halamannya.
+  const closeOnMobile = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) setSidebarOpen(false);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -400,6 +404,7 @@ export function Sidebar({ tenantModule }: { tenantModule: string }) {
           className={`sidebar-panel-item${itemActive ? ' active' : ''}`}
           title={item.name}
           aria-current={itemActive ? 'page' : undefined}
+          onClick={closeOnMobile}
         >
           <span>{item.name}</span>
         </Link>

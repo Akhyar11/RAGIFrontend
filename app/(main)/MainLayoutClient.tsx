@@ -32,6 +32,7 @@ export function MainLayoutClient({
   const sidebar_open = useUiStore((s) => s.sidebar_open);
   const sidebar_width = useUiStore((s) => s.sidebar_width);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen);
   const module_colors = useUiStore((s) => s.module_colors);
   const last_active_module = useUiStore((s) => s.last_active_module);
   const hydrateModuleColors = useUiStore((s) => s.hydrateModuleColors);
@@ -39,6 +40,12 @@ export function MainLayoutClient({
   const setUser = useAuthStore((s) => s.setUser);
   const { isSuperAdmin } = useAuth();
   const pathname = usePathname();
+
+  // Mobile (<= 1024px, sama dengan breakpoint CSS .hide-desktop): sidebar berupa drawer, default tertutup
+  // dan menutup lagi setiap pindah halaman.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) setSidebarOpen(false);
+  }, [pathname, setSidebarOpen]);
   const router = useRouter();
 
   const [isNotFound, setIsNotFound] = useState(false);
@@ -186,7 +193,7 @@ export function MainLayoutClient({
             <ImpersonateBanner />
             <Navbar />
           </div>
-          <main className="flex-1 w-full min-w-0 p-4 md:p-6">{children}</main>
+          <main className="flex-1 w-full min-w-0 p-4 pb-24 md:p-6 md:pb-24">{children}</main>
         </div>
         <Suspense fallback={null}>
           <HelpdeskWidget />

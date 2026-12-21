@@ -51,7 +51,7 @@ const SORT_DIR_OPTIONS: SelectOption[] = [
 
 // Bawa tahun ajaran baris agar RPS baru tercatat pada periode yang sedang dilihat
 const createUrl = (row: any) =>
-  `/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}&tahun_ajaran=${encodeURIComponent(String(row.tahun_ajaran || '').slice(0, 9))}&from=/siakad/rps`;
+  `/siakad/obe/rps/kelola/create?mata_kuliah_id=${row.mata_kuliah_id}&tahun_ajaran=${encodeURIComponent(String(row.tahun_ajaran || '').slice(0, 9))}&from=/siakad/dosen/rps`;
 
 export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
   const isNilai = mode === 'nilai';
@@ -202,7 +202,7 @@ export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
       const res = await siakadService.getNilaiDosenKelas(row.distribusi_id);
       const list: any[] = res?.data || [];
       if (list.length === 1) {
-        router.push(`/siakad/nilai/dosen/${row.distribusi_id}/${list[0].id}`);
+        router.push(`/siakad/dosen/nilai/kelas/${row.distribusi_id}/${list[0].id}`);
       } else if (list.length === 0) {
         toast.error('Belum ada kelas yang ditugaskan kepada Anda pada mata kuliah ini');
       } else {
@@ -368,7 +368,7 @@ export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
                 icon: <Edit2 size={14} />,
                 onClick: () => {
                   if (row.has_rps && row.id) {
-                    router.push(`/siakad/obe/rps/${row.id}/edit?from=/siakad/rps`);
+                    router.push(`/siakad/obe/rps/${row.id}/edit?from=/siakad/dosen/rps`);
                   } else {
                     router.push(createUrl(row));
                   }
@@ -379,7 +379,7 @@ export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
                 icon: <Eye size={14} />,
                 onClick: () => {
                   if (row.has_rps && row.id) {
-                    router.push(`/siakad/obe/rps/${row.id}?from=/siakad/rps`);
+                    router.push(`/siakad/obe/rps/${row.id}?from=/siakad/dosen/rps`);
                   } else {
                     router.push(createUrl(row));
                   }
@@ -395,7 +395,7 @@ export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
                 icon: <Printer size={14} />,
                 onClick: () => {
                   if (row.has_rps && row.id) {
-                    window.open(`/siakad/obe/rps/${row.id}/cetak?from=/siakad/rps`, '_blank');
+                    window.open(`/siakad/obe/rps/${row.id}/cetak?from=/siakad/dosen/rps`, '_blank');
                   } else {
                     toast.error('Dokumen RPS belum disusun, silakan buat dokumen RPS terlebih dahulu');
                   }
@@ -572,7 +572,7 @@ export function RpsDosenList({ mode = 'rps' }: { mode?: 'rps' | 'nilai' }) {
               key={k.id}
               variant="outline"
               full
-              onClick={() => router.push(`/siakad/nilai/dosen/${kelasRow.distribusi_id}/${k.id}`)}
+              onClick={() => router.push(`/siakad/dosen/nilai/kelas/${kelasRow.distribusi_id}/${k.id}`)}
             >
               Kelas {k.nama_kelas} ({k.jumlah_peserta} mahasiswa)
             </Button>

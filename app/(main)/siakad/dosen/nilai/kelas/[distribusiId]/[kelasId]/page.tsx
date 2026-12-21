@@ -152,14 +152,14 @@ export default function InputNilaiDosenPage() {
   const breadcrumbs = (label: string) => [
     { label: 'Portal SSO', href: '/dashboard' },
     { label: 'SIAKAD', href: '/siakad' },
-    { label: 'Input Nilai', href: '/siakad/nilai' },
+    { label: 'Input Nilai', href: '/siakad/dosen/nilai' },
     { label },
   ];
   const tombolKembali = (
     <Button
       variant="outline"
       icon={<ArrowLeft size={16} />}
-      onClick={() => router.push('/siakad/nilai')}
+      onClick={() => router.push('/siakad/dosen/nilai')}
       style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
     >
       Kembali

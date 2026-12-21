@@ -148,6 +148,11 @@ export const useUiStore = create<UiStore>()(
     {
       name: 'ui-storage',
       storage: createJSONStorage(() => localStorage),
+      // Status sidebar di mobile (drawer) tidak disimpan, supaya tidak menimpa preferensi sidebar desktop.
+      partialize: (state) => ({
+        ...state,
+        sidebar_open: typeof window !== 'undefined' && window.innerWidth <= 1024 ? true : state.sidebar_open,
+      }),
     }
   )
 );

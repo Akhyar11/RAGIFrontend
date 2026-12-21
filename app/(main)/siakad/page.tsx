@@ -586,7 +586,7 @@ export default function SiakadDashboardPage() {
             </Link>
           )}
           {hasPermission('siakad.nilai.manage') && (
-            <Link href="/siakad/nilai" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+            <Link href="/siakad/dosen/nilai" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">Input Nilai Mahasiswa</span>
               <ArrowRight size={14} className="text-slate-400" />
             </Link>
@@ -598,7 +598,7 @@ export default function SiakadDashboardPage() {
             </Link>
           )}
           {hasPermission('siakad.kurikulum.read') && (
-            <Link href="/siakad/rps" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
+            <Link href="/siakad/dosen/rps" className="card p-4 hover:border-indigo-300 transition flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">Dokumen RPS</span>
               <ArrowRight size={14} className="text-slate-400" />
             </Link>

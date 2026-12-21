@@ -828,7 +828,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                       {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
                     </Button>
                   </Link>
-                  <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                  <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
                     <Button size="sm" variant="outline">
                       Daftar RPS SIAKAD
                     </Button>
@@ -1474,7 +1474,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                     {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
                   </Button>
                 </Link>
-                <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
                   <Button type="button" size="sm" variant="outline">
                     Daftar RPS SIAKAD
                   </Button>

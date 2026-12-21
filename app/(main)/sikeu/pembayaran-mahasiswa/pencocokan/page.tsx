@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, CheckCircle2, Filter, ListChecks, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Filter, ListChecks, Plus, Search, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { formatDateTime, formatRupiah, getApiErrorMessage } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
+import apiClient from '@/lib/axios';
 import { sikeuService } from '@/services/sikeu.service';
-import type { AdminPaymentMatch } from '@/types/sikeu-payment-match.types';
+import type { AdminPaymentMatch, StudentPaymentMatchOptions } from '@/types/sikeu-payment-match.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -43,6 +44,17 @@ export default function PencocokanPembayaranPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [showReject, setShowReject] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const [showDirectModal, setShowDirectModal] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentResults, setStudentResults] = useState<Array<{ id: number; nim: string; nama_lengkap: string; angkatan?: number }>>([]);
+  const [searchingStudents, setSearchingStudents] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<{ id: number; nim: string; nama_lengkap: string } | null>(null);
+  const [studentOptions, setStudentOptions] = useState<StudentPaymentMatchOptions | null>(null);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [directTagihanId, setDirectTagihanId] = useState<string>('');
+  const [directPembayaranIds, setDirectPembayaranIds] = useState<number[]>([]);
+  const [directNote, setDirectNote] = useState('');
+  const [submittingDirect, setSubmittingDirect] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [draft, setDraft] = useState({ search: '', status: 'pending' });
   const [applied, setApplied] = useState({ search: '', status: 'pending' });
@@ -250,6 +262,14 @@ export default function PencocokanPembayaranPage() {
             </Button>
             <Button
               variant="outline"
+              icon={<Plus size={16} />}
+              onClick={() => router.push('/sikeu/pembayaran-mahasiswa/pencocokan/koreksi')}
+              className="font-bold min-h-[38px] text-xs"
+            >
+              Koreksi Langsung
+            </Button>
+            <Button
+              variant="outline"
               icon={<CheckCircle2 size={16} />}
               onClick={() => setConfirmApprove(true)}
               disabled={!selectedIds.length || processing}
@@ -398,6 +418,211 @@ export default function PencocokanPembayaranPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={showDirectModal}
+        onClose={() => !submittingDirect && setShowDirectModal(false)}
+        title="Koreksi Pencocokan Pembayaran Langsung"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                label="Filter Mahasiswa (NIM / Nama)"
+                placeholder="Ketik NIM atau nama mahasiswa..."
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  (async () => {
+                    if (!studentSearch.trim()) return;
+                    setSearchingStudents(true);
+                    try {
+                      const res = await apiClient.get('/v1/sikeu/mahasiswa/akses-pembayaran', {
+                        params: { search: studentSearch.trim(), per_page: 10 },
+                      });
+                      setStudentResults(res.data?.data ?? []);
+                    } catch (err) {
+                      toast.error(getApiErrorMessage(err));
+                    } finally {
+                      setSearchingStudents(false);
+                    }
+                  })();
+                }
+              }}
+            />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              icon={<Search size={16} />}
+              loading={searchingStudents}
+              className="h-[42px]"
+                onClick={async () => {
+                  if (!studentSearch.trim()) return;
+                  setSearchingStudents(true);
+                  try {
+                    const res = await apiClient.get('/v1/sikeu/mahasiswa/akses-pembayaran', {
+                      params: { search: studentSearch.trim(), per_page: 10 },
+                    });
+                    setStudentResults(res.data?.data ?? []);
+                  } catch (err) {
+                    toast.error(getApiErrorMessage(err));
+                  } finally {
+                    setSearchingStudents(false);
+                  }
+                }}
+              >
+                Cari
+              </Button>
+          </div>
+
+          {studentResults.length > 0 && !selectedStudent && (
+            <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+              {studentResults.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 flex justify-between items-center"
+                  onClick={async () => {
+                    setSelectedStudent(m);
+                    setLoadingOptions(true);
+                    try {
+                      const res = await sikeuService.getAdminPaymentMatchStudentOptions(m.id);
+                      setStudentOptions(res.data ?? null);
+                    } catch (err) {
+                      toast.error(getApiErrorMessage(err));
+                    } finally {
+                      setLoadingOptions(false);
+                    }
+                  }}
+                >
+                  <span className="font-semibold text-slate-800">{m.nama_lengkap}</span>
+                  <span className="text-slate-500">{m.nim}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {selectedStudent && (
+            <div className="rounded-lg bg-slate-50 p-3 text-xs flex justify-between items-center">
+              <div>
+                <p className="font-semibold text-slate-800">{selectedStudent.nama_lengkap}</p>
+                <p className="text-slate-500">NIM: {selectedStudent.nim}</p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSelectedStudent(null);
+                  setStudentOptions(null);
+                  setDirectTagihanId('');
+                  setDirectPembayaranIds([]);
+                }}
+              >
+                Ganti
+              </Button>
+            </div>
+          )}
+
+          {loadingOptions && <p className="text-xs text-slate-500">Memuat transaksi & tagihan mahasiswa...</p>}
+
+          {studentOptions && (
+            <>
+              <Select
+                label="Pilih Tagihan Tujuan *"
+                value={directTagihanId}
+                onChange={(e) => setDirectTagihanId(e.target.value)}
+                options={[
+                  { value: '', label: '-- Pilih Tagihan --' },
+                  ...(studentOptions.tagihan_tujuan ?? []).map((t: any) => ({
+                    value: String(t.id),
+                    label: `${t.nomor_tagihan ?? `Tagihan #${t.id}`} — Sisa ${formatRupiah(t.sisa_bayar ?? 0)}`,
+                  })),
+                ]}
+              />
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Pilih Transaksi Pembayaran ({directPembayaranIds.length} dipilih)
+                </label>
+                <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                  {(studentOptions.pembayaran ?? []).length === 0 ? (
+                    <p className="p-3 text-xs text-slate-500">Tidak ada transaksi pembayaran tersedia.</p>
+                  ) : (
+                    (studentOptions.pembayaran ?? []).map((p: any) => {
+                      const checked = directPembayaranIds.includes(p.id);
+                      return (
+                        <label key={p.id} className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                          <Checkbox
+                            checked={checked}
+                            onChange={() =>
+                              setDirectPembayaranIds((prev) =>
+                                prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                              )
+                            }
+                          />
+                          <div className="flex-1">
+                            <p className="font-semibold text-slate-800">
+                              {p.kode_transaksi ?? `TRX-${p.id}`} — {formatRupiah(p.jumlah_bayar ?? 0)}
+                            </p>
+                            <p className="text-slate-500">
+                              {p.channel_bayar ?? '-'} • {p.waktu_bayar ? formatDateTime(p.waktu_bayar) : '-'}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <Textarea
+                label="Catatan Koreksi (Opsional)"
+                rows={2}
+                placeholder="Keterangan koreksi langsung oleh admin..."
+                value={directNote}
+                onChange={(e) => setDirectNote(e.target.value)}
+              />
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowDirectModal(false)} disabled={submittingDirect}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              loading={submittingDirect}
+              disabled={!selectedStudent || !directTagihanId || directPembayaranIds.length === 0}
+              onClick={async () => {
+                if (!selectedStudent || !directTagihanId || directPembayaranIds.length === 0) return;
+                setSubmittingDirect(true);
+                try {
+                  await sikeuService.directReconcilePaymentMatch({
+                    mahasiswa_id: selectedStudent.id,
+                    tagihan_id: Number(directTagihanId),
+                    pembayaran_ids: directPembayaranIds,
+                    catatan_keputusan: directNote.trim() || undefined,
+                  });
+                  toast.success('Koreksi pencocokan pembayaran berhasil diterapkan.');
+                  setShowDirectModal(false);
+                  setLoading(true);
+                } catch (err) {
+                  toast.error(getApiErrorMessage(err));
+                } finally {
+                  setSubmittingDirect(false);
+                }
+              }}
+            >
+              Simpan Koreksi Langsung
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

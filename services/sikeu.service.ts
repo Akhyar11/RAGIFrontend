@@ -641,6 +641,30 @@ export const sikeuService = {
     return data;
   },
 
+  getAdminPaymentMatchStudentOptions: async (
+    mahasiswaId: number,
+    isCalon?: boolean
+  ): Promise<ApiResponse<StudentPaymentMatchOptions>> => {
+    const { data } = await apiClient.get<ApiResponse<StudentPaymentMatchOptions>>(
+      `/v1/sikeu/payment-matches/student-options/${mahasiswaId}`,
+      { params: isCalon ? { is_calon: 1 } : undefined }
+    );
+    return data;
+  },
+
+  directReconcilePaymentMatch: async (payload: {
+    mahasiswa_id: number;
+    tagihan_id: number;
+    pembayaran_ids: number[];
+    catatan_keputusan?: string;
+  }): Promise<ApiResponse<CreatedStudentPaymentMatch>> => {
+    const { data } = await apiClient.post<ApiResponse<CreatedStudentPaymentMatch>>(
+      '/v1/sikeu/payment-matches/direct',
+      payload
+    );
+    return data;
+  },
+
   getPaymentChannels: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/mahasiswa/payment-channels');
     return data;

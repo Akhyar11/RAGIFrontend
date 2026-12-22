@@ -11,7 +11,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
-import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { arsipService } from '@/services/arsip.service';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -63,15 +62,9 @@ export async function loadArsipPegawaiOptions(query: string) {
 }
 
 const disposisiSchema = z.object({
-  disposisi_pegawai_id: z
-    .number({ message: 'Silakan pilih 1 pegawai/dosen penerima disposisi.' })
-    .int()
-    .positive('Silakan pilih 1 pegawai/dosen penerima disposisi.'),
-  nama_acara: z.string().max(255, 'Nama acara maksimal 255 karakter.').optional(),
-  tanggal_acara: z.string().optional(),
-  jam_mulai_acara: z.string().optional(),
-  jam_selesai_acara: z.string().optional(),
-  lokasi_acara: z.string().max(255, 'Lokasi acara maksimal 255 karakter.').optional(),
+  disposisi_pegawai_ids: z
+    .array(z.number().int().positive())
+    .min(1, 'Silakan pilih minimal 1 dosen/pegawai penerima tugas.'),
   disposisi_catatan: z.string().max(2000, 'Catatan disposisi maksimal 2000 karakter.').optional(),
 });
 
@@ -99,59 +92,55 @@ export function DisposisiSuratMasukModal({
   } = useForm<DisposisiFormData>({
     resolver: zodResolver(disposisiSchema),
     defaultValues: {
-      disposisi_pegawai_id: undefined,
-      nama_acara: '',
-      tanggal_acara: '',
-      jam_mulai_acara: '',
-      jam_selesai_acara: '',
-      lokasi_acara: '',
+      disposisi_pegawai_ids: [],
       disposisi_catatan: '',
     },
   });
 
   useEffect(() => {
     if (isOpen && surat) {
+      const existingIds =
+        Array.isArray(surat.disposisi_pegawais) && surat.disposisi_pegawais.length > 0
+          ? surat.disposisi_pegawais.map((p) => Number(p.id))
+          : Array.isArray(surat.disposisi_pegawai_ids) && surat.disposisi_pegawai_ids.length > 0
+          ? surat.disposisi_pegawai_ids.map((id) => Number(id))
+          : surat.disposisi_pegawai_id
+          ? [Number(surat.disposisi_pegawai_id)]
+          : [];
+
       reset({
-        disposisi_pegawai_id: surat.disposisi_pegawai_id ? Number(surat.disposisi_pegawai_id) : undefined,
-        nama_acara: surat.nama_acara || surat.perihal || '',
-        tanggal_acara: surat.tanggal_acara ? surat.tanggal_acara.slice(0, 10) : '',
-        jam_mulai_acara: surat.jam_mulai_acara ? surat.jam_mulai_acara.slice(0, 5) : '',
-        jam_selesai_acara: surat.jam_selesai_acara ? surat.jam_selesai_acara.slice(0, 5) : '',
-        lokasi_acara: surat.lokasi_acara || '',
+        disposisi_pegawai_ids: existingIds,
         disposisi_catatan: surat.disposisi_catatan || '',
       });
     }
   }, [isOpen, surat, reset]);
 
-  const defaultPegawaiOption =
-    surat?.disposisi_pegawai && surat.disposisi_pegawai_id
-      ? [
-          {
-            value: surat.disposisi_pegawai.id,
-            label: `${surat.disposisi_pegawai.nama_lengkap}${
-              surat.disposisi_pegawai.nip
-                ? ` (NIP: ${surat.disposisi_pegawai.nip})`
-                : surat.disposisi_pegawai.nidn
-                ? ` (NIDN: ${surat.disposisi_pegawai.nidn})`
-                : ''
-            }`,
-          },
-        ]
+  const existingPegawais =
+    surat?.disposisi_pegawais && surat.disposisi_pegawais.length > 0
+      ? surat.disposisi_pegawais
+      : surat?.disposisi_pegawai
+      ? [surat.disposisi_pegawai]
+      : [];
+
+  const defaultPegawaiOptions =
+    existingPegawais.length > 0
+      ? existingPegawais.map((p) => ({
+          value: p.id,
+          label: `${p.nama_lengkap}${
+            p.nip ? ` (NIP: ${p.nip})` : p.nidn ? ` (NIDN: ${p.nidn})` : ''
+          }${p.unit_kerja?.nama ? ` • ${p.unit_kerja.nama}` : ''}`,
+        }))
       : true;
 
   const onSubmit = async (formData: DisposisiFormData) => {
     if (!surat) return;
     try {
       await arsipService.assignDisposisiSuratMasuk(surat.id, {
-        disposisi_pegawai_id: formData.disposisi_pegawai_id,
+        disposisi_pegawai_ids: formData.disposisi_pegawai_ids,
+        disposisi_pegawai_id: formData.disposisi_pegawai_ids[0],
         disposisi_catatan: formData.disposisi_catatan || null,
-        nama_acara: formData.nama_acara || null,
-        tanggal_acara: formData.tanggal_acara || null,
-        jam_mulai_acara: formData.jam_mulai_acara || null,
-        jam_selesai_acara: formData.jam_selesai_acara || null,
-        lokasi_acara: formData.lokasi_acara || null,
       });
-      toast.success('Disposisi surat masuk berhasil dikirim ke pegawai bersangkutan.');
+      toast.success('Disposisi surat masuk berhasil dikirim ke Admin Arsip dan pegawai bersangkutan.');
       onClose();
       onSuccess();
     } catch (err: unknown) {
@@ -159,11 +148,15 @@ export function DisposisiSuratMasukModal({
     }
   };
 
+  const hasExistingDisposisi =
+    Boolean(surat?.disposisi_pegawai_id) ||
+    (Array.isArray(surat?.disposisi_pegawai_ids) && surat.disposisi_pegawai_ids.length > 0);
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={surat?.disposisi_pegawai_id ? 'Ubah Disposisi / Penunjukan Pegawai' : 'Tunjuk Pegawai Disposisi Surat Masuk'}
+      title={hasExistingDisposisi ? 'Ubah Disposisi / Penunjukan Pegawai' : 'Tunjuk Pegawai Disposisi Surat Masuk'}
       size="md"
     >
       <div className="flex flex-col gap-4">
@@ -182,57 +175,29 @@ export function DisposisiSuratMasukModal({
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <Controller
-            name="disposisi_pegawai_id"
+            name="disposisi_pegawai_ids"
             control={control}
             render={({ field }) => (
               <AsyncSelect
-                label="Tunjuk 1 Pegawai / Dosen Penerima Tugas *"
-                placeholder="Cari nama pegawai, NIP, atau NIDN..."
+                label="Dosen / Pegawai Penerima Tugas *"
+                placeholder="Cari dan pilih 1 atau lebih nama dosen/pegawai, NIP, atau NIDN..."
                 loadOptions={loadArsipPegawaiOptions}
-                defaultOptions={defaultPegawaiOption}
-                value={field.value ? Number(field.value) : ''}
-                onChange={(opt: { value?: string | number } | null) =>
-                  field.onChange(opt?.value ? Number(opt.value) : (undefined as unknown as number))
+                defaultOptions={defaultPegawaiOptions}
+                value={field.value || []}
+                onChange={(choices: { value?: string | number }[] | null) =>
+                  field.onChange(
+                    (choices ?? [])
+                      .map((opt) => Number(opt?.value))
+                      .filter((val) => !Number.isNaN(val) && val > 0)
+                  )
                 }
-                error={errors.disposisi_pegawai_id?.message}
+                isMulti
+                isClearable
+                error={errors.disposisi_pegawai_ids?.message}
+                hint="Anda dapat memilih lebih dari 1 dosen atau pegawai sekaligus."
                 required
               />
             )}
-          />
-
-          <Input
-            label="Nama Kegiatan / Acara"
-            placeholder="Contoh: Rapat Koordinasi LLDIKTI Wilayah VI"
-            {...register('nama_acara')}
-            error={errors.nama_acara?.message}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Input
-              type="date"
-              label="Tanggal Acara"
-              {...register('tanggal_acara')}
-              error={errors.tanggal_acara?.message}
-            />
-            <Input
-              type="time"
-              label="Jam Mulai"
-              {...register('jam_mulai_acara')}
-              error={errors.jam_mulai_acara?.message}
-            />
-            <Input
-              type="time"
-              label="Jam Selesai"
-              {...register('jam_selesai_acara')}
-              error={errors.jam_selesai_acara?.message}
-            />
-          </div>
-
-          <Input
-            label="Lokasi Acara"
-            placeholder="Contoh: Aula Gedung A / Hotel ..."
-            {...register('lokasi_acara')}
-            error={errors.lokasi_acara?.message}
           />
 
           <Textarea

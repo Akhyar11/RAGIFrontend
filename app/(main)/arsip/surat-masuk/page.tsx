@@ -245,27 +245,41 @@ export default function ArsipSuratMasukListPage() {
     {
       key: 'disposisi_pegawai',
       label: 'DISPOSISI PEGAWAI',
-      render: (row: SuratMasuk) => (
-        <div className="flex flex-col max-w-xs">
-          {row.disposisi_pegawai ? (
-            <>
-              <span className="text-xs font-semibold text-slate-800 truncate">
-                {row.disposisi_pegawai.nama_lengkap}
-              </span>
-              <span className="text-2xs text-slate-400 truncate">
-                {row.disposisi_catatan || row.disposisi_pegawai.unit_kerja?.nama || 'Ditunjuk menerima disposisi'}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-xs text-slate-400 italic">Menunggu Disposisi</span>
-              <span className="text-2xs text-slate-400">
-                {canDisposisi ? 'Klik aksi untuk disposisi pegawai' : 'Menunggu penunjukan oleh Pimpinan'}
-              </span>
-            </>
-          )}
-        </div>
-      ),
+      render: (row: SuratMasuk) => {
+        const recipients =
+          row.disposisi_pegawais && row.disposisi_pegawais.length > 0
+            ? row.disposisi_pegawais
+            : row.disposisi_pegawai
+            ? [row.disposisi_pegawai]
+            : [];
+        const namesSummary = recipients.map((p) => p.nama_lengkap).join(', ');
+        return (
+          <div className="flex flex-col max-w-xs">
+            {recipients.length > 0 ? (
+              <>
+                <span className="text-xs font-semibold text-slate-800 truncate" title={namesSummary}>
+                  {recipients.length > 1
+                    ? `${recipients[0].nama_lengkap} (+${recipients.length - 1} lainnya)`
+                    : recipients[0].nama_lengkap}
+                </span>
+                <span className="text-2xs text-slate-400 truncate" title={row.disposisi_catatan || namesSummary}>
+                  {row.disposisi_catatan ||
+                    (recipients.length > 1
+                      ? `${recipients.length} pegawai ditugaskan`
+                      : recipients[0].unit_kerja?.nama || 'Ditunjuk menerima disposisi')}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-slate-400 italic">Menunggu Disposisi</span>
+                <span className="text-2xs text-slate-400">
+                  {canDisposisi ? 'Klik aksi untuk disposisi pegawai' : 'Menunggu penunjukan oleh Pimpinan'}
+                </span>
+              </>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'status_disposisi',
@@ -304,7 +318,10 @@ export default function ArsipSuratMasukListPage() {
               ...(canDisposisi
                 ? [
                     {
-                      label: row.disposisi_pegawai_id ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi',
+                      label:
+                        row.disposisi_pegawai_id || (row.disposisi_pegawai_ids?.length ?? 0) > 0
+                          ? 'Ubah Disposisi Pegawai'
+                          : 'Tunjuk Pegawai Disposisi',
                       icon: <UserCheck size={14} className="text-[var(--module-primary)]" />,
                       onClick: () => setDisposisiModal({ isOpen: true, surat: row }),
                     },

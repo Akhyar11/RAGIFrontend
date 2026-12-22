@@ -313,6 +313,22 @@ export interface SuratMasukPegawaiOption {
   jabatan?: string;
 }
 
+export interface SuratMasukPegawai {
+  id: number;
+  nama_lengkap: string;
+  nip?: string | null;
+  nidn?: string | null;
+  email?: string | null;
+  unit_kerja?: {
+    id: number;
+    nama: string;
+  } | null;
+  jabatan?: {
+    id: number;
+    nama: string;
+  } | null;
+}
+
 export interface SuratMasuk {
   id: number;
   nomor_agenda: string;
@@ -332,6 +348,7 @@ export interface SuratMasuk {
   file_surat_url?: string | null;
   has_file?: boolean;
   disposisi_pegawai_id?: number | null;
+  disposisi_pegawai_ids?: number[];
   disposisi_by?: number | null;
   disposisi_at?: string | null;
   disposisi_catatan?: string | null;
@@ -342,21 +359,8 @@ export interface SuratMasuk {
   created_by: number;
   created_at: string;
   updated_at?: string;
-  disposisi_pegawai?: {
-    id: number;
-    nama_lengkap: string;
-    nip?: string | null;
-    nidn?: string | null;
-    email?: string | null;
-    unit_kerja?: {
-      id: number;
-      nama: string;
-    } | null;
-    jabatan?: {
-      id: number;
-      nama: string;
-    } | null;
-  } | null;
+  disposisi_pegawai?: SuratMasukPegawai | null;
+  disposisi_pegawais?: SuratMasukPegawai[];
   disposisi_by_user?: {
     id: number;
     name: string;
@@ -393,13 +397,9 @@ export interface SuratMasukPayload {
 }
 
 export interface DisposisiSuratMasukPayload {
-  disposisi_pegawai_id: number;
+  disposisi_pegawai_ids: number[];
+  disposisi_pegawai_id?: number;
   disposisi_catatan?: string | null;
-  nama_acara?: string | null;
-  tanggal_acara?: string | null;
-  jam_mulai_acara?: string | null;
-  jam_selesai_acara?: string | null;
-  lokasi_acara?: string | null;
 }
 
 export interface TindakLanjutSuratMasukPayload {

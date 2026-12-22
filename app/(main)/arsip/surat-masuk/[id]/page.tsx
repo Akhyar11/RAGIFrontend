@@ -105,6 +105,13 @@ export default function DetailSuratMasukPage() {
     );
   }
 
+  const recipients =
+    surat.disposisi_pegawais && surat.disposisi_pegawais.length > 0
+      ? surat.disposisi_pegawais
+      : surat.disposisi_pegawai
+      ? [surat.disposisi_pegawai]
+      : [];
+
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
@@ -179,7 +186,7 @@ export default function DetailSuratMasukPage() {
               onClick={() => setDisposisiOpen(true)}
               className="bg-[var(--module-primary)] hover:opacity-90 text-white"
             >
-              {surat.disposisi_pegawai_id ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi'}
+              {recipients.length > 0 ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi'}
             </Button>
           )}
         </div>
@@ -245,22 +252,28 @@ export default function DetailSuratMasukPage() {
             Disposisi & Tindak Lanjut Pegawai
           </h3>
 
-          {surat.disposisi_pegawai ? (
+          {recipients.length > 0 ? (
             <div className="space-y-4 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
                 <span className="text-2xs uppercase text-slate-400 font-semibold block">
-                  Pegawai / Dosen Ditunjuk
+                  Pegawai / Dosen Ditunjuk ({recipients.length})
                 </span>
-                <p className="font-bold text-slate-900">{surat.disposisi_pegawai.nama_lengkap}</p>
-                <p className="text-2xs text-slate-500 font-mono">
-                  {surat.disposisi_pegawai.nip ? `NIP: ${surat.disposisi_pegawai.nip}` : ''}
-                  {surat.disposisi_pegawai.nidn ? ` • NIDN: ${surat.disposisi_pegawai.nidn}` : ''}
-                </p>
-                {surat.disposisi_pegawai.unit_kerja?.nama && (
-                  <p className="text-2xs text-slate-500">
-                    Unit Kerja: {surat.disposisi_pegawai.unit_kerja.nama}
-                  </p>
-                )}
+                <div className="space-y-2 divide-y divide-slate-200/70">
+                  {recipients.map((pegawai) => (
+                    <div key={pegawai.id} className="pt-2 first:pt-0">
+                      <p className="font-bold text-slate-900">{pegawai.nama_lengkap}</p>
+                      <p className="text-2xs text-slate-500 font-mono">
+                        {pegawai.nip ? `NIP: ${pegawai.nip}` : ''}
+                        {pegawai.nidn ? ` • NIDN: ${pegawai.nidn}` : ''}
+                      </p>
+                      {pegawai.unit_kerja?.nama && (
+                        <p className="text-2xs text-slate-500">
+                          Unit Kerja: {pegawai.unit_kerja.nama}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div>

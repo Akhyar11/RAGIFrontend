@@ -38,6 +38,7 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { simpegService } from '@/services/simpeg.service';
+import NotFoundPage from '@/app/not-found';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate, formatJamMasukWIB, formatJamPulangWIB, formatJamWIB, getApiErrorMessage } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api.types';
@@ -179,8 +180,9 @@ const toStartEndOfMonth = (month: number, year: number) => {
 
 export default function PresensiPage() {
   const router = useRouter();
-  const { user, hasPermission, isAdmin } = useAuth();
+  const { hasPermission, isAdmin } = useAuth();
   const canManage = isAdmin || hasPermission('simpeg.presensi.manage');
+  const canRead = canManage || hasPermission('simpeg.presensi.read');
 
   // Active View Tab: 'realtime' | 'bundle' | 'sp_monitoring'
   const [activeTab, setActiveTab] = useState<'realtime' | 'bundle' | 'sp_monitoring' | 'riwayat'>('realtime');
@@ -438,6 +440,7 @@ export default function PresensiPage() {
   };
 
   useEffect(() => {
+    if (!canRead) return;
     if (activeTab === 'realtime') {
       fetchLogPresensi();
     } else if (activeTab === 'bundle') {
@@ -448,7 +451,7 @@ export default function PresensiPage() {
       fetchRiwayat();
       fetchRecap();
     }
-  }, [activeTab, fetchLogPresensi, fetchBundleList, fetchSpMonitoring, fetchRiwayat, fetchRecap]);
+  }, [canRead, activeTab, fetchLogPresensi, fetchBundleList, fetchSpMonitoring, fetchRiwayat, fetchRecap]);
 
   const loadPegawaiOptions = useCallback(async (inputValue: string) => {
     try {
@@ -1168,6 +1171,10 @@ export default function PresensiPage() {
 
     return cols;
   }, [spSelectedYear, formSpFilter]);
+
+  if (!canRead) {
+    return <NotFoundPage />;
+  }
 
   return (
     <div className="animate-fade-in space-y-6">

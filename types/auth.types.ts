@@ -32,6 +32,7 @@ export interface User {
     nuptk?: string | null;
     nik?: string | null;
     nama_lengkap: string;
+    status_kepegawaian?: string | null;
     telepon?: string | null;
     unit_kerja?: { id: number; nama: string };
   } | null;

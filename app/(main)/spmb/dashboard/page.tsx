@@ -303,10 +303,12 @@ export default function SPMBDashboardPage() {
   return (
     <div className="spmb-app-page animate-fade-in" style={dynamicStyles}>
       {/* ── Page Header ────────────────────────────────────────────── */}
-      <PageHeader
-        title="Portal Pendaftaran SPMB"
-        description="Pantau status pendaftaran, progress kelengkapan berkas, dan tahapan penerimaan Anda"
-      />
+      <div className="hidden md:block">
+        <PageHeader
+          title="Portal Pendaftaran SPMB"
+          description="Pantau status pendaftaran, progress kelengkapan berkas, dan tahapan penerimaan Anda"
+        />
+      </div>
 
       {/* ── Welcome & Status Hero Card ─────────────────────────────── */}
       <div className={`spmb-hero-card spmb-hero-${statusConfig.variant}`}>
@@ -599,9 +601,9 @@ export default function SPMBDashboardPage() {
                     return (
                       <div
                         key={masterItem.key}
-                        className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 transition-colors"
+                        className="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 hover:bg-slate-50/60 transition-colors"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div
                             className={`p-2 rounded-lg shrink-0 ${
                               uploaded?.is_verified
@@ -833,7 +835,7 @@ function SPMBAdminDashboardView({
       />
 
       {/* ── 2. Executive Hero Banner (Dynamic Primary) ── */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary-700 via-primary-600 to-primary-800 text-white p-6 sm:p-8 md:p-10 border border-primary-600 shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary-700 via-primary-600 to-primary-800 text-white p-4 sm:p-6 border border-primary-600 shadow-xl">
         {/* Glow Effects */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary-400/20 rounded-full blur-3xl pointer-events-none -z-0" />
         <div className="absolute -bottom-10 -left-10 w-72 h-72 bg-primary-500/20 rounded-full blur-2xl pointer-events-none -z-0" />
@@ -867,9 +869,9 @@ function SPMBAdminDashboardView({
       </div>
 
       {/* ── 3. KPI Statistics Grid ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         {/* KPI Card 1 */}
-        <div className="card p-5 hover:shadow-md transition-shadow">
+        <div className="card p-3 sm:p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Calon Pendaftar</span>
             <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
@@ -885,7 +887,7 @@ function SPMBAdminDashboardView({
         </div>
 
         {/* KPI Card 2 */}
-        <div className="card p-5 hover:shadow-md transition-shadow">
+        <div className="card p-3 sm:p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Formulir Lunas</span>
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -901,7 +903,7 @@ function SPMBAdminDashboardView({
         </div>
 
         {/* KPI Card 3 */}
-        <div className="card p-5 hover:shadow-md transition-shadow">
+        <div className="card p-3 sm:p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Lulus Berkas</span>
             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -917,7 +919,7 @@ function SPMBAdminDashboardView({
         </div>
 
         {/* KPI Card 4 */}
-        <div className="card p-5 hover:shadow-md transition-shadow">
+        <div className="card p-3 sm:p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Gelombang Aktif</span>
             <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">

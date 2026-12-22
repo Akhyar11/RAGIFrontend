@@ -185,8 +185,9 @@ export default function SiakadDashboardPage() {
     const isTransfer = mhs?.jenis_pendaftaran === 'Peserta Didik Pindahan' || Boolean(mhs?.konversi_transfer);
 
     return (
-      <div className="space-y-6 animate-fade-in">
-        <PageHeader
+      <div className="space-y-4 md:space-y-6 animate-fade-in">
+        <div className="hidden md:block">
+          <PageHeader
           title="Dashboard Akademik Mahasiswa"
           description="Ringkasan profil akademik, status KRS semester aktif, jadwal kuliah, dan capaian OBE."
           breadcrumbs={[
@@ -195,9 +196,10 @@ export default function SiakadDashboardPage() {
             { label: 'Portal Mahasiswa' },
           ]}
         />
+        </div>
 
         {/* Profil Mahasiswa Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-md">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-4 md:p-6 text-white shadow-md">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <div className="flex items-center gap-2 flex-wrap">
@@ -228,7 +230,7 @@ export default function SiakadDashboardPage() {
             </div>
 
             {/* Quick SKS & SPP Card */}
-            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/10 shrink-0">
+            <div className="flex items-center justify-between md:justify-start gap-2 md:gap-4 bg-white/10 backdrop-blur-md p-3 md:p-4 rounded-xl border border-white/10 shrink-0">
               <div className="text-center px-1">
                 <span className="text-2xs text-slate-300 block font-semibold">SKS Diambil</span>
                 <span className="text-2xl font-black text-white font-mono">{krs?.total_sks_diambil || 0}</span>
@@ -267,8 +269,8 @@ export default function SiakadDashboardPage() {
           const ipsNum = parseFloat(akademik.ips) || 0;
 
           return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="card p-5 flex flex-col justify-between gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+              <div className="card p-3 md:p-5 flex flex-col justify-between gap-2 md:gap-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     Indeks Prestasi Semester (IPS)
@@ -278,7 +280,7 @@ export default function SiakadDashboardPage() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="text-2xl font-bold text-slate-900 font-mono">{akademik.ips}</div>
+                  <div className="text-lg md:text-2xl font-bold text-slate-900 font-mono">{akademik.ips}</div>
                   <div className="text-xs text-emerald-600 font-bold flex items-center gap-1">
                     {ipsNum > 0 ? (
                       <>
@@ -291,7 +293,7 @@ export default function SiakadDashboardPage() {
                 </div>
               </div>
 
-              <div className="card p-5 flex flex-col justify-between gap-3">
+              <div className="card p-3 md:p-5 flex flex-col justify-between gap-2 md:gap-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     IPK Kumulatif
@@ -301,14 +303,14 @@ export default function SiakadDashboardPage() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="text-2xl font-bold text-slate-900 font-mono">{akademik.ipk}</div>
+                  <div className="text-lg md:text-2xl font-bold text-slate-900 font-mono">{akademik.ipk}</div>
                   <div className="text-xs text-slate-500 font-medium">
                     {ipkNum > 0 ? 'Skala 4.00 (SN-DIKTI)' : 'Mahasiswa Baru (Semester 1)'}
                   </div>
                 </div>
               </div>
 
-              <div className="card p-5 flex flex-col justify-between gap-3">
+              <div className="card p-3 md:p-5 flex flex-col justify-between gap-2 md:gap-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     Beban SKS Semester
@@ -318,12 +320,12 @@ export default function SiakadDashboardPage() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="text-2xl font-bold text-slate-900 font-mono">{krs?.total_sks_diambil || 0} SKS</div>
+                  <div className="text-lg md:text-2xl font-bold text-slate-900 font-mono">{krs?.total_sks_diambil || 0} SKS</div>
                   <div className="text-xs text-slate-500 font-medium">Maksimal Beban: {studentData?.max_sks ?? '-'} SKS</div>
                 </div>
               </div>
 
-              <div className="card p-5 flex flex-col justify-between gap-3">
+              <div className="card p-3 md:p-5 flex flex-col justify-between gap-2 md:gap-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     Total SKS Lulus
@@ -333,7 +335,7 @@ export default function SiakadDashboardPage() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="text-2xl font-bold text-slate-900 font-mono">{akademik.total_sks_lulus || 0} SKS</div>
+                  <div className="text-lg md:text-2xl font-bold text-slate-900 font-mono">{akademik.total_sks_lulus || 0} SKS</div>
                   <div className="text-xs text-emerald-600 font-semibold">
                     {isTransfer ? 'Termasuk SKS Penyetaraan' : (studentData?.target_sks_lulus ? `Target: ${studentData.target_sks_lulus} SKS Kelulusan` : 'Target SKS belum ditetapkan')}
                   </div>
@@ -356,7 +358,7 @@ export default function SiakadDashboardPage() {
           const targetSks = Number(studentData?.target_sks_lulus) || 0;
           return (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="card p-5 space-y-3">
+              <div className="card p-4 md:p-5 space-y-3">
                 <h4 className="text-sm font-extrabold text-slate-900">Progres SKS Kelulusan</h4>
                 <Donut
                   segments={[
@@ -367,7 +369,7 @@ export default function SiakadDashboardPage() {
                   centerBottom={targetSks > 0 ? `/ ${targetSks} SKS` : 'SKS'}
                 />
               </div>
-              <div className="card p-5 space-y-4">
+              <div className="card p-4 md:p-5 space-y-4">
                 <h4 className="text-sm font-extrabold text-slate-900">Skala Prestasi (maks 4.00)</h4>
                 <HBar label="IPS Semester Berjalan" value={ipsNum} max={4} color="var(--module-primary)" hint="/ 4.00" />
                 <HBar label="IPK Kumulatif" value={ipkNum} max={4} color="#10b981" hint="/ 4.00" />
@@ -419,7 +421,7 @@ export default function SiakadDashboardPage() {
         </div>
 
         {/* Jadwal Kuliah Terdaftar di KRS */}
-        <div className="card p-6 space-y-4">
+        <div className="card p-4 md:p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">Jadwal Perkuliahan Terdaftar</h3>
@@ -432,7 +434,34 @@ export default function SiakadDashboardPage() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="md:hidden flex flex-col gap-2">
+            {!krs?.krs_details?.length ? (
+              <p className="py-6 text-center text-xs text-slate-400">Belum ada mata kuliah yang diambil di KRS semester ini</p>
+            ) : (
+              krs.krs_details.map((detail: any) => (
+                <div key={detail.id} className="rounded-xl border border-slate-200 p-3 flex flex-col gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">{detail.kelas?.mata_kuliah?.nama}</p>
+                    <p className="text-2xs text-slate-400 font-mono">
+                      {detail.kelas?.mata_kuliah?.kode_mk} • {detail.kelas?.mata_kuliah?.total_sks} SKS
+                    </p>
+                  </div>
+                  <p className="text-xs font-bold text-slate-800 capitalize flex items-center gap-2">
+                    <Clock size={12} className="text-primary-600 shrink-0" />
+                    {detail.kelas?.hari}, {detail.kelas?.jam_mulai?.slice(0, 5)} - {detail.kelas?.jam_selesai?.slice(0, 5)}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 text-2xs text-slate-600">
+                    <Badge variant="blue" className="inline-flex items-center gap-1 shrink-0">
+                      <MapPin size={10} /> {detail.kelas?.ruangan?.nama || '-'}
+                    </Badge>
+                    <span className="truncate">{detail.kelas?.dosen_pengampu?.[0]?.dosen?.nama_lengkap || '-'}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-bold border-y border-slate-200">
                 <tr>
@@ -488,8 +517,9 @@ export default function SiakadDashboardPage() {
     const semesterAktif = dosenSummary?.tahun_akademik_aktif?.nama || activeSemesterName;
 
     return (
-      <div className="space-y-6 animate-fade-in">
-        <PageHeader
+      <div className="space-y-4 md:space-y-6 animate-fade-in">
+        <div className="hidden md:block">
+          <PageHeader
           title="Dashboard Akademik Dosen"
           description="Ringkasan kelas yang diampu, mahasiswa bimbingan akademik, dan akses cepat perkuliahan."
           breadcrumbs={[
@@ -498,8 +528,9 @@ export default function SiakadDashboardPage() {
             { label: 'Portal Dosen' },
           ]}
         />
+        </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-md">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-4 md:p-6 text-white shadow-md">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
@@ -523,11 +554,11 @@ export default function SiakadDashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="card p-5 flex items-center justify-between">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+          <div className="card p-3 md:p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Kelas Diampu</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+              <p className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
                 {loading ? '-' : dosenSummary?.total_kelas_diampu ?? 0}
               </p>
               <p className="text-2xs text-slate-400 mt-1">Semester {semesterAktif}</p>
@@ -537,10 +568,10 @@ export default function SiakadDashboardPage() {
             </div>
           </div>
 
-          <div className="card p-5 flex items-center justify-between">
+          <div className="card p-3 md:p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Mahasiswa Kelas</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+              <p className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
                 {loading ? '-' : dosenSummary?.total_mahasiswa_kelas ?? 0}
               </p>
               <p className="text-2xs text-slate-400 mt-1">Peserta KRS aktif</p>
@@ -550,10 +581,10 @@ export default function SiakadDashboardPage() {
             </div>
           </div>
 
-          <div className="card p-5 flex items-center justify-between">
+          <div className="card p-3 md:p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Bimbingan PA</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+              <p className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
                 {loading ? '-' : dosenSummary?.total_mahasiswa_wali ?? 0}
               </p>
               <p className="text-2xs text-slate-400 mt-1">Mahasiswa perwalian</p>
@@ -563,10 +594,10 @@ export default function SiakadDashboardPage() {
             </div>
           </div>
 
-          <div className="card p-5 flex items-center justify-between">
+          <div className="card p-3 md:p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Pertemuan</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+              <p className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
                 {loading ? '-' : dosenSummary?.total_pertemuan_terlaksana ?? 0}
               </p>
               <p className="text-2xs text-slate-400 mt-1">Berjalan / selesai</p>
@@ -605,7 +636,7 @@ export default function SiakadDashboardPage() {
           )}
         </div>
 
-        <div className="card p-5 space-y-4">
+        <div className="card p-4 md:p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Kelas yang Diampu Semester Ini</h3>
@@ -772,8 +803,9 @@ export default function SiakadDashboardPage() {
   );
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader
+    <div className="space-y-4 md:space-y-6 animate-fade-in">
+      <div className="hidden md:block">
+        <PageHeader
         title="Sistem Informasi Akademik (SIAKAD)"
         description="Pusat operasional akademik, kurikulum OBE, perkuliahan terpadu, dan integrasi Neo Feeder PDDIKTI."
         breadcrumbs={[
@@ -790,11 +822,20 @@ export default function SiakadDashboardPage() {
           </div>
         }
       />
+      </div>
+
+      <div className="md:hidden">
+        <Link href="/siakad/civitas/mahasiswa">
+          <Button variant="primary" full icon={<GraduationCap size={15} />} className="font-bold shadow-xs">
+            Kelola Mahasiswa
+          </Button>
+        </Link>
+      </div>
 
       {/* Stats Cards Grid (Matching SSO Dashboard) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         {stats.map((stat, idx) => (
-          <div key={idx} className="card p-5 flex flex-col justify-between gap-3">
+          <div key={idx} className="card p-3 md:p-5 flex flex-col justify-between gap-2 md:gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 {stat.title}
@@ -804,7 +845,7 @@ export default function SiakadDashboardPage() {
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-2xl font-bold text-slate-900 font-mono">
+              <div className="text-lg md:text-2xl font-bold text-slate-900 font-mono">
                 {loading ? '...' : stat.value}
               </div>
               <div className="text-xs text-slate-500 font-medium">{stat.desc}</div>
@@ -831,7 +872,7 @@ export default function SiakadDashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Ketercapaian CPL per ranah */}
-          <div className="card p-5 space-y-4">
+          <div className="card p-4 md:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <TrendingUp size={16} className="text-primary-600" />
@@ -861,7 +902,7 @@ export default function SiakadDashboardPage() {
           </div>
 
           {/* Kesiapan penilaian MK */}
-          <div className="card p-5 space-y-4">
+          <div className="card p-4 md:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-extrabold text-slate-900">Kesiapan Penilaian MK</h4>
               <Link href="/siakad/obe" className="text-2xs font-bold text-primary-600 hover:underline">
@@ -885,7 +926,7 @@ export default function SiakadDashboardPage() {
           </div>
 
           {/* Ketertiban dosen input nilai */}
-          <div className="card p-5 space-y-4">
+          <div className="card p-4 md:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-extrabold text-slate-900">Ketertiban Input Nilai Dosen</h4>
               <Link href="/siakad/obe/kepatuhan" className="text-2xs font-bold text-primary-600 hover:underline">
@@ -909,7 +950,7 @@ export default function SiakadDashboardPage() {
           </div>
 
           {/* Kelengkapan RPS */}
-          <div className="card p-5 space-y-4">
+          <div className="card p-4 md:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-extrabold text-slate-900">Kelengkapan Dokumen RPS</h4>
               <Link href="/siakad/obe/rps" className="text-2xs font-bold text-primary-600 hover:underline">
@@ -944,15 +985,15 @@ export default function SiakadDashboardPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4">
           {visibleNavs.map((nav, idx) => (
             <Link
               key={idx}
               href={nav.href}
-              className="card p-5 hover:border-primary-300 hover:shadow-md transition flex flex-col justify-between group"
+              className="card p-3 md:p-5 hover:border-primary-300 hover:shadow-md transition flex flex-col justify-between group"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
+              <div className="flex md:block items-center gap-3 md:space-y-3">
+                <div className="flex items-center justify-between shrink-0">
                   <div className="w-10 h-10 rounded-xl bg-slate-50 group-hover:bg-primary-50 transition flex items-center justify-center">
                     {nav.icon}
                   </div>
@@ -966,11 +1007,11 @@ export default function SiakadDashboardPage() {
                   <p className="font-bold text-slate-900 text-sm group-hover:text-primary-700 transition">
                     {nav.title}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">{nav.desc}</p>
+                  <p className="hidden md:block text-xs text-slate-500 mt-1 leading-relaxed">{nav.desc}</p>
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end text-xs font-bold text-primary-600 group-hover:translate-x-1 transition-transform">
+              <div className="hidden md:flex mt-4 pt-3 border-t border-slate-100 items-center justify-end text-xs font-bold text-primary-600 group-hover:translate-x-1 transition-transform">
                 <span>Buka Modul</span>
                 <ArrowRight size={14} className="ml-1" />
               </div>

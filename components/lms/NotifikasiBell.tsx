@@ -77,7 +77,11 @@ export default function NotifikasiBell() {
     const rect = triggerRef.current.getBoundingClientRect();
     setCoords({
       top: rect.bottom + 8,
-      right: Math.max(8, window.innerWidth - rect.right),
+      // Jaga agar panel (lebar maks. 340px) tidak keluar dari tepi kiri layar di mobile.
+      right: Math.min(
+        Math.max(8, window.innerWidth - rect.right),
+        Math.max(8, window.innerWidth - Math.min(340, window.innerWidth - 16) - 8),
+      ),
     });
   }, []);
 

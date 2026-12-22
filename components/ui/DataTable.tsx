@@ -22,6 +22,7 @@ interface DataTableProps<T> {
   meta?: PaginationMeta;
   onPageChange?: (page: number) => void;
   onLimitChange?: (limit: number) => void;
+  limitOptions?: number[];
   emptyMessage?: React.ReactNode;
   rowClassName?: (row: T, index: number) => string;
   renderExpandedRow?: (row: T, index: number) => React.ReactNode;
@@ -43,6 +44,7 @@ export function DataTable<T extends object>({
   meta,
   onPageChange,
   onLimitChange,
+  limitOptions = [10, 15, 25, 50, 100],
   emptyMessage = 'Data tidak ditemukan.',
   rowClassName,
   renderExpandedRow,
@@ -257,15 +259,12 @@ export function DataTable<T extends object>({
               <span>Tampilkan:</span>
               <div style={{ width: '80px' }}>
                 <Select 
-                  value={(meta.per_page ?? 10).toString()}
+                  value={(meta.per_page ?? limitOptions[0] ?? 10).toString()}
                   onChange={(val) => onLimitChange?.(Number(val))}
-                  options={[
-                    { value: '10', label: '10' },
-                    { value: '15', label: '15' },
-                    { value: '25', label: '25' },
-                    { value: '50', label: '50' },
-                    { value: '100', label: '100' },
-                  ]}
+                  options={limitOptions.map((opt) => ({
+                    value: String(opt),
+                    label: String(opt),
+                  }))}
                 />
               </div>
             </div>

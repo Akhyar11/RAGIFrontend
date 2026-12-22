@@ -65,7 +65,7 @@ export default function PegawaiPage() {
 
   // Server-side Pagination & Meta State
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
+  const [limit, setLimit] = useState(5);
   const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
 
   // Filter & Sorting Drawer State
@@ -598,6 +598,7 @@ export default function PegawaiPage() {
           setLimit(newLimit);
           setPage(1);
         }}
+        limitOptions={[5, 10, 15, 25, 50, 100]}
         emptyMessage={
           <div className="p-8 text-center text-slate-400">
             <Users size={48} className="mx-auto mb-4 opacity-40" />

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { PenandatanganPegawaiSelect } from '@/components/spmb/PenandatanganPegawaiSelect';
+import { SignaturePad } from '@/components/ui/SignaturePad';
 import { Textarea } from '@/components/ui/Textarea';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -39,6 +40,7 @@ const schema = z.object({
   petunjuk_daftar_ulang: z.string().optional().nullable(),
   kota_penetapan: z.string().optional().nullable(),
   penandatangan_pegawai_id: z.string().optional().nullable(),
+  tanda_tangan_gambar: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
   if (!values.is_active || !values.tampilkan_nomor_sk) return;
@@ -171,6 +173,7 @@ export default function CreateTemplateSuratPage() {
         '1. Calon mahasiswa yang dinyatakan lulus wajib melakukan Daftar Ulang melalui portal resmi SPMB pada menu Daftar Ulang.\n2. Selesaikan pembayaran biaya registrasi/UKT menggunakan nomor Virtual Account resmi yang tertera pada invoice tagihan Anda sebelum batas waktu yang ditentukan.\n3. Setelah pembayaran daftar ulang terkonfirmasi lunas, sistem akan menerbitkan Nomor Induk Mahasiswa (NIM) resmi dan akun akademik mahasiswa baru.\n4. Surat keterangan ini sah dan dihasilkan secara otomatis oleh Sistem Informasi Penerimaan Mahasiswa Baru terintegrasi.',
       kota_penetapan: 'Surakarta',
       penandatangan_pegawai_id: '',
+      tanda_tangan_gambar: null,
       catatan_kaki:
         'Dokumen ini merupakan bukti kelulusan seleksi SPMB yang sah. Keabsahan dokumen dapat diverifikasi langsung melalui database induk kampus terintegrasi.',
     },
@@ -535,6 +538,21 @@ export default function CreateTemplateSuratPage() {
                 )}
               />
             </div>
+                <div className="md:col-span-2 lg:col-span-3">
+                  <Controller
+                    name="tanda_tangan_gambar"
+                    control={control}
+                    render={({ field }) => (
+                      <SignaturePad
+                        label="Tanda Tangan"
+                        hint="Opsional. Dicetak di atas nama penandatangan pada PDF surat."
+                        value={field.value}
+                        onChange={field.onChange}
+                        error={errors.tanda_tangan_gambar?.message}
+                      />
+                    )}
+                  />
+                </div>
 
             <div className="col-span-full">
               <Input

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Edit, Download, FileText, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, Edit, Download, FileText, Building2, UserRound, Layers, CalendarRange, Hash } from 'lucide-react';
 import { spmbService } from '@/services/spmb.service';
 import { TemplateSuratSpmb } from '@/types/spmb.types';
 import toast from 'react-hot-toast';
@@ -59,9 +59,12 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6 animate-pulse">
-        <div className="h-10 bg-slate-200 rounded w-1/3"></div>
-        <div className="card p-6 bg-slate-100 h-64 rounded-lg"></div>
+      <div className="flex flex-col gap-4 animate-pulse">
+        <div className="h-10 bg-slate-200 rounded w-1/3" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="card h-64 bg-slate-100 lg:col-span-1" />
+          <div className="card h-96 bg-slate-100 lg:col-span-2" />
+        </div>
       </div>
     );
   }
@@ -72,16 +75,7 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
         <PageHeader
           title="Detail Template Surat"
           description="Template surat tidak ditemukan"
-          action={
-            <Button
-              variant="outline"
-              onClick={() => router.push('/spmb/master/template-surat')}
-              style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-              icon={<ArrowLeft size={16} />}
-            >
-              Kembali
-            </Button>
-          }
+          backUrl="/spmb/master/template-surat"
         />
         <div className="card p-6 text-center text-slate-500">
           Data template surat tidak ditemukan atau telah dihapus.
@@ -90,21 +84,29 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
     );
   }
 
+  const nomorFormat = `{nomor_urut}/${template.klasifikasi_surat?.kode || '{kode_klasifikasi}'}/${
+    template.unit_surat?.kode || '{kode_unit}'
+  }/{bulan_romawi}/{tahun}`;
+  const jenisSurat = template.jenis_surat?.replace(/_/g, ' ') || '-';
+  const namaPenandatangan = template.penandatangan?.nama || template.nama_penandatangan || '-';
+  const jabatanPenandatangan = template.penandatangan?.jabatan || template.jabatan_penandatangan || '-';
+  const nipPenandatangan = template.penandatangan?.nomor_induk || template.nip_penandatangan || '-';
+
+  const infoRows: { icon: React.ReactNode; label: string; value: React.ReactNode }[] = [
+    { icon: <Hash size={16} />, label: 'Kode Template', value: template.kode },
+    { icon: <FileText size={16} />, label: 'Jenis Surat', value: <span className="capitalize">{jenisSurat}</span> },
+    { icon: <Layers size={16} />, label: 'Berlaku untuk Jalur', value: template.jalur_masuk?.nama || 'Semua Jalur Pendaftaran' },
+    { icon: <CalendarRange size={16} />, label: 'Berlaku untuk Gelombang', value: template.gelombang?.nama || 'Semua Gelombang' },
+  ];
+
   return (
-    <div className="animate-fade-in flex flex-col gap-6">
+    <div className="animate-fade-in flex flex-col gap-4 md:gap-6">
       <PageHeader
-        title={`Detail Template: ${template.nama}`}
-        description={`Konfigurasi template dokumen ${template.kode}`}
+        title={template.nama}
+        description={`Pratinjau dan konfigurasi template dokumen ${template.kode}`}
+        backUrl="/spmb/master/template-surat"
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => router.push('/spmb/master/template-surat')}
-              style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-              icon={<ArrowLeft size={16} />}
-            >
-              Kembali
-            </Button>
             <Button
               variant="outline"
               onClick={handlePreviewPdf}
@@ -124,141 +126,147 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
         }
       />
 
-      {/* Grid Informasi Template */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Kolom Kiri: Metadata & Kop */}
-        <div className="flex flex-col gap-6 lg:col-span-1">
-          <div className="card p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b pb-2">
-              Identitas Template
-            </h3>
-            <div className="space-y-3 text-xs">
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Kode Template</span>
-                <span className="font-bold text-slate-800">{template.kode}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Nama Template</span>
-                <span className="font-semibold text-slate-800">{template.nama}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Jenis Surat</span>
-                <span className="font-semibold text-slate-800 capitalize">
-                  {template.jenis_surat?.replace('_', ' ')}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Berlaku Untuk Jalur</span>
-                <span className="font-semibold text-slate-800">
-                  {template.jalur_masuk?.nama || 'Semua Jalur Pendaftaran'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Berlaku Untuk Gelombang</span>
-                <span className="font-semibold text-slate-800">
-                  {template.gelombang?.nama || 'Semua Gelombang'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Status</span>
-                <div className="mt-1">
-                  {template.is_active ? (
-                    <Badge variant="success">Aktif</Badge>
-                  ) : (
-                    <Badge variant="danger">Tidak Aktif</Badge>
-                  )}
-                </div>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 items-start">
+        {/* ── Pratinjau Surat (di mobile tampil lebih dulu) ── */}
+        <div className="lg:col-span-2 lg:order-2 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Pratinjau Dokumen</h3>
+            {template.is_active ? (
+              <Badge variant="success">Aktif</Badge>
+            ) : (
+              <Badge variant="danger">Tidak Aktif</Badge>
+            )}
           </div>
 
-          <div className="card p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b pb-2">
-              Kop & Penomoran
-            </h3>
-            <div className="space-y-3 text-xs">
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Nama Institusi</span>
-                <span className="font-semibold text-slate-800">{template.kop_nama_institusi || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Sub Unit / Panitia</span>
-                <span className="font-semibold text-slate-800">{template.kop_nama_sub || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Alamat & Kontak</span>
-                <p className="text-slate-700 whitespace-pre-line text-xs">{template.kop_alamat_kontak || '-'}</p>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Format Penomoran Arsip</span>
-                <code className="text-xs font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-800">
-                  {'{nomor_urut}/'}{template.klasifikasi_surat?.kode || '{kode_klasifikasi}'}/
-                  {template.unit_surat?.kode || '{kode_unit}'}/{'{bulan_romawi}/{tahun}'}
+          <div className="card p-4 sm:p-6 bg-white">
+            <article className="font-serif text-slate-800 flex flex-col gap-4 text-xs leading-relaxed break-words">
+              {/* Kop */}
+              <header
+                className="text-center flex flex-col gap-2 pb-4 border-b-2"
+                style={{ borderColor: 'var(--module-primary)' }}
+              >
+                <div
+                  className="mx-auto w-10 h-10 rounded-full flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--module-primary-subtle, #f1f5f9)', color: 'var(--module-primary)' }}
+                >
+                  <Building2 size={20} />
+                </div>
+                <p className="text-sm font-bold uppercase tracking-wide text-slate-900">
+                  {template.kop_nama_institusi || 'Nama Institusi'}
+                </p>
+                <p className="font-semibold uppercase text-slate-700">{template.kop_nama_sub || 'Sub Unit / Panitia'}</p>
+                <p className="text-2xs text-slate-500 whitespace-pre-line">{template.kop_alamat_kontak || '-'}</p>
+              </header>
+
+              {/* Judul & nomor */}
+              <div className="text-center flex flex-col gap-2">
+                <p className="text-sm font-bold uppercase underline underline-offset-4 text-slate-900">
+                  {template.judul_surat || 'Judul Dokumen'}
+                </p>
+                <code className="mx-auto max-w-full text-2xs font-mono bg-slate-100 px-2 py-1 rounded text-slate-700 break-all">
+                  Nomor: {nomorFormat}
                 </code>
-                <p className="mt-1 text-2xs text-slate-500">Nomor resmi diterbitkan dan disetujui melalui Arsip.</p>
               </div>
-            </div>
+
+              {/* Konsideran */}
+              <section className="flex flex-col gap-2">
+                <span className="text-2xs font-sans uppercase tracking-wider text-slate-400">Konsideran</span>
+                <p className="whitespace-pre-line text-justify">{template.teks_pembuka || '-'}</p>
+              </section>
+
+              {/* Diktum */}
+              <section
+                className="rounded-lg p-4 text-center font-semibold border"
+                style={{
+                  backgroundColor: 'var(--module-primary-subtle, #f8fafc)',
+                  borderColor: 'var(--module-primary)',
+                  color: 'var(--module-primary)',
+                }}
+              >
+                <span className="block text-2xs font-sans uppercase tracking-wider opacity-70 mb-2">Diktum Keputusan</span>
+                {template.teks_keputusan || '-'}
+              </section>
+
+              {/* Petunjuk */}
+              <section className="flex flex-col gap-2">
+                <span className="text-2xs font-sans uppercase tracking-wider text-slate-400">Petunjuk Daftar Ulang</span>
+                <p className="whitespace-pre-line text-justify">{template.petunjuk_daftar_ulang || '-'}</p>
+              </section>
+
+              {/* Pengesahan */}
+              <section className="flex justify-end pt-2">
+                <div className="text-center flex flex-col gap-2 min-w-0 max-w-[16rem]">
+                  <p>{template.kota_penetapan || 'Kota'}, [tanggal penetapan]</p>
+                  <p className="font-semibold">{jabatanPenandatangan}</p>
+                  <div className="h-16 flex items-center justify-center text-2xs font-sans text-slate-300 italic">
+                    {template.tanda_tangan_gambar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={template.tanda_tangan_gambar} alt="Tanda tangan" className="h-16 w-auto" />
+                    ) : (
+                      'tanda tangan'
+                    )}
+                  </div>
+                  <p className="font-bold underline underline-offset-2">{namaPenandatangan}</p>
+                  <p className="text-2xs">NIP/NIDN: {nipPenandatangan}</p>
+                </div>
+              </section>
+
+              {template.catatan_kaki && (
+                <footer className="pt-4 border-t border-slate-200 text-2xs italic text-slate-500">
+                  {template.catatan_kaki}
+                </footer>
+              )}
+            </article>
           </div>
         </div>
 
-        {/* Kolom Kanan: Teks & Konten Surat */}
-        <div className="flex flex-col gap-6 lg:col-span-2">
-          <div className="card p-4 space-y-4">
+        {/* ── Panel Samping: Metadata ── */}
+        <div className="lg:col-span-1 lg:order-1 flex flex-col gap-4">
+          <div className="card p-4 flex flex-col gap-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b pb-2">
-              Isi & Teks Keputusan Surat
+              Identitas Template
             </h3>
-            <div className="space-y-4 text-xs">
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Judul Dokumen</span>
-                <span className="font-bold text-slate-900 text-xs">{template.judul_surat || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Teks Pembuka / Konsideran</span>
-                <div className="bg-slate-50 p-3 rounded border text-slate-700 whitespace-pre-line leading-relaxed">
-                  {template.teks_pembuka || '-'}
+            <dl className="flex flex-col gap-4">
+              {infoRows.map((row) => (
+                <div key={row.label} className="flex items-start gap-3">
+                  <span
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: 'var(--module-primary-subtle, #f1f5f9)', color: 'var(--module-primary)' }}
+                  >
+                    {row.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-2xs uppercase text-slate-400">{row.label}</dt>
+                    <dd className="text-xs font-semibold text-slate-800 break-words">{row.value}</dd>
+                  </div>
                 </div>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Teks Diktum Keputusan</span>
-                <div className="bg-emerald-50 text-emerald-800 font-semibold p-3 rounded border border-emerald-200 text-center">
-                  {template.teks_keputusan || '-'}
-                </div>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Petunjuk Daftar Ulang</span>
-                <div className="bg-slate-50 p-3 rounded border text-slate-700 whitespace-pre-line leading-relaxed">
-                  {template.petunjuk_daftar_ulang || '-'}
-                </div>
-              </div>
-            </div>
+              ))}
+            </dl>
           </div>
 
-          <div className="card p-4 space-y-4">
+          <div className="card p-4 flex flex-col gap-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b pb-2">
-              Pengesahan & Catatan Kaki
+              Penandatangan
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Kota Penetapan</span>
-                <span className="font-semibold text-slate-800">{template.kota_penetapan || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Nama Penandatangan{template.penandatangan ? ' (SIMPEG)' : ''}</span>
-                <span className="font-semibold text-slate-800">{template.penandatangan?.nama || template.nama_penandatangan || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">Jabatan</span>
-                <span className="font-semibold text-slate-800">{template.penandatangan?.jabatan || template.jabatan_penandatangan || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-2xs uppercase">NIP / NIDN</span>
-                <span className="font-semibold text-slate-800">{template.penandatangan?.nomor_induk || template.nip_penandatangan || '-'}</span>
-              </div>
-              <div className="md:col-span-2">
-                <span className="text-slate-400 block text-2xs uppercase">Catatan Kaki Dokumen</span>
-                <p className="text-slate-600 italic text-2xs">{template.catatan_kaki || '-'}</p>
+            <div className="flex items-start gap-3">
+              <span
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--module-primary-subtle, #f1f5f9)', color: 'var(--module-primary)' }}
+              >
+                <UserRound size={16} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-800 break-words">{namaPenandatangan}</p>
+                <p className="text-2xs text-slate-500 break-words">{jabatanPenandatangan}</p>
+                <p className="text-2xs font-mono text-slate-500">{nipPenandatangan}</p>
+                {template.penandatangan && (
+                  <span className="mt-2 inline-block"><Badge variant="blue">Terhubung SIMPEG</Badge></span>
+                )}
               </div>
             </div>
+            <p className="text-2xs text-slate-500">
+              Nomor resmi diterbitkan dan disetujui melalui Arsip.
+            </p>
           </div>
         </div>
       </div>

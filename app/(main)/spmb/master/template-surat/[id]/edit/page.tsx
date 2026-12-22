@@ -24,6 +24,7 @@ import { AxiosError } from 'axios';
 import { spmbService } from '@/services/spmb.service';
 import { JalurMasuk, GelombangPenerimaan, JENIS_SURAT_OPTIONS, type PenandatanganPegawai } from '@/types/spmb.types';
 import { PenandatanganPegawaiSelect } from '@/components/spmb/PenandatanganPegawaiSelect';
+import { SignaturePad } from '@/components/ui/SignaturePad';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
@@ -57,6 +58,7 @@ const schema = z.object({
   judul_petunjuk: z.string().optional().nullable(),
   kota_penetapan: z.string().optional().nullable(),
   penandatangan_pegawai_id: z.string().optional().nullable(),
+  tanda_tangan_gambar: z.string().optional().nullable(),
   catatan_kaki: z.string().optional().nullable(),
 }).superRefine((values, ctx) => {
   if (!values.is_active || !values.tampilkan_nomor_sk) return;
@@ -281,6 +283,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
       judul_petunjuk: '',
       kota_penetapan: '',
       penandatangan_pegawai_id: '',
+      tanda_tangan_gambar: null,
       catatan_kaki: '',
     },
   });
@@ -344,6 +347,7 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
             judul_petunjuk: d.judul_petunjuk || 'Petunjuk & Ketentuan Daftar Ulang:',
             kota_penetapan: d.kota_penetapan || '',
             penandatangan_pegawai_id: d.penandatangan_pegawai_id ? String(d.penandatangan_pegawai_id) : '',
+            tanda_tangan_gambar: d.tanda_tangan_gambar || null,
             catatan_kaki: d.catatan_kaki || '',
           });
         }
@@ -709,6 +713,21 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                     )}
                   />
                 </div>
+                <div className="mt-4">
+                  <Controller
+                    name="tanda_tangan_gambar"
+                    control={control}
+                    render={({ field }) => (
+                      <SignaturePad
+                        label="Tanda Tangan"
+                        hint="Opsional. Dicetak di atas nama penandatangan pada PDF surat."
+                        value={field.value}
+                        onChange={field.onChange}
+                        error={errors.tanda_tangan_gambar?.message}
+                      />
+                    )}
+                  />
+                </div>
                 <div
                   className="mt-4 flex items-start gap-2 rounded-lg border p-3 text-2xs"
                   style={{
@@ -946,7 +965,12 @@ export default function EditorTemplateSuratPage({ params }: { params: Promise<{ 
                               , {SAMPLE.tanggal_penetapan}
                             </div>
                             <div style={{ margin: '0 0 2px' }}>{penandatangan?.jabatan || (penandatangan ? '(jabatan belum tercatat di SIMPEG)' : '(pilih penandatangan)')}</div>
-                            <div style={{ height: 83 }} />
+                            <div style={{ height: 83, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              {values.tanda_tangan_gambar && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={values.tanda_tangan_gambar} alt="Tanda tangan" style={{ height: 83, width: 'auto' }} />
+                              )}
+                            </div>
                             <div style={{ fontWeight: 700, textDecoration: 'underline', margin: 0 }}>{penandatangan?.nama || '(pilih penandatangan)'}</div>
                             <div style={{ fontSize: 13.3, margin: '1px 0 0' }}>
                               NIP/NIDN: {penandatangan?.nomor_induk || '-'}

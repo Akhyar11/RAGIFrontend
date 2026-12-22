@@ -523,6 +523,8 @@ export interface TemplateSuratSpmb {
   /** Pegawai SIMPEG penandatangan; nama, jabatan, dan NIP/NIDN diambil dari SIMPEG. */
   penandatangan_pegawai_id?: number | null;
   penandatangan?: PenandatanganPegawai | null;
+  /** Data-URI PNG tanda tangan coret; hanya ada di detail, tidak di daftar. */
+  tanda_tangan_gambar?: string | null;
   catatan_kaki?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -565,6 +567,7 @@ export interface TemplateSuratSpmbPayload {
   jabatan_penandatangan?: string | null;
   nip_penandatangan?: string | null;
   penandatangan_pegawai_id?: number | null;
+  tanda_tangan_gambar?: string | null;
   catatan_kaki?: string | null;
 }
 

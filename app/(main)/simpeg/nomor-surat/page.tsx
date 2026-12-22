@@ -554,10 +554,10 @@ function SimpegNomorSuratContent() {
             <HelpCircle size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold text-blue-950">
-                Disposisi Surat Masuk Eksternal dari Admin ARSIP
+                Disposisi Surat Masuk Eksternal dari Pimpinan
               </p>
               <p className="text-2xs text-blue-800">
-                Daftar surat eksternal yang masuk ke kampus Indonusa dan didisposisikan/ditugaskan oleh Admin ARSIP kepada Anda. Buka detail surat untuk membaca berkas dan memperbarui status tindak lanjut.
+                Daftar surat eksternal yang masuk ke kampus Indonusa dan didisposisikan/ditugaskan oleh Pimpinan kepada Anda. Buka detail surat untuk membaca berkas dan memperbarui status tindak lanjut.
               </p>
             </div>
           </div>

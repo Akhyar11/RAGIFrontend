@@ -49,6 +49,7 @@ export default function ArsipSuratMasukListPage() {
   const canCreate = hasPermission('arsip.surat_masuk.create');
   const canUpdate = hasPermission('arsip.surat_masuk.update');
   const canDelete = hasPermission('arsip.surat_masuk.delete');
+  const canDisposisi = hasPermission('arsip.surat_masuk.disposisi');
 
   const [data, setData] = useState<SuratMasuk[]>([]);
   const [loading, setLoading] = useState(true);
@@ -257,8 +258,10 @@ export default function ArsipSuratMasukListPage() {
             </>
           ) : (
             <>
-              <span className="text-xs text-slate-400 italic">Belum ditunjuk</span>
-              <span className="text-2xs text-slate-400">Klik aksi untuk disposisi pegawai</span>
+              <span className="text-xs text-slate-400 italic">Menunggu Disposisi</span>
+              <span className="text-2xs text-slate-400">
+                {canDisposisi ? 'Klik aksi untuk disposisi pegawai' : 'Menunggu penunjukan oleh Pimpinan'}
+              </span>
             </>
           )}
         </div>
@@ -298,13 +301,17 @@ export default function ArsipSuratMasukListPage() {
                 icon: <Eye size={14} />,
                 onClick: () => router.push(`/arsip/surat-masuk/${row.id}`),
               },
-              ...(canUpdate
+              ...(canDisposisi
                 ? [
                     {
                       label: row.disposisi_pegawai_id ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi',
                       icon: <UserCheck size={14} className="text-[var(--module-primary)]" />,
                       onClick: () => setDisposisiModal({ isOpen: true, surat: row }),
                     },
+                  ]
+                : []),
+              ...(canUpdate
+                ? [
                     {
                       label: 'Edit Data Surat',
                       icon: <Edit2 size={14} />,
@@ -489,13 +496,15 @@ export default function ArsipSuratMasukListPage() {
         </div>
       </Drawer>
 
-      {/* Modal Tunjuk / Ubah Pegawai Disposisi */}
-      <DisposisiSuratMasukModal
-        isOpen={disposisiModal.isOpen}
-        onClose={() => setDisposisiModal({ isOpen: false, surat: null })}
-        surat={disposisiModal.surat}
-        onSuccess={triggerReload}
-      />
+      {/* Modal Tunjuk / Ubah Pegawai Disposisi (Khusus Pimpinan) */}
+      {canDisposisi && (
+        <DisposisiSuratMasukModal
+          isOpen={disposisiModal.isOpen}
+          onClose={() => setDisposisiModal({ isOpen: false, surat: null })}
+          surat={disposisiModal.surat}
+          onSuccess={triggerReload}
+        />
+      )}
 
       {/* Confirm Delete */}
       <ConfirmDialog

@@ -7,15 +7,13 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Save, Upload, UserCheck } from 'lucide-react';
+import { ArrowLeft, Save, Upload } from 'lucide-react';
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Textarea } from '@/components/ui/Textarea';
-import { loadArsipPegawaiOptions } from '@/components/arsip/SuratMasukComponents';
 import { arsipService } from '@/services/arsip.service';
 import { getApiErrorMessage } from '@/lib/utils';
 import { SIFAT_SURAT_MASUK_OPTIONS, type SifatSuratMasuk, type SuratMasuk } from '@/types/arsip.types';
@@ -28,8 +26,6 @@ const suratMasukSchema = z.object({
   perihal: z.string().min(3, 'Perihal surat minimal 3 karakter').max(255, 'Maksimal 255 karakter'),
   sifat_surat: z.enum(['biasa', 'penting', 'segera', 'rahasia']),
   isi_ringkas: z.string().optional(),
-  disposisi_pegawai_id: z.number().nullable().optional(),
-  disposisi_catatan: z.string().optional(),
   file_surat: z
     .custom<File | null>()
     .optional()
@@ -66,27 +62,9 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
       perihal: initialData?.perihal || '',
       sifat_surat: ((initialData?.sifat_surat as SifatSuratMasuk) || 'biasa'),
       isi_ringkas: initialData?.isi_ringkas || '',
-      disposisi_pegawai_id: initialData?.disposisi_pegawai_id ? Number(initialData.disposisi_pegawai_id) : null,
-      disposisi_catatan: initialData?.disposisi_catatan || '',
       file_surat: null,
     },
   });
-
-  const defaultPegawaiOption =
-    initialData?.disposisi_pegawai && initialData.disposisi_pegawai_id
-      ? [
-          {
-            value: initialData.disposisi_pegawai.id,
-            label: `${initialData.disposisi_pegawai.nama_lengkap}${
-              initialData.disposisi_pegawai.nip
-                ? ` (NIP: ${initialData.disposisi_pegawai.nip})`
-                : initialData.disposisi_pegawai.nidn
-                ? ` (NIDN: ${initialData.disposisi_pegawai.nidn})`
-                : ''
-            }`,
-          },
-        ]
-      : true;
 
   const onSubmit = async (data: SuratMasukFormData) => {
     try {
@@ -99,8 +77,6 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
         perihal: data.perihal,
         sifat_surat: data.sifat_surat,
         isi_ringkas: data.isi_ringkas || null,
-        disposisi_pegawai_id: data.disposisi_pegawai_id || null,
-        disposisi_catatan: data.disposisi_catatan || null,
         file_surat: data.file_surat || undefined,
       };
 
@@ -131,7 +107,7 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
         description={
           mode === 'edit'
             ? `Memperbarui data agenda ${initialData?.nomor_agenda || ''}`
-            : 'Catat surat dari instansi eksternal yang masuk ke kampus dan tunjuk pegawai penerima disposisi bila sudah ditetapkan'
+            : 'Catat surat dari instansi eksternal yang masuk ke kampus untuk diteruskan ke Pimpinan guna penunjukan disposisi'
         }
         action={
           <Link href={mode === 'edit' && initialData ? `/arsip/surat-masuk/${initialData.id}` : '/arsip/surat-masuk'}>
@@ -244,48 +220,6 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
                     )}
                   </div>
                 )}
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-200 space-y-4">
-            <div className="flex items-center gap-2">
-              <UserCheck size={16} className="text-[var(--module-primary)]" />
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  Disposisi / Penunjukan Pegawai (Opsional)
-                </h3>
-                <p className="text-2xs text-slate-500">
-                  Anda dapat langsung menunjuk 1 pegawai/dosen di sini atau menunjuknya nanti setelah surat disimpan.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Controller
-                name="disposisi_pegawai_id"
-                control={control}
-                render={({ field }) => (
-                  <AsyncSelect
-                    label="Pegawai / Dosen Penerima Disposisi"
-                    placeholder="Cari nama pegawai, NIP, atau NIDN..."
-                    loadOptions={loadArsipPegawaiOptions}
-                    defaultOptions={defaultPegawaiOption}
-                    value={field.value ? Number(field.value) : ''}
-                    onChange={(opt: { value?: string | number } | null) =>
-                      field.onChange(opt?.value ? Number(opt.value) : null)
-                    }
-                    isClearable
-                  />
-                )}
-              />
-
-              <Textarea
-                label="Catatan Disposisi / Instruksi Tugas"
-                placeholder="Instruksi atau arahan untuk pegawai yang ditunjuk..."
-                rows={2}
-                {...register('disposisi_catatan')}
-                error={errors.disposisi_catatan?.message}
               />
             </div>
           </div>

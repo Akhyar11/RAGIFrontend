@@ -105,7 +105,7 @@ export default function SimpegSuratMasukDetailPage() {
     <div className="animate-fade-in space-y-6">
       <PageHeader
         title="Detail Surat Masuk Disposisi"
-        description="Rincian surat eksternal yang didisposisikan Admin Arsip kepada Anda"
+        description="Rincian surat eksternal yang didisposisikan Pimpinan kepada Anda"
         action={
           <div className="flex items-center gap-2">
             <Link href="/simpeg/nomor-surat?tab=surat_masuk">
@@ -223,7 +223,7 @@ export default function SimpegSuratMasukDetailPage() {
           <div className="space-y-4 text-xs">
             <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg space-y-1">
               <span className="text-2xs font-bold uppercase text-blue-700 block">
-                Instruksi Disposisi dari Admin Arsip
+                Instruksi Disposisi dari Pimpinan
               </span>
               <p className="text-slate-900 font-medium whitespace-pre-line">
                 {surat.disposisi_catatan || 'Silakan pelajari berkas surat masuk terlampir dan tindak lanjuti sesuai kebutuhan.'}

@@ -32,6 +32,7 @@ export default function DetailSuratMasukPage() {
   const id = Number(params?.id);
   const { hasPermission } = useAuth();
   const canUpdate = hasPermission('arsip.surat_masuk.update');
+  const canDisposisi = hasPermission('arsip.surat_masuk.disposisi');
 
   const [surat, setSurat] = useState<SuratMasuk | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,7 +170,7 @@ export default function DetailSuratMasukPage() {
               Unduh Scan Surat
             </Button>
           )}
-          {canUpdate && (
+          {canDisposisi && (
             <Button
               type="button"
               variant="primary"
@@ -264,7 +265,7 @@ export default function DetailSuratMasukPage() {
 
               <div>
                 <span className="text-2xs uppercase text-slate-400 font-semibold block">
-                  Instruksi / Catatan Disposisi Admin Arsip
+                  Instruksi / Catatan Disposisi Pimpinan
                 </span>
                 <p className="text-slate-800 mt-0.5 whitespace-pre-line">
                   {surat.disposisi_catatan || 'Tidak ada catatan disposisi tambahan.'}
@@ -308,9 +309,11 @@ export default function DetailSuratMasukPage() {
           ) : (
             <div className="py-8 text-center space-y-3">
               <p className="text-xs text-slate-500">
-                Surat masuk ini belum didisposisikan kepada pegawai mana pun.
+                {canDisposisi
+                  ? 'Surat masuk ini belum didisposisikan kepada pegawai mana pun.'
+                  : 'Surat masuk ini sedang menunggu penunjukan disposisi oleh Pimpinan.'}
               </p>
-              {canUpdate && (
+              {canDisposisi && (
                 <Button
                   type="button"
                   variant="primary"
@@ -327,12 +330,14 @@ export default function DetailSuratMasukPage() {
         </div>
       </div>
 
-      <DisposisiSuratMasukModal
-        isOpen={disposisiOpen}
-        onClose={() => setDisposisiOpen(false)}
-        surat={surat}
-        onSuccess={triggerReload}
-      />
+      {canDisposisi && (
+        <DisposisiSuratMasukModal
+          isOpen={disposisiOpen}
+          onClose={() => setDisposisiOpen(false)}
+          surat={surat}
+          onSuccess={triggerReload}
+        />
+      )}
     </div>
   );
 }

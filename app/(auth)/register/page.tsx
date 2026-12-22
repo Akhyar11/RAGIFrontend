@@ -172,11 +172,11 @@ export default function RegisterPage() {
   return (
     <div className="w-full animate-fade-in-up">
       {/* Header */}
-      <div className="mb-10">
-        <h1 className="text-[32px] sm:text-[36px] font-[800] text-slate-900 tracking-tight leading-[1.15] mb-3">
+      <div className="mb-6 sm:mb-10">
+        <h1 className="text-2xl sm:text-[36px] font-[800] text-slate-900 tracking-tight leading-[1.15] mb-2 sm:mb-3">
           Pendaftaran Mahasiswa Baru
         </h1>
-        <p className="text-[15px] text-slate-500 font-medium leading-relaxed">
+        <p className="text-sm sm:text-[15px] text-slate-500 font-medium leading-relaxed">
           Buat akun untuk memulai proses pendaftaran SPMB Anda.
         </p>
       </div>
@@ -189,7 +189,7 @@ export default function RegisterPage() {
           required
           placeholder="contoh: budi_2026"
           error={errors.username?.message}
-          className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400"
+          className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400"
           {...register('username')}
         />
 
@@ -199,7 +199,7 @@ export default function RegisterPage() {
           required
           placeholder="nama@email.com"
           error={errors.email?.message}
-          className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400"
+          className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400"
           {...register('email')}
         />
 
@@ -209,21 +209,21 @@ export default function RegisterPage() {
           placeholder="081234567890"
           hint="Gunakan nomor WhatsApp yang aktif."
           error={errors.phone?.message}
-          className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400"
+          className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400"
           {...register('phone')}
         />
 
         {/* Kode Referral (Opsional) */}
         <div>
           <div className="flex items-end gap-2">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <Input
                 label="Kode Referral (Opsional)"
                 type="text"
                 placeholder="REF-A1B2C3"
                 prefixIcon={<Gift size={16} />}
                 error={errors.referral_code?.message}
-                className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400 font-mono tracking-wider uppercase"
+                className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400 font-mono tracking-wider uppercase"
                 {...register('referral_code')}
               />
             </div>
@@ -261,12 +261,12 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-200 transition-colors"
+                className="text-slate-400 hover:text-slate-600 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-200 transition-colors"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             }
-            className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400 pr-10"
+            className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400 pr-10"
             {...register('password')}
           />
 
@@ -295,12 +295,12 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-200 transition-colors"
+              className="text-slate-400 hover:text-slate-600 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-200 transition-colors"
             >
               {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           }
-          className="h-12 bg-transparent border-slate-200 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 rounded-[10px] transition-all text-[15px] text-slate-800 placeholder:text-slate-400 pr-10"
+          className="h-12 bg-transparent border-slate-200 focus:border-[var(--primary-600)] focus:ring-4 focus:ring-[color:color-mix(in_srgb,var(--primary-600)_10%,transparent)] rounded-[10px] transition-all text-base sm:text-[15px] text-slate-800 placeholder:text-slate-400 pr-10"
           {...register('password_confirmation')}
         />
 
@@ -308,11 +308,11 @@ export default function RegisterPage() {
           <TurnstileWidget ref={captchaRef} action="register" onVerify={setCaptchaToken} />
         </div>
 
-        <div className="pt-6">
+        <div className="pt-4 sm:pt-6">
           <Button
             type="submit"
             disabled={isLoading || (mounted && Boolean(siteKey) && !captchaToken)}
-            className="w-full h-12 text-[15px] font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[10px] transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            className="w-full h-12 text-[15px] font-semibold bg-[var(--primary-600)] hover:bg-[var(--primary-700)] text-white rounded-[10px] transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {isLoading ? (
               <>
@@ -327,11 +327,11 @@ export default function RegisterPage() {
       </form>
 
       {/* Footer Link */}
-      <div className="mt-8 text-[14px] text-slate-500 text-center sm:text-left">
+      <div className="mt-6 sm:mt-8 text-[14px] text-slate-500 text-center sm:text-left">
         Sudah punya akun?{' '}
         <Link
           href="/login"
-          className="text-[#2563EB] font-medium hover:text-[#1D4ED8] hover:underline underline-offset-4 transition-colors"
+          className="text-[var(--primary-600)] font-medium hover:text-[var(--primary-700)] hover:underline underline-offset-4 transition-colors"
         >
           Login di sini
         </Link>

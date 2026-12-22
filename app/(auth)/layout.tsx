@@ -15,24 +15,24 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <DemoBanner />
       <div className="flex flex-1 min-h-screen bg-white">
       {/* ── Left Panel: Form (45-50%) ── */}
-      <div className="w-full lg:w-[45%] xl:w-[40%] flex flex-col px-6 sm:px-12 lg:px-16 xl:px-24 py-8 lg:py-10 min-h-screen relative">
+      <div className="w-full lg:w-[45%] xl:w-[40%] flex flex-col px-4 sm:px-12 lg:px-16 xl:px-24 py-4 sm:py-8 lg:py-10 min-h-screen relative">
         {/* Top Logo */}
-        <div className="flex items-center gap-4 mb-auto">
+        <div className="flex items-center gap-3 sm:gap-4 mb-auto">
           <SystemLogo
-            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-transparent"
+            className="flex h-10 w-10 sm:h-14 sm:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-transparent"
             imageClassName="h-full w-full object-contain"
             fallback={<Layers size={30} strokeWidth={2.25} className="text-[var(--primary-600)]" />}
           />
-          <SystemBrandName className="font-bold text-2xl tracking-tight text-slate-900" />
+          <SystemBrandName className="font-bold text-lg sm:text-2xl tracking-tight text-slate-900" />
         </div>
 
         {/* Form Content */}
-        <div className="flex-1 flex flex-col justify-center w-full max-w-[420px] mx-auto py-12 lg:py-20">
+        <div className="flex-1 flex flex-col justify-center w-full max-w-[420px] mx-auto py-6 sm:py-12 lg:py-20">
           {children}
         </div>
         
         {/* Footer spacer */}
-        <div className="mt-auto text-xs font-medium text-slate-400 text-center lg:text-left">
+        <div className="mt-auto text-2xs sm:text-xs font-medium text-slate-400 text-center lg:text-left pb-2">
           &copy; {new Date().getFullYear()} <SystemBrandName />. All rights reserved.
         </div>
       </div>

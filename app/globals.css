@@ -574,6 +574,24 @@ p.text-white, span.text-white, div.text-white {
   color: #374151;
 }
 
+/* Mobile: form login ringkas, target sentuh >= 44px, font input 16px (cegah zoom iOS) */
+@media (max-width: 639px) {
+  .login-header { margin-bottom: 1.25rem; }
+  .login-title { font-size: 1.5rem; }
+  .login-subtitle { font-size: 0.875rem; }
+  .login-divider { margin: 1rem 0; }
+  .login-form { gap: 1rem; }
+  .login-input { min-height: 48px; font-size: 1rem; }
+  .btn-sso-google,
+  .btn-login-submit { min-height: 48px; }
+  .login-meta { flex-wrap: wrap; gap: 0.5rem 1rem; }
+  .login-remember,
+  .login-forgot { min-height: 44px; display: inline-flex; align-items: center; }
+  .login-checkbox { width: 20px; height: 20px; }
+  .login-eye-btn { min-width: 44px; min-height: 44px; justify-content: center; right: 0; }
+  .login-footer-text { margin-top: 1rem; }
+}
+
 .main-layout {
   /* Lebar sidebar mengikuti pilihan user (disimpan di uiStore). Nilai ini
      di-override inline oleh MainLayout; default ini untuk render pertama. */

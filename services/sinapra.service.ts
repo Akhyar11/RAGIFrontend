@@ -58,6 +58,8 @@ import type {
   MasterTipeRuangan,
   MasterSatuan,
   MasterVendor,
+  MasterAsalPengadaan,
+  MasterAsalPengadaanFormPayload,
   MasterKategoriBhp,
   AsetLabelData,
   LabEarlyWarningsData,
@@ -587,6 +589,32 @@ export const sinapraService = {
 
   deleteMasterVendor: async (id: number): Promise<ApiResponse<null>> => {
     const { data } = await apiClient.delete<ApiResponse<null>>(`/sinapra/master/vendor/${id}`);
+    return data;
+  },
+
+  // ── MASTER ASAL PENGADAAN ─────────────────────────────────────
+  getMasterAsalPengadaanList: async (params?: SinapraFilterParams & { is_active?: string | boolean; all?: boolean | number }): Promise<PaginatedResponse<MasterAsalPengadaan>> => {
+    const { data } = await apiClient.get<PaginatedResponse<MasterAsalPengadaan>>('/sinapra/master/asal-pengadaan', { params });
+    return data;
+  },
+
+  getMasterAsalPengadaanDetail: async (id: number): Promise<ApiResponse<MasterAsalPengadaan>> => {
+    const { data } = await apiClient.get<ApiResponse<MasterAsalPengadaan>>(`/sinapra/master/asal-pengadaan/${id}`);
+    return data;
+  },
+
+  createMasterAsalPengadaan: async (payload: MasterAsalPengadaanFormPayload): Promise<ApiResponse<MasterAsalPengadaan>> => {
+    const { data } = await apiClient.post<ApiResponse<MasterAsalPengadaan>>('/sinapra/master/asal-pengadaan', payload);
+    return data;
+  },
+
+  updateMasterAsalPengadaan: async (id: number, payload: Partial<MasterAsalPengadaanFormPayload>): Promise<ApiResponse<MasterAsalPengadaan>> => {
+    const { data } = await apiClient.put<ApiResponse<MasterAsalPengadaan>>(`/sinapra/master/asal-pengadaan/${id}`, payload);
+    return data;
+  },
+
+  deleteMasterAsalPengadaan: async (id: number): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.delete<ApiResponse<null>>(`/sinapra/master/asal-pengadaan/${id}`);
     return data;
   },
 

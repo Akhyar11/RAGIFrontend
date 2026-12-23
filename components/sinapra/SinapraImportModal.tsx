@@ -32,6 +32,7 @@ export interface SinapraImportModalProps {
     | 'kategori-bhp'
     | 'satuan'
     | 'vendor'
+    | 'asal-pengadaan'
     | 'aset';
   templateFilename?: string;
 }

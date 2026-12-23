@@ -86,6 +86,26 @@ export interface MasterVendorFormPayload {
   urutan?: number;
 }
 
+export interface MasterAsalPengadaan {
+  id: number;
+  kode: string;
+  nama: string;
+  keterangan?: string | null;
+  is_active: boolean;
+  urutan: number;
+  aset_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MasterAsalPengadaanFormPayload {
+  kode: string;
+  nama: string;
+  keterangan?: string | null;
+  is_active?: boolean;
+  urutan?: number;
+}
+
 export interface MasterKategoriBhp {
   id: number;
   kode: string;
@@ -263,6 +283,7 @@ export interface Aset {
   spesifikasi?: string;
   tanggal_perolehan?: string;
   tanggal_pengadaan?: string | null;
+  asal_pengadaan_id?: number | null;
   asal_pengadaan?: string | null;
   vendor_id?: number | null;
   jumlah?: number;
@@ -274,6 +295,7 @@ export interface Aset {
   is_lab_asset?: boolean;
   keterangan?: string;
   penanggung_jawab_pegawai_id?: number | null;
+  master_asal_pengadaan?: MasterAsalPengadaan | null;
   vendor?: MasterVendor | null;
   penanggung_jawab?: {
     id: number;
@@ -364,6 +386,7 @@ export interface AsetFormPayload {
   spesifikasi?: string;
   tanggal_perolehan?: string;
   tanggal_pengadaan?: string | null;
+  asal_pengadaan_id?: number | null;
   asal_pengadaan?: string | null;
   vendor_id?: number | null;
   jumlah?: number;

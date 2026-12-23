@@ -415,7 +415,9 @@ export default function DetailAsetPage() {
               <div>
                 <p className="text-2xs font-medium text-slate-500 uppercase">Asal Pengadaan</p>
                 <p className="text-xs text-slate-700">
-                  {aset.asal_pengadaan || '-'}
+                  {aset.master_asal_pengadaan
+                    ? `${aset.master_asal_pengadaan.nama} (${aset.master_asal_pengadaan.kode})`
+                    : aset.asal_pengadaan || '-'}
                 </p>
               </div>
               <div>

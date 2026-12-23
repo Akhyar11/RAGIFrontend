@@ -26,8 +26,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { sinapraService } from '@/services/sinapra.service';
 import { simpegService } from '@/services/simpeg.service';
 import { siakadService } from '@/services/siakad.service';
-import { referensiService } from '@/services/referensi.service';
-import type { KategoriAset, Ruangan, MasterVendor, PreviewNomorInventarisData } from '@/types/sinapra.types';
+import { loadSinapraAsalPengadaanOptions, loadSinapraVendorOptions, type SelectOptionItem } from '@/lib/sinapra-options';
+import type { KategoriAset, Ruangan, PreviewNomorInventarisData } from '@/types/sinapra.types';
 
 const asetFormSchema = z.object({
   mode: z.enum(['satuan', 'bulk']),
@@ -36,6 +36,7 @@ const asetFormSchema = z.object({
   program_studi_id: z.number().int().nullable().optional(),
   penanggung_jawab_pegawai_id: z.number().int().nullable().optional(),
   vendor_id: z.number().int().nullable().optional(),
+  asal_pengadaan_id: z.number().int().nullable().optional(),
   nama: z.string().min(2, 'Nama barang / inventaris minimal 2 karakter'),
   merk: z.string().optional(),
   model: z.string().optional(),
@@ -45,7 +46,6 @@ const asetFormSchema = z.object({
   nomor_urut: z.number().int().min(1, 'Nomor urut minimal 1').nullable().optional(),
   tanggal_perolehan: z.string().min(1, 'Tanggal perolehan wajib diisi'),
   tanggal_pengadaan: z.string().optional(),
-  asal_pengadaan: z.string().optional(),
   harga_perolehan: z.number().min(0, 'Harga perolehan tidak boleh bernilai negatif'),
   kondisi: z.enum(['baik', 'rusak_ringan', 'rusak_berat']),
   status: z.enum(['tersedia', 'dipinjam', 'maintenance', 'disetujui_diapkir']),
@@ -75,32 +75,13 @@ export default function CreateAsetPage() {
   const [selectedRuangan, setSelectedRuangan] = useState<{ value: string; label: string; id?: number; kode?: string } | null>(null);
   const [selectedProdi, setSelectedProdi] = useState<{ value: string; label: string } | null>(null);
   const [selectedPegawai, setSelectedPegawai] = useState<{ value: string; label: string } | null>(null);
-  const [selectedVendor, setSelectedVendor] = useState<{ value: string; label: string } | null>(null);
-  const [asalPengadaanOptions, setAsalPengadaanOptions] = useState<{ value: string; label: string }[]>([]);
+  const [selectedVendor, setSelectedVendor] = useState<SelectOptionItem | null>(null);
+  const [selectedAsalPengadaan, setSelectedAsalPengadaan] = useState<SelectOptionItem | null>(null);
 
   const [previewData, setPreviewData] = useState<PreviewNomorInventarisData | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
 
   const todayStr = new Date().toISOString().split('T')[0];
-
-  useEffect(() => {
-    let active = true;
-    referensiService
-      .getByTipe('sumber_anggaran_pengadaan', 'sinapra')
-      .then((list) => {
-        if (!active) return;
-        setAsalPengadaanOptions(
-          (Array.isArray(list) ? list : []).map((item) => ({
-            value: item.nama,
-            label: item.nama,
-          }))
-        );
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const {
     register,
@@ -118,6 +99,7 @@ export default function CreateAsetPage() {
       program_studi_id: null,
       penanggung_jawab_pegawai_id: null,
       vendor_id: null,
+      asal_pengadaan_id: null,
       nama: '',
       merk: '',
       model: '',
@@ -127,7 +109,6 @@ export default function CreateAsetPage() {
       nomor_urut: null,
       tanggal_perolehan: todayStr,
       tanggal_pengadaan: '',
-      asal_pengadaan: '',
       harga_perolehan: 0,
       kondisi: 'baik',
       status: 'tersedia',
@@ -254,25 +235,6 @@ export default function CreateAsetPage() {
     }
   };
 
-  const loadVendorOptions = async (inputValue: string) => {
-    try {
-      const res = await sinapraService.getMasterVendorList({ search: inputValue, is_active: true });
-      const raw = res?.data as unknown;
-      const list = Array.isArray(raw)
-        ? raw
-        : (raw as { items?: MasterVendor[] } | undefined)?.items || [];
-      if (Array.isArray(list)) {
-        return list.map((v: MasterVendor) => ({
-          value: v.id.toString(),
-          label: `${v.kode} - ${v.nama}`,
-        }));
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  };
-
   const onSubmit = async (data: AsetFormData) => {
     try {
       setSubmitting(true);
@@ -287,13 +249,13 @@ export default function CreateAsetPage() {
         program_studi_id: data.program_studi_id || undefined,
         penanggung_jawab_pegawai_id: data.penanggung_jawab_pegawai_id || undefined,
         vendor_id: data.vendor_id || undefined,
+        asal_pengadaan_id: data.asal_pengadaan_id || undefined,
         nama: data.nama,
         merk: data.merk || undefined,
         model: data.model || undefined,
         nomor_seri: data.mode === 'satuan' ? (data.nomor_seri || undefined) : undefined,
         tanggal_perolehan: data.tanggal_perolehan,
         tanggal_pengadaan: data.tanggal_pengadaan || undefined,
-        asal_pengadaan: data.asal_pengadaan || undefined,
         harga_perolehan: data.harga_perolehan,
         kondisi: data.kondisi,
         status: data.status,
@@ -559,19 +521,22 @@ export default function CreateAsetPage() {
 
               {/* Asal Pengadaan */}
               <Controller
-                name="asal_pengadaan"
+                name="asal_pengadaan_id"
                 control={control}
                 render={({ field }) => (
-                  <Select
+                  <AsyncSelect
                     label="Asal Pengadaan"
-                    placeholder="Pilih asal/sumber pengadaan..."
-                    options={[
-                      { value: '', label: '-- Pilih Asal Pengadaan --' },
-                      ...asalPengadaanOptions,
-                    ]}
-                    value={field.value || ''}
-                    onChange={(val) => field.onChange(val ? String(val) : '')}
-                    error={errors.asal_pengadaan?.message}
+                    placeholder="Pilih atau cari asal pengadaan..."
+                    loadOptions={loadSinapraAsalPengadaanOptions}
+                    value={selectedAsalPengadaan}
+                    onChange={(sel) => {
+                      const opt = sel as SelectOptionItem | null;
+                      setSelectedAsalPengadaan(opt);
+                      field.onChange(opt ? Number(opt.value) : null);
+                    }}
+                    error={errors.asal_pengadaan_id?.message}
+                    hint="Data diambil dari Master Asal Pengadaan SINAPRA."
+                    isClearable
                   />
                 )}
               />
@@ -584,14 +549,15 @@ export default function CreateAsetPage() {
                   <AsyncSelect
                     label="Supplier / Vendor"
                     placeholder="Cari supplier atau vendor rekanan..."
-                    loadOptions={loadVendorOptions}
+                    loadOptions={loadSinapraVendorOptions}
                     value={selectedVendor}
                     onChange={(sel) => {
-                      const opt = sel as { value: string; label: string } | null;
+                      const opt = sel as SelectOptionItem | null;
                       setSelectedVendor(opt);
                       field.onChange(opt ? Number(opt.value) : null);
                     }}
                     error={errors.vendor_id?.message}
+                    hint="Data diambil dari Master Vendor & Rekanan SINAPRA."
                     isClearable
                   />
                 )}

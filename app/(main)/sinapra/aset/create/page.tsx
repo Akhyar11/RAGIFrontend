@@ -26,7 +26,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { sinapraService } from '@/services/sinapra.service';
 import { simpegService } from '@/services/simpeg.service';
 import { siakadService } from '@/services/siakad.service';
-import type { KategoriAset, Ruangan, PreviewNomorInventarisData } from '@/types/sinapra.types';
+import { referensiService } from '@/services/referensi.service';
+import type { KategoriAset, Ruangan, MasterVendor, PreviewNomorInventarisData } from '@/types/sinapra.types';
 
 const asetFormSchema = z.object({
   mode: z.enum(['satuan', 'bulk']),
@@ -34,13 +35,17 @@ const asetFormSchema = z.object({
   ruangan_id: z.number().int().nullable().optional(),
   program_studi_id: z.number().int().nullable().optional(),
   penanggung_jawab_pegawai_id: z.number().int().nullable().optional(),
+  vendor_id: z.number().int().nullable().optional(),
   nama: z.string().min(2, 'Nama barang / inventaris minimal 2 karakter'),
   merk: z.string().optional(),
   model: z.string().optional(),
   nomor_seri: z.string().optional(),
+  jumlah: z.number().int().min(1, 'Jumlah minimal 1 unit').max(10000, 'Jumlah maksimal 10000 unit'),
   jumlah_barang: z.number().int().min(1, 'Minimal 1 unit barang').max(100, 'Maksimal 100 unit barang'),
   nomor_urut: z.number().int().min(1, 'Nomor urut minimal 1').nullable().optional(),
   tanggal_perolehan: z.string().min(1, 'Tanggal perolehan wajib diisi'),
+  tanggal_pengadaan: z.string().optional(),
+  asal_pengadaan: z.string().optional(),
   harga_perolehan: z.number().min(0, 'Harga perolehan tidak boleh bernilai negatif'),
   kondisi: z.enum(['baik', 'rusak_ringan', 'rusak_berat']),
   status: z.enum(['tersedia', 'dipinjam', 'maintenance', 'disetujui_diapkir']),
@@ -48,6 +53,14 @@ const asetFormSchema = z.object({
   is_lab_asset: z.boolean(),
   spesifikasi: z.string().optional(),
   keterangan: z.string().optional(),
+}).superRefine((val, ctx) => {
+  if (val.mode === 'bulk' && val.jumlah > 100) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['jumlah'],
+      message: 'Untuk pendaftaran masal (bulk), maksimal 100 unit per pengiriman.',
+    });
+  }
 });
 
 type AsetFormData = z.infer<typeof asetFormSchema>;
@@ -62,11 +75,32 @@ export default function CreateAsetPage() {
   const [selectedRuangan, setSelectedRuangan] = useState<{ value: string; label: string; id?: number; kode?: string } | null>(null);
   const [selectedProdi, setSelectedProdi] = useState<{ value: string; label: string } | null>(null);
   const [selectedPegawai, setSelectedPegawai] = useState<{ value: string; label: string } | null>(null);
+  const [selectedVendor, setSelectedVendor] = useState<{ value: string; label: string } | null>(null);
+  const [asalPengadaanOptions, setAsalPengadaanOptions] = useState<{ value: string; label: string }[]>([]);
 
   const [previewData, setPreviewData] = useState<PreviewNomorInventarisData | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
 
   const todayStr = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    let active = true;
+    referensiService
+      .getByTipe('sumber_anggaran_pengadaan', 'sinapra')
+      .then((list) => {
+        if (!active) return;
+        setAsalPengadaanOptions(
+          (Array.isArray(list) ? list : []).map((item) => ({
+            value: item.nama,
+            label: item.nama,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     register,
@@ -83,13 +117,17 @@ export default function CreateAsetPage() {
       ruangan_id: null,
       program_studi_id: null,
       penanggung_jawab_pegawai_id: null,
+      vendor_id: null,
       nama: '',
       merk: '',
       model: '',
       nomor_seri: '',
+      jumlah: 1,
       jumlah_barang: 1,
       nomor_urut: null,
       tanggal_perolehan: todayStr,
+      tanggal_pengadaan: '',
+      asal_pengadaan: '',
       harga_perolehan: 0,
       kondisi: 'baik',
       status: 'tersedia',
@@ -104,7 +142,7 @@ export default function CreateAsetPage() {
   const watchKategori = watch('kategori_id');
   const watchRuangan = watch('ruangan_id');
   const watchTanggal = watch('tanggal_perolehan');
-  const watchJumlah = watch('jumlah_barang');
+  const watchJumlah = watch('jumlah');
   const watchNomorUrut = watch('nomor_urut');
 
   // Kalkulasi tahun dari tanggal perolehan
@@ -216,22 +254,46 @@ export default function CreateAsetPage() {
     }
   };
 
+  const loadVendorOptions = async (inputValue: string) => {
+    try {
+      const res = await sinapraService.getMasterVendorList({ search: inputValue, is_active: true });
+      const raw = res?.data as unknown;
+      const list = Array.isArray(raw)
+        ? raw
+        : (raw as { items?: MasterVendor[] } | undefined)?.items || [];
+      if (Array.isArray(list)) {
+        return list.map((v: MasterVendor) => ({
+          value: v.id.toString(),
+          label: `${v.kode} - ${v.nama}`,
+        }));
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  };
+
   const onSubmit = async (data: AsetFormData) => {
     try {
       setSubmitting(true);
+      const qty = Math.max(1, Number(data.jumlah || 1));
       const payload: any = {
         mode: data.mode,
-        jumlah_barang: data.mode === 'bulk' ? data.jumlah_barang : 1,
+        jumlah: qty,
+        jumlah_barang: data.mode === 'bulk' ? qty : 1,
         nomor_urut: data.nomor_urut || undefined,
         kategori_id: data.kategori_id,
         ruangan_id: data.ruangan_id || undefined,
         program_studi_id: data.program_studi_id || undefined,
         penanggung_jawab_pegawai_id: data.penanggung_jawab_pegawai_id || undefined,
+        vendor_id: data.vendor_id || undefined,
         nama: data.nama,
         merk: data.merk || undefined,
         model: data.model || undefined,
         nomor_seri: data.mode === 'satuan' ? (data.nomor_seri || undefined) : undefined,
         tanggal_perolehan: data.tanggal_perolehan,
+        tanggal_pengadaan: data.tanggal_pengadaan || undefined,
+        asal_pengadaan: data.asal_pengadaan || undefined,
         harga_perolehan: data.harga_perolehan,
         kondisi: data.kondisi,
         status: data.status,
@@ -343,7 +405,6 @@ export default function CreateAsetPage() {
                 type="button"
                 onClick={() => {
                   setValue('mode', 'satuan');
-                  setValue('jumlah_barang', 1);
                 }}
                 className={`py-2 px-3 text-xs font-semibold rounded-md transition-all text-center cursor-pointer ${
                   watchMode === 'satuan'
@@ -357,7 +418,10 @@ export default function CreateAsetPage() {
                 type="button"
                 onClick={() => {
                   setValue('mode', 'bulk');
-                  if (watchJumlah < 2) setValue('jumlah_barang', 2);
+                  if ((watchJumlah || 1) < 2) {
+                    setValue('jumlah', 2);
+                    setValue('jumlah_barang', 2);
+                  }
                 }}
                 className={`py-2 px-3 text-xs font-semibold rounded-md transition-all text-center cursor-pointer ${
                   watchMode === 'bulk'
@@ -437,24 +501,38 @@ export default function CreateAsetPage() {
                 error={errors.model?.message}
               />
 
-              {/* Mode Masal: Input Jumlah Unit */}
-              {watchMode === 'bulk' ? (
-                <div className="sm:col-span-2 bg-[var(--module-primary-subtle)] border border-[var(--module-primary)]/20 rounded-lg p-3">
-                  <Input
-                    label="Jumlah Unit Barang yang Didaftarkan Sekaligus *"
-                    type="number"
-                    min={1}
-                    max={100}
-                    placeholder="Contoh: 10"
-                    {...register('jumlah_barang', { valueAsNumber: true })}
-                    error={errors.jumlah_barang?.message}
-                  />
+              {/* Jumlah Barang (Selalu Tampil di Satuan & Bulk) */}
+              <div className={watchMode === 'bulk' ? 'sm:col-span-2 bg-[var(--module-primary-subtle)] border border-[var(--module-primary)]/20 rounded-lg p-3' : ''}>
+                <Input
+                  label={watchMode === 'bulk' ? 'Jumlah Unit Barang yang Didaftarkan Sekaligus *' : 'Jumlah *'}
+                  type="number"
+                  min={1}
+                  max={watchMode === 'bulk' ? 100 : 10000}
+                  placeholder="Contoh: 1"
+                  {...register('jumlah', {
+                    valueAsNumber: true,
+                    onChange: (e) => {
+                      const val = parseInt(e.target.value, 10) || 1;
+                      if (watchMode === 'bulk') {
+                        setValue('jumlah_barang', Math.min(100, Math.max(1, val)));
+                      }
+                    },
+                  })}
+                  error={errors.jumlah?.message}
+                />
+                {watchMode === 'bulk' ? (
                   <p className="text-2xs text-slate-700 mt-1">
                     Sistem akan membuat <strong>{watchJumlah || 1} unit</strong> record aset identik secara otomatis di database dengan nomor urut berurutan.
                   </p>
-                </div>
-              ) : (
-                /* Mode Satuan: Input Nomor Seri */
+                ) : (
+                  <p className="text-2xs text-slate-400 mt-1">
+                    Kuantitas barang inventaris pada entri ini (default 1 unit).
+                  </p>
+                )}
+              </div>
+
+              {/* Nomor Seri pada Mode Satuan */}
+              {watchMode === 'satuan' && (
                 <Input
                   label="Nomor Seri (Serial Number)"
                   placeholder="Contoh: SN-889912001 (Opsional)"
@@ -463,12 +541,60 @@ export default function CreateAsetPage() {
                 />
               )}
 
+              {/* Tanggal Pengadaan */}
+              <Input
+                label="Tanggal Pengadaan"
+                type="date"
+                {...register('tanggal_pengadaan')}
+                error={errors.tanggal_pengadaan?.message}
+              />
+
               {/* Tanggal Perolehan */}
               <Input
                 label="Tanggal Perolehan / Pembelian *"
                 type="date"
                 {...register('tanggal_perolehan')}
                 error={errors.tanggal_perolehan?.message}
+              />
+
+              {/* Asal Pengadaan */}
+              <Controller
+                name="asal_pengadaan"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label="Asal Pengadaan"
+                    placeholder="Pilih asal/sumber pengadaan..."
+                    options={[
+                      { value: '', label: '-- Pilih Asal Pengadaan --' },
+                      ...asalPengadaanOptions,
+                    ]}
+                    value={field.value || ''}
+                    onChange={(val) => field.onChange(val ? String(val) : '')}
+                    error={errors.asal_pengadaan?.message}
+                  />
+                )}
+              />
+
+              {/* Supplier / Vendor */}
+              <Controller
+                name="vendor_id"
+                control={control}
+                render={({ field }) => (
+                  <AsyncSelect
+                    label="Supplier / Vendor"
+                    placeholder="Cari supplier atau vendor rekanan..."
+                    loadOptions={loadVendorOptions}
+                    value={selectedVendor}
+                    onChange={(sel) => {
+                      const opt = sel as { value: string; label: string } | null;
+                      setSelectedVendor(opt);
+                      field.onChange(opt ? Number(opt.value) : null);
+                    }}
+                    error={errors.vendor_id?.message}
+                    isClearable
+                  />
+                )}
               />
 
               {/* Harga Perolehan */}

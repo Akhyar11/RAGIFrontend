@@ -396,10 +396,40 @@ export default function DetailAsetPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-2xs font-medium text-slate-500 uppercase">Tanggal Pengadaan</p>
+                <p className="text-xs text-slate-700">
+                  {aset.tanggal_pengadaan ? formatDate(aset.tanggal_pengadaan) : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-2xs font-medium text-slate-500 uppercase">Tanggal Perolehan</p>
+                <p className="text-xs text-slate-700">
+                  {aset.tanggal_perolehan ? formatDate(aset.tanggal_perolehan) : '-'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-2xs font-medium text-slate-500 uppercase">Asal Pengadaan</p>
+                <p className="text-xs text-slate-700">
+                  {aset.asal_pengadaan || '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-2xs font-medium text-slate-500 uppercase">Jumlah</p>
+                <p className="text-xs font-semibold text-slate-800">
+                  {aset.jumlah ?? 1} Unit
+                </p>
+              </div>
+            </div>
+
             <div>
-              <p className="text-2xs font-medium text-slate-500 uppercase">Tanggal Perolehan</p>
+              <p className="text-2xs font-medium text-slate-500 uppercase">Supplier / Vendor</p>
               <p className="text-xs text-slate-700">
-                {aset.tanggal_perolehan ? formatDate(aset.tanggal_perolehan) : '-'}
+                {aset.vendor ? `${aset.vendor.nama} (${aset.vendor.kode})` : '-'}
               </p>
             </div>
 

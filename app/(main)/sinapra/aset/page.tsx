@@ -408,7 +408,7 @@ export default function AsetPage() {
             {row.kode_aset}
           </span>
           <span className="text-2xs text-slate-400 font-mono block">
-            ID #{row.id}
+            ID #{row.id} • Qty: {row.jumlah ?? 1} Unit
           </span>
         </div>
       ),
@@ -468,8 +468,17 @@ export default function AsetPage() {
             {formatCurrency(row.harga_perolehan)}
           </span>
           <span className="text-2xs text-slate-400 block">
-            {row.tanggal_perolehan ? formatDate(row.tanggal_perolehan) : '-'}
+            {row.tanggal_pengadaan
+              ? `Pengadaan: ${formatDate(row.tanggal_pengadaan)}`
+              : row.tanggal_perolehan
+              ? formatDate(row.tanggal_perolehan)
+              : '-'}
           </span>
+          {(row.asal_pengadaan || row.vendor) && (
+            <span className="text-2xs text-slate-500 block line-clamp-1">
+              {[row.asal_pengadaan, row.vendor?.nama].filter(Boolean).join(' • ')}
+            </span>
+          )}
         </div>
       ),
     },

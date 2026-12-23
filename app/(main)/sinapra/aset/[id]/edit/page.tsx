@@ -13,7 +13,8 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { sinapraService } from '@/services/sinapra.service';
 import { simpegService } from '@/services/simpeg.service';
 import { siakadService } from '@/services/siakad.service';
-import type { AsetFormPayload, KategoriAset, Ruangan } from '@/types/sinapra.types';
+import { referensiService } from '@/services/referensi.service';
+import type { AsetFormPayload, KategoriAset, Ruangan, MasterVendor } from '@/types/sinapra.types';
 
 export default function EditAsetPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -27,17 +28,23 @@ export default function EditAsetPage({ params }: { params: Promise<{ id: string 
   const [selectedRuanganObj, setSelectedRuanganObj] = useState<{ value: string; label: string } | null>(null);
   const [selectedProdiObj, setSelectedProdiObj] = useState<{ value: string; label: string } | null>(null);
   const [selectedPegawaiObj, setSelectedPegawaiObj] = useState<{ value: string; label: string } | null>(null);
+  const [selectedVendorObj, setSelectedVendorObj] = useState<{ value: string; label: string } | null>(null);
+  const [asalPengadaanOptions, setAsalPengadaanOptions] = useState<{ value: string; label: string }[]>([]);
 
   const [formData, setFormData] = useState<AsetFormPayload>({
     kategori_id: 0,
     ruangan_id: undefined,
     program_studi_id: null,
     penanggung_jawab_pegawai_id: undefined,
+    vendor_id: null,
     kode_aset: '',
     nama: '',
     merk: '',
     nomor_seri: '',
     tanggal_perolehan: '',
+    tanggal_pengadaan: '',
+    asal_pengadaan: '',
+    jumlah: 1,
     harga_perolehan: 0,
     kondisi: 'baik',
     status: 'tersedia',
@@ -45,6 +52,25 @@ export default function EditAsetPage({ params }: { params: Promise<{ id: string 
     spesifikasi: '',
     keterangan: '',
   });
+
+  useEffect(() => {
+    let active = true;
+    referensiService
+      .getByTipe('sumber_anggaran_pengadaan', 'sinapra')
+      .then((list) => {
+        if (!active) return;
+        setAsalPengadaanOptions(
+          (Array.isArray(list) ? list : []).map((item) => ({
+            value: item.nama,
+            label: item.nama,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const fetchDetail = async () => {
@@ -71,17 +97,27 @@ export default function EditAsetPage({ params }: { params: Promise<{ id: string 
               label: `${data.penanggung_jawab.nama_lengkap}${data.penanggung_jawab.nip ? ` (${data.penanggung_jawab.nip})` : ''} - ${data.penanggung_jawab.unit_kerja?.nama || 'Tanpa Unit'}`
             });
           }
+          if (data.vendor) {
+            setSelectedVendorObj({
+              value: data.vendor.id.toString(),
+              label: `${data.vendor.kode} - ${data.vendor.nama}`,
+            });
+          }
 
           setFormData({
             kategori_id: data.kategori_id,
             ruangan_id: data.ruangan_id || undefined,
             program_studi_id: data.program_studi_id || null,
             penanggung_jawab_pegawai_id: data.penanggung_jawab_pegawai_id || undefined,
+            vendor_id: data.vendor_id || null,
             kode_aset: data.kode_aset,
             nama: data.nama,
             merk: data.merk || '',
             nomor_seri: data.nomor_seri || '',
             tanggal_perolehan: data.tanggal_perolehan ? data.tanggal_perolehan.split('T')[0] : '',
+            tanggal_pengadaan: data.tanggal_pengadaan ? data.tanggal_pengadaan.split('T')[0] : '',
+            asal_pengadaan: data.asal_pengadaan || '',
+            jumlah: data.jumlah ?? 1,
             harga_perolehan: data.harga_perolehan,
             kondisi: data.kondisi,
             status: data.status,
@@ -158,6 +194,31 @@ export default function EditAsetPage({ params }: { params: Promise<{ id: string 
       return [];
     }
   };
+
+  const loadVendorOptions = async (inputValue: string) => {
+    try {
+      const res = await sinapraService.getMasterVendorList({ search: inputValue, is_active: true });
+      const raw = res?.data as unknown;
+      const list = Array.isArray(raw)
+        ? raw
+        : (raw as { items?: MasterVendor[] } | undefined)?.items || [];
+      if (Array.isArray(list)) {
+        return list.map((v: MasterVendor) => ({
+          value: v.id.toString(),
+          label: `${v.kode} - ${v.nama}`,
+        }));
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  };
+
+  const mergedAsalOptions =
+    formData.asal_pengadaan &&
+    !asalPengadaanOptions.some((opt) => opt.value === formData.asal_pengadaan)
+      ? [{ value: formData.asal_pengadaan, label: formData.asal_pengadaan }, ...asalPengadaanOptions]
+      : asalPengadaanOptions;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,6 +318,45 @@ export default function EditAsetPage({ params }: { params: Promise<{ id: string 
               required
               value={formData.tanggal_perolehan}
               onChange={(e) => setFormData({ ...formData, tanggal_perolehan: e.target.value })}
+            />
+
+            <Input
+              label="Tanggal Pengadaan"
+              type="date"
+              value={formData.tanggal_pengadaan || ''}
+              onChange={(e) => setFormData({ ...formData, tanggal_pengadaan: e.target.value })}
+            />
+
+            <Select
+              label="Asal Pengadaan"
+              value={formData.asal_pengadaan || ''}
+              onChange={(val) => setFormData({ ...formData, asal_pengadaan: val ? String(val) : '' })}
+              options={[
+                { value: '', label: '-- Pilih Asal Pengadaan --' },
+                ...mergedAsalOptions,
+              ]}
+            />
+
+            <AsyncSelect
+              label="Supplier / Vendor"
+              placeholder="Cari supplier atau vendor..."
+              value={selectedVendorObj}
+              onChange={(sel) => {
+                const opt = sel as { value: string; label: string } | null;
+                setSelectedVendorObj(opt);
+                setFormData({ ...formData, vendor_id: opt ? parseInt(opt.value, 10) : null });
+              }}
+              loadOptions={loadVendorOptions}
+              isClearable
+            />
+
+            <Input
+              label="Jumlah (Unit)"
+              type="number"
+              min={1}
+              max={10000}
+              value={formData.jumlah ?? 1}
+              onChange={(e) => setFormData({ ...formData, jumlah: Math.max(1, parseInt(e.target.value, 10) || 1) })}
             />
 
             <Input

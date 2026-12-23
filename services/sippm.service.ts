@@ -41,6 +41,9 @@ import type {
   ReviewerProposalsResponse,
   MasterTemplateDokumen,
   SippmDashboardAnalytics,
+  HibahPublikasi,
+  HibahPublikasiEligibility,
+  VerifyHibahPublikasiPayload,
 } from '@/types/sippm.types';
 
 export type MasterResourceSlug =
@@ -1278,6 +1281,98 @@ export const sippmService = {
       params,
     });
     return data;
+  },
+
+  // ------------------------------------------------------------
+  // Hibah Publikasi (Syarat LK/GB & Kewajiban LK)
+  // ------------------------------------------------------------
+  getHibahPublikasiEligibility: async (
+    jenisSlug: 'syarat-lk-gb' | 'kewajiban-lk'
+  ): Promise<ApiResponse<HibahPublikasiEligibility>> => {
+    const { data } = await apiClient.get<ApiResponse<HibahPublikasiEligibility>>(
+      `/sippm/hibah-publikasi/${jenisSlug}/eligibility`
+    );
+    return data;
+  },
+
+  getEligiblePublikasiForHibah: async (
+    jenisSlug: 'syarat-lk-gb' | 'kewajiban-lk',
+    search?: string
+  ): Promise<ApiResponse<PublikasiIlmiah[]>> => {
+    const { data } = await apiClient.get<ApiResponse<PublikasiIlmiah[]>>(
+      `/sippm/hibah-publikasi/${jenisSlug}/eligible-publikasi`,
+      { params: search ? { search } : undefined }
+    );
+    return data;
+  },
+
+  getHibahPublikasiList: async (
+    jenisSlug: 'syarat-lk-gb' | 'kewajiban-lk',
+    params?: Record<string, string | number | undefined>
+  ): Promise<PaginatedResponse<HibahPublikasi> & { eligibility?: HibahPublikasiEligibility }> => {
+    const { data } = await apiClient.get<
+      PaginatedResponse<HibahPublikasi> & { eligibility?: HibahPublikasiEligibility }
+    >(`/sippm/hibah-publikasi/${jenisSlug}`, { params });
+    return data;
+  },
+
+  getHibahPublikasiDetail: async (id: number): Promise<ApiResponse<HibahPublikasi>> => {
+    const { data } = await apiClient.get<ApiResponse<HibahPublikasi>>(`/sippm/hibah-publikasi/${id}`);
+    return data;
+  },
+
+  createHibahPublikasi: async (
+    jenisSlug: 'syarat-lk-gb' | 'kewajiban-lk',
+    payload: {
+      publikasi_id: number;
+      dokumen_pendukung: File;
+      catatan_pengusul?: string | null;
+    }
+  ): Promise<ApiResponse<HibahPublikasi>> => {
+    const formData = new FormData();
+    formData.append('publikasi_id', String(payload.publikasi_id));
+    formData.append('dokumen_pendukung', payload.dokumen_pendukung);
+    if (payload.catatan_pengusul) {
+      formData.append('catatan_pengusul', payload.catatan_pengusul);
+    }
+
+    const { data } = await apiClient.post<ApiResponse<HibahPublikasi>>(
+      `/sippm/hibah-publikasi/${jenisSlug}`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return data;
+  },
+
+  verifyHibahPublikasi: async (
+    id: number,
+    payload: VerifyHibahPublikasiPayload
+  ): Promise<ApiResponse<HibahPublikasi>> => {
+    const { data } = await apiClient.post<ApiResponse<HibahPublikasi>>(
+      `/sippm/hibah-publikasi/${id}/verify`,
+      payload
+    );
+    return data;
+  },
+
+  downloadHibahPublikasiDokumen: async (id: number): Promise<{ download_url: string; nama_file: string }> => {
+    const { data } = await apiClient.get<ApiResponse<{ download_url: string; nama_file: string }>>(
+      `/sippm/hibah-publikasi/${id}/download-dokumen`
+    );
+    if (!data.data?.download_url) {
+      throw new Error('URL unduhan dokumen pendukung tidak tersedia.');
+    }
+    return data.data;
+  },
+
+  downloadHibahPublikasiBukti: async (id: number): Promise<{ download_url: string }> => {
+    const { data } = await apiClient.get<ApiResponse<{ download_url: string }>>(
+      `/sippm/hibah-publikasi/${id}/download-bukti-transfer`
+    );
+    if (!data.data?.download_url) {
+      throw new Error('URL unduhan bukti transfer tidak tersedia.');
+    }
+    return data.data;
   },
 };
 

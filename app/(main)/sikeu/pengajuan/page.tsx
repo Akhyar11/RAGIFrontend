@@ -106,6 +106,20 @@ export default function PengajuanOperasionalPage() {
     hasPermission('sikeu.pengajuan.read') ||
     hasPermission('sikeu.pengajuan.create');
   const [activeTab, setActiveTab] = useState<'operasional' | 'simpeg' | 'spmb' | 'gaji' | 'hibah_sippm'>('operasional');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (
+      tabParam === 'operasional' ||
+      tabParam === 'simpeg' ||
+      tabParam === 'spmb' ||
+      tabParam === 'gaji' ||
+      tabParam === 'hibah_sippm'
+    ) {
+      queueMicrotask(() => setActiveTab(tabParam));
+    }
+  }, []);
   const [data, setData] = useState<PengajuanOperasional[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -870,31 +884,57 @@ export default function PengajuanOperasionalPage() {
     },
   ];
 
-  // TAB HIBAH INTERNAL (BUNDLE SIPPM PER PERIODE) COLUMNS
+  // TAB HIBAH INTERNAL (SIPPM: BUNDLE PROPOSAL & HIBAH PUBLIKASI 1-PER-1) COLUMNS
   const columnsHibahSippm: ColumnDef<PengajuanOperasional>[] = [
     {
       key: 'nomor_pengajuan',
-      label: 'BUNDLE / PERIODE HIBAH',
-      render: (row) => (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900 text-xs font-mono">{row.nomor_pengajuan}</span>
-            <Badge variant="info" className="text-2xs">HIBAH SIPPM</Badge>
+      label: 'PENGAJUAN / REFERENSI HIBAH',
+      render: (row) => {
+        const isPublikasi = row.kanal === 'sippm_hibah_publikasi';
+        const refText = String(row.referensi_eksternal || row.sumber_id || '');
+        const isSyaratLkGb =
+          refText.includes('SYARAT-LK-GB') ||
+          String(row.judul_pengajuan || '').toUpperCase().includes('SYARAT LK/GB');
+
+        return (
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-bold text-slate-900 text-xs font-mono">{row.nomor_pengajuan}</span>
+              <Badge variant="info" className="text-2xs">HIBAH SIPPM</Badge>
+              {isPublikasi ? (
+                <Badge variant={isSyaratLkGb ? 'purple' : 'amber'} className="text-2xs">
+                  {isSyaratLkGb ? 'HIBAH PUBLIKASI • SYARAT LK/GB' : 'HIBAH PUBLIKASI • KEWAJIBAN LK'}
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-2xs">HIBAH PROPOSAL</Badge>
+              )}
+            </div>
+            <p className="text-xs font-medium text-slate-800 line-clamp-1">{row.judul_pengajuan}</p>
+            <p className="text-2xs text-slate-400">Ref: {refText || '-'}</p>
           </div>
-          <p className="text-xs font-medium text-slate-800 line-clamp-1">{row.judul_pengajuan}</p>
-          <p className="text-2xs text-slate-400">Ref: {row.referensi_eksternal || row.sumber_id || '-'}</p>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'proposal',
-      label: 'PROPOSAL',
-      render: (row) => (
-        <div>
-          <p className="text-xs font-semibold text-slate-900">{row.items?.length || 0} Proposal</p>
-          <p className="text-2xs text-slate-400">Bundle per periode hibah</p>
-        </div>
-      ),
+      label: 'ITEM / SKEMA',
+      render: (row) => {
+        const isPublikasi = row.kanal === 'sippm_hibah_publikasi';
+        if (isPublikasi) {
+          return (
+            <div>
+              <p className="text-xs font-semibold text-slate-900">1 Publikasi (1 per 1)</p>
+              <p className="text-2xs text-slate-400">Pengajuan Hibah Publikasi Dosen</p>
+            </div>
+          );
+        }
+        return (
+          <div>
+            <p className="text-xs font-semibold text-slate-900">{row.items?.length || 0} Proposal</p>
+            <p className="text-2xs text-slate-400">Bundle per periode hibah</p>
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -923,18 +963,22 @@ export default function PengajuanOperasionalPage() {
       label: 'AKSI',
       align: 'right',
       render: (row) => {
-        const items: any[] = [
-          {
+        const isPublikasi = row.kanal === 'sippm_hibah_publikasi';
+        const items: { label: string; icon?: React.ReactNode; onClick: () => void }[] = [];
+
+        if (!isPublikasi) {
+          items.push({
             label: 'Lihat Rincian Proposal Bundle',
             icon: <Eye size={16} />,
             onClick: () => setDetailHibahBundle(row),
-          },
-          {
-            label: 'Buka Halaman Detail Pengajuan',
-            icon: <Building2 size={16} />,
-            onClick: () => router.push(`/sikeu/pengajuan/${row.id}`),
-          },
-        ];
+          });
+        }
+
+        items.push({
+          label: 'Buka Halaman Detail Pengajuan',
+          icon: <Building2 size={16} />,
+          onClick: () => router.push(`/sikeu/pengajuan/${row.id}`),
+        });
 
         if (row.status === 'disetujui') {
           items.unshift({

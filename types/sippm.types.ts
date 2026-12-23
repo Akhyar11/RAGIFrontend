@@ -1552,4 +1552,93 @@ export interface SippmDashboardAnalytics {
   } | null;
 }
 
+export type JenisHibahPublikasi = 'syarat_lk_gb' | 'kewajiban_lk';
+export type StatusHibahPublikasi = 'menunggu_verifikasi' | 'disetujui' | 'ditolak' | 'cair';
+
+export interface HibahPublikasiEligibility {
+  jenis_hibah: JenisHibahPublikasi;
+  jenis_hibah_label: string;
+  allowed_indexing: string[];
+  is_verifier: boolean;
+  pegawai_id?: number | null;
+  nama_lengkap: string;
+  jabatan_fungsional?: string | null;
+  jabatan_eligible: boolean;
+  can_access_page: boolean;
+  can_submit: boolean;
+  has_approved_lifetime: boolean;
+  has_pending: boolean;
+  last_approved_year?: number | null;
+  next_eligible_year?: number | null;
+  reason?: string | null;
+  bank_info: {
+    nama_bank?: string | null;
+    nomor_rekening?: string | null;
+    nama_rekening?: string | null;
+  };
+}
+
+export interface HibahPublikasi {
+  id: number;
+  kode_pengajuan: string;
+  jenis_hibah: JenisHibahPublikasi;
+  jenis_hibah_label?: string;
+  pegawai_id: number;
+  user_id: number;
+  publikasi_id: number;
+  judul_publikasi_snapshot: string;
+  indexing_snapshot: string;
+  jabatan_fungsional_snapshot: string;
+  dokumen_pendukung_path?: string | null;
+  dokumen_pendukung_nama?: string | null;
+  dokumen_pendukung_url?: string | null;
+  has_dokumen_pendukung?: boolean;
+  catatan_pengusul?: string | null;
+  status: StatusHibahPublikasi;
+  nominal_disetujui?: number | string | null;
+  catatan_verifikasi?: string | null;
+  verified_by?: number | null;
+  verified_at?: string | null;
+  tahun_disetujui?: number | null;
+  sikeu_pengajuan_id?: number | null;
+  tgl_cair?: string | null;
+  bukti_transfer_path?: string | null;
+  bukti_transfer_url?: string | null;
+  has_bukti_transfer?: boolean;
+  created_at: string;
+  updated_at?: string;
+  pegawai?: {
+    id: number;
+    nama_lengkap: string;
+    nip?: string | null;
+    nidn?: string | null;
+    nama_bank?: string | null;
+    nomor_rekening?: string | null;
+    nama_rekening?: string | null;
+    unit_kerja?: { id: number; nama: string } | null;
+    jabatan_fungsional?: { id: number; nama: string } | null;
+  } | null;
+  publikasi?: PublikasiIlmiah | null;
+  verifier?: { id: number; name: string; email?: string } | null;
+  sikeu_pengajuan?: {
+    id: number;
+    nomor_pengajuan: string;
+    status: string;
+    nominal_diajukan?: number | string;
+    nominal_disetujui?: number | string;
+    tanggal_pencairan?: string | null;
+    bukti_pencairan_path?: string | null;
+    nama_bank_penerima?: string | null;
+    nomor_rekening_penerima?: string | null;
+    nama_rekening_penerima?: string | null;
+  } | null;
+}
+
+export interface VerifyHibahPublikasiPayload {
+  action: 'setujui' | 'tolak';
+  nominal_disetujui?: number;
+  catatan_verifikasi?: string | null;
+}
+
+
 

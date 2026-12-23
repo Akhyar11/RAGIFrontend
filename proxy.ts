@@ -25,6 +25,7 @@ const PUBLIC_PATHS = new Set([
   '/validasi-dispensasi',
   '/validasi-kartu-ujian',
   '/validasi-dokumen',
+  '/validasi-sk',
   '/sikeu/validasi-pembayaran',
 ]);
 

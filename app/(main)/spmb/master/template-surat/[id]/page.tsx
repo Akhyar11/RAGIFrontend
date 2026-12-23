@@ -7,6 +7,7 @@ import { spmbService } from '@/services/spmb.service';
 import { TemplateSuratSpmb } from '@/types/spmb.types';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { QrContohSk } from '@/components/spmb/QrContohSk';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -198,14 +199,10 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
                 <div className="text-center flex flex-col gap-2 min-w-0 max-w-[16rem]">
                   <p>{template.kota_penetapan || 'Kota'}, [tanggal penetapan]</p>
                   <p className="font-semibold">{jabatanPenandatangan}</p>
-                  <div className="h-16 flex items-center justify-center text-2xs font-sans text-slate-300 italic">
-                    {template.tanda_tangan_gambar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={template.tanda_tangan_gambar} alt="Tanda tangan" className="h-16 w-auto" />
-                    ) : (
-                      'tanda tangan'
-                    )}
+                  <div className="flex justify-center">
+                    <QrContohSk />
                   </div>
+                  <p className="text-2xs font-sans text-slate-400">QR asli dibuat per surat saat PDF dicetak</p>
                   <p className="font-bold underline underline-offset-2">{namaPenandatangan}</p>
                   <p className="text-2xs">NIP/NIDN: {nipPenandatangan}</p>
                 </div>

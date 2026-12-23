@@ -304,7 +304,28 @@ export interface KeputusanMassalPaket {
   selesai_at: string | null;
 }
 
+export interface ValidasiSk {
+  nomor_sk: string | null;
+  no_pendaftaran: string;
+  nama: string;
+  program_studi: string;
+  jenjang: string;
+  hasil: 'diterima' | 'ditolak';
+  jalur: string;
+  gelombang: string;
+  tanggal_penetapan: string;
+  nama_penandatangan: string;
+  jabatan_penandatangan: string;
+  diterbitkan_at: string;
+  verified_at: string;
+}
+
 export const spmbService = {
+  validasiSkPublic: async (token: string): Promise<{ data?: ValidasiSk }> => {
+    const response = await api.get(`/v1/spmb/sk/validasi/${encodeURIComponent(token)}`);
+    return response.data;
+  },
+
   getProgramStudi: async (params?: { page?: number; limit?: number; search?: string; sort_by?: string; sort_dir?: string }) => {
     const response = await api.get('/spmb/prodi', { params });
     return response.data;

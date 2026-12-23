@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Clock,
   Download,
+  FileCheck2,
   FileText,
   UserCheck,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import {
   SifatSuratBadge,
   StatusDisposisiBadge,
+  openPdfBlobInNewTab,
 } from '@/components/arsip/SuratMasukComponents';
 import { TindakLanjutDisposisiModal } from '@/components/simpeg/SimpegSuratMasukTab';
 import { simpegService } from '@/services/simpeg.service';
@@ -77,6 +79,19 @@ export default function SimpegSuratMasukDetailPage() {
       }
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Gagal mengunduh berkas surat masuk.'));
+    }
+  };
+
+  const handleDownloadLembarDisposisi = async () => {
+    if (!surat) return;
+    try {
+      const blob = await simpegService.downloadMyLembarDisposisi(surat.id);
+      openPdfBlobInNewTab(
+        blob,
+        `Lembar_Disposisi_${surat.nomor_agenda.replace(/[\/\\]/g, '_')}.pdf`
+      );
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal mengunduh dokumen Lembar Disposisi.'));
     }
   };
 
@@ -150,18 +165,30 @@ export default function SimpegSuratMasukDetailPage() {
           </p>
         </div>
 
-        {(surat.has_file || surat.file_surat_path) && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="md"
-            icon={<Download size={16} />}
-            onClick={handleDownload}
+            icon={<FileCheck2 size={16} />}
+            onClick={handleDownloadLembarDisposisi}
             className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
           >
-            Unduh Berkas Surat
+            Lembar Disposisi (PDF)
           </Button>
-        )}
+          {(surat.has_file || surat.file_surat_path) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              icon={<Download size={16} />}
+              onClick={handleDownload}
+              className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
+            >
+              Unduh Berkas Surat
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -11,6 +11,7 @@ import {
   Trash2,
   UserCheck,
   Download,
+  FileCheck2,
   CheckCircle2,
   Clock,
 } from 'lucide-react';
@@ -26,10 +27,10 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
-  DisposisiSuratMasukModal,
   SifatSuratBadge,
   StatusDisposisiBadge,
   loadArsipPegawaiOptions,
+  openPdfBlobInNewTab,
 } from '@/components/arsip/SuratMasukComponents';
 import { arsipService } from '@/services/arsip.service';
 import { useAuth } from '@/hooks/useAuth';
@@ -68,12 +69,6 @@ export default function ArsipSuratMasukListPage() {
   const [filterTanggalSampai, setFilterTanggalSampai] = useState('');
   const [sortBy, setSortBy] = useState('tanggal_terima');
   const [sortDir, setSortDir] = useState('desc');
-
-  // Disposisi Modal State
-  const [disposisiModal, setDisposisiModal] = useState<{
-    isOpen: boolean;
-    surat: SuratMasuk | null;
-  }>({ isOpen: false, surat: null });
 
   // Delete ConfirmDialog State
   const [deleteDialog, setDeleteDialog] = useState<{
@@ -177,6 +172,18 @@ export default function ArsipSuratMasukListPage() {
       }
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Gagal mengunduh berkas surat masuk.'));
+    }
+  };
+
+  const handleDownloadLembarDisposisi = async (row: SuratMasuk) => {
+    try {
+      const blob = await arsipService.downloadLembarDisposisi(row.id);
+      openPdfBlobInNewTab(
+        blob,
+        `Lembar_Disposisi_${row.nomor_agenda.replace(/[\/\\]/g, '_')}.pdf`
+      );
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal mengunduh dokumen Lembar Disposisi.'));
     }
   };
 
@@ -299,6 +306,12 @@ export default function ArsipSuratMasukListPage() {
               Tanpa Scan
             </span>
           )}
+          {(row.has_lembar_disposisi || row.status_disposisi !== 'belum_disposisi') && (
+            <span className="text-2xs text-[var(--module-primary)] font-medium inline-flex items-center gap-0.5">
+              <FileCheck2 size={10} />
+              Lembar Disposisi
+            </span>
+          )}
         </div>
       ),
     },
@@ -323,7 +336,7 @@ export default function ArsipSuratMasukListPage() {
                           ? 'Ubah Disposisi Pegawai'
                           : 'Tunjuk Pegawai Disposisi',
                       icon: <UserCheck size={14} className="text-[var(--module-primary)]" />,
-                      onClick: () => setDisposisiModal({ isOpen: true, surat: row }),
+                      onClick: () => router.push(`/arsip/surat-masuk/${row.id}/disposisi`),
                     },
                   ]
                 : []),
@@ -333,6 +346,15 @@ export default function ArsipSuratMasukListPage() {
                       label: 'Edit Data Surat',
                       icon: <Edit2 size={14} />,
                       onClick: () => router.push(`/arsip/surat-masuk/${row.id}/edit`),
+                    },
+                  ]
+                : []),
+              ...(row.has_lembar_disposisi || row.status_disposisi !== 'belum_disposisi'
+                ? [
+                    {
+                      label: 'Unduh Lembar Disposisi',
+                      icon: <FileCheck2 size={14} className="text-[var(--module-primary)]" />,
+                      onClick: () => handleDownloadLembarDisposisi(row),
                     },
                   ]
                 : []),
@@ -512,16 +534,6 @@ export default function ArsipSuratMasukListPage() {
           </div>
         </div>
       </Drawer>
-
-      {/* Modal Tunjuk / Ubah Pegawai Disposisi (Khusus Pimpinan) */}
-      {canDisposisi && (
-        <DisposisiSuratMasukModal
-          isOpen={disposisiModal.isOpen}
-          onClose={() => setDisposisiModal({ isOpen: false, surat: null })}
-          surat={disposisiModal.surat}
-          onSuccess={triggerReload}
-        />
-      )}
 
       {/* Confirm Delete */}
       <ConfirmDialog

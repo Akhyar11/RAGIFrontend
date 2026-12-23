@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -8,6 +8,7 @@ import {
   Calendar,
   Download,
   Edit2,
+  FileCheck2,
   FileText,
   UserCheck,
   Building2,
@@ -18,9 +19,9 @@ import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import {
-  DisposisiSuratMasukModal,
   SifatSuratBadge,
   StatusDisposisiBadge,
+  openPdfBlobInNewTab,
 } from '@/components/arsip/SuratMasukComponents';
 import { arsipService } from '@/services/arsip.service';
 import { useAuth } from '@/hooks/useAuth';
@@ -36,10 +37,6 @@ export default function DetailSuratMasukPage() {
 
   const [surat, setSurat] = useState<SuratMasuk | null>(null);
   const [loading, setLoading] = useState(true);
-  const [disposisiOpen, setDisposisiOpen] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const triggerReload = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
     if (!id || isNaN(id)) return;
@@ -59,7 +56,7 @@ export default function DetailSuratMasukPage() {
     return () => {
       active = false;
     };
-  }, [id, reloadKey]);
+  }, [id]);
 
   const handleDownload = async () => {
     if (!surat) return;
@@ -81,6 +78,19 @@ export default function DetailSuratMasukPage() {
       }
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Gagal mengunduh berkas surat masuk.'));
+    }
+  };
+
+  const handleDownloadLembarDisposisi = async () => {
+    if (!surat) return;
+    try {
+      const blob = await arsipService.downloadLembarDisposisi(surat.id);
+      openPdfBlobInNewTab(
+        blob,
+        `Lembar_Disposisi_${surat.nomor_agenda.replace(/[\/\\]/g, '_')}.pdf`
+      );
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal mengunduh dokumen Lembar Disposisi.'));
     }
   };
 
@@ -111,6 +121,8 @@ export default function DetailSuratMasukPage() {
       : surat.disposisi_pegawai
       ? [surat.disposisi_pegawai]
       : [];
+  const isDisposisiApproved =
+    surat.status_disposisi !== 'belum_disposisi' || Boolean(surat.has_lembar_disposisi || surat.disposisi_at);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -165,6 +177,18 @@ export default function DetailSuratMasukPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isDisposisiApproved && (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              icon={<FileCheck2 size={16} />}
+              onClick={handleDownloadLembarDisposisi}
+              className="border-[var(--module-primary)] text-[var(--module-primary)] hover:bg-[var(--module-primary-subtle,#f0fdfa)]"
+            >
+              Lembar Disposisi (PDF)
+            </Button>
+          )}
           {(surat.has_file || surat.file_surat_path) && (
             <Button
               type="button"
@@ -178,16 +202,17 @@ export default function DetailSuratMasukPage() {
             </Button>
           )}
           {canDisposisi && (
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              icon={<UserCheck size={16} />}
-              onClick={() => setDisposisiOpen(true)}
-              className="bg-[var(--module-primary)] hover:opacity-90 text-white"
-            >
-              {recipients.length > 0 ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi'}
-            </Button>
+            <Link href={`/arsip/surat-masuk/${surat.id}/disposisi`}>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                icon={<UserCheck size={16} />}
+                className="bg-[var(--module-primary)] hover:opacity-90 text-white"
+              >
+                {recipients.length > 0 ? 'Ubah Disposisi Pegawai' : 'Tunjuk Pegawai Disposisi'}
+              </Button>
+            </Link>
           )}
         </div>
       </div>
@@ -235,6 +260,17 @@ export default function DetailSuratMasukPage() {
                   {surat.tanggal_terima}
                 </p>
               </div>
+              {surat.tanggal_acara && (
+                <div>
+                  <span className="text-2xs uppercase text-slate-400 font-semibold block">
+                    Hari / Tanggal Kegiatan
+                  </span>
+                  <p className="font-medium text-slate-800 mt-0.5 inline-flex items-center gap-1">
+                    <Calendar size={13} className="text-slate-400" />
+                    {surat.tanggal_acara}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>
@@ -278,15 +314,35 @@ export default function DetailSuratMasukPage() {
 
               <div>
                 <span className="text-2xs uppercase text-slate-400 font-semibold block">
-                  Instruksi / Catatan Disposisi Pimpinan
+                  Perintah / Informasi Disposisi Pimpinan
                 </span>
                 <p className="text-slate-800 mt-0.5 whitespace-pre-line">
                   {surat.disposisi_catatan || 'Tidak ada catatan disposisi tambahan.'}
                 </p>
+                {surat.disposisi_catatan_lain && (
+                  <div className="mt-2 pt-2 border-t border-slate-100">
+                    <span className="text-2xs uppercase text-slate-400 font-semibold block">Catatan Lain</span>
+                    <p className="text-slate-700 mt-0.5 whitespace-pre-line">{surat.disposisi_catatan_lain}</p>
+                  </div>
+                )}
+                {surat.disposisi_ttd_url && (
+                  <div className="mt-2 pt-2 border-t border-slate-100">
+                    <span className="text-2xs uppercase text-slate-400 font-semibold block">
+                      Tanda Tangan Pimpinan
+                    </span>
+                    <div className="mt-1 inline-block p-2 bg-slate-50 border border-slate-200 rounded-lg">
+                      <img
+                        src={surat.disposisi_ttd_url}
+                        alt="Tanda tangan pimpinan"
+                        className="h-14 w-auto object-contain"
+                      />
+                    </div>
+                  </div>
+                )}
                 {surat.disposisi_at && (
                   <p className="text-2xs text-slate-400 mt-1 inline-flex items-center gap-1">
                     <Clock size={11} />
-                    Didisposisikan pada {new Date(surat.disposisi_at).toLocaleString('id-ID')}
+                    Disetujui pada {new Date(surat.disposisi_at).toLocaleString('id-ID')}
                   </p>
                 )}
               </div>
@@ -327,30 +383,22 @@ export default function DetailSuratMasukPage() {
                   : 'Surat masuk ini sedang menunggu penunjukan disposisi oleh Pimpinan.'}
               </p>
               {canDisposisi && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<UserCheck size={14} />}
-                  onClick={() => setDisposisiOpen(true)}
-                  className="bg-[var(--module-primary)] hover:opacity-90 text-white"
-                >
-                  Tunjuk Pegawai Sekarang
-                </Button>
+                <Link href={`/arsip/surat-masuk/${surat.id}/disposisi`}>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<UserCheck size={14} />}
+                    className="bg-[var(--module-primary)] hover:opacity-90 text-white"
+                  >
+                    Tunjuk Pegawai Sekarang
+                  </Button>
+                </Link>
               )}
             </div>
           )}
         </div>
       </div>
-
-      {canDisposisi && (
-        <DisposisiSuratMasukModal
-          isOpen={disposisiOpen}
-          onClose={() => setDisposisiOpen(false)}
-          surat={surat}
-          onSuccess={triggerReload}
-        />
-      )}
     </div>
   );
 }

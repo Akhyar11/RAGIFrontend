@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   Eye,
+  FileCheck2,
   Send,
   RotateCcw,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import {
   SifatSuratBadge,
   StatusDisposisiBadge,
+  openPdfBlobInNewTab,
 } from '@/components/arsip/SuratMasukComponents';
 import { simpegService } from '@/services/simpeg.service';
 import { getApiErrorMessage } from '@/lib/utils';
@@ -310,6 +312,18 @@ export function SimpegSuratMasukTab({
     }
   };
 
+  const handleDownloadLembarDisposisi = async (row: SuratMasuk) => {
+    try {
+      const blob = await simpegService.downloadMyLembarDisposisi(row.id);
+      openPdfBlobInNewTab(
+        blob,
+        `Lembar_Disposisi_${row.nomor_agenda.replace(/[\/\\]/g, '_')}.pdf`
+      );
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Gagal mengunduh dokumen Lembar Disposisi.'));
+    }
+  };
+
   const columns: ColumnDef<SuratMasuk>[] = [
     {
       key: 'no',
@@ -401,6 +415,11 @@ export function SimpegSuratMasukTab({
                 label: 'Update Tindak Lanjut',
                 icon: <ClipboardCheck size={14} className="text-[var(--module-primary)]" />,
                 onClick: () => setTindakLanjutModal({ isOpen: true, surat: row }),
+              },
+              {
+                label: 'Unduh Lembar Disposisi',
+                icon: <FileCheck2 size={14} className="text-[var(--module-primary)]" />,
+                onClick: () => handleDownloadLembarDisposisi(row),
               },
               ...(row.has_file || row.file_surat_path
                 ? [

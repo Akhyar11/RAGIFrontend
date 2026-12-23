@@ -267,7 +267,7 @@ export interface CheckSkResult {
   catatan?: string | null;
 }
 
-export type SifatSuratMasuk = 'biasa' | 'penting' | 'segera' | 'rahasia';
+export type SifatSuratMasuk = 'biasa' | 'rutin' | 'penting' | 'segera' | 'rahasia';
 export type StatusDisposisiSuratMasuk =
   | 'belum_disposisi'
   | 'didisposisikan'
@@ -276,6 +276,7 @@ export type StatusDisposisiSuratMasuk =
 
 export const SIFAT_SURAT_MASUK_OPTIONS = [
   { value: 'biasa', label: 'Biasa' },
+  { value: 'rutin', label: 'Rutin' },
   { value: 'penting', label: 'Penting' },
   { value: 'segera', label: 'Segera' },
   { value: 'rahasia', label: 'Rahasia' },
@@ -347,11 +348,19 @@ export interface SuratMasuk {
   file_surat_path?: string | null;
   file_surat_url?: string | null;
   has_file?: boolean;
+  lembar_disposisi_path?: string | null;
+  lembar_disposisi_url?: string | null;
+  has_lembar_disposisi?: boolean;
+  lembar_disposisi_generated_at?: string | null;
   disposisi_pegawai_id?: number | null;
   disposisi_pegawai_ids?: number[];
   disposisi_by?: number | null;
   disposisi_at?: string | null;
+  disposisi_ttd_path?: string | null;
+  disposisi_ttd_url?: string | null;
+  has_disposisi_ttd?: boolean;
   disposisi_catatan?: string | null;
+  disposisi_catatan_lain?: string | null;
   status_disposisi: StatusDisposisiSuratMasuk | string;
   pegawai_dibaca_at?: string | null;
   catatan_tindak_lanjut?: string | null;
@@ -400,6 +409,10 @@ export interface DisposisiSuratMasukPayload {
   disposisi_pegawai_ids: number[];
   disposisi_pegawai_id?: number;
   disposisi_catatan?: string | null;
+  disposisi_catatan_lain?: string | null;
+  tanggal_acara?: string | null;
+  disposisi_ttd_signature?: string | null;
+  clear_disposisi_ttd?: boolean;
 }
 
 export interface TindakLanjutSuratMasukPayload {

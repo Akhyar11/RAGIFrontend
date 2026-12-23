@@ -23,8 +23,9 @@ const suratMasukSchema = z.object({
   asal_surat: z.string().min(2, 'Asal instansi/pengirim wajib diisi').max(200, 'Maksimal 200 karakter'),
   tanggal_surat: z.string().min(1, 'Tanggal surat wajib diisi'),
   tanggal_terima: z.string().min(1, 'Tanggal terima wajib diisi'),
+  tanggal_acara: z.string().optional(),
   perihal: z.string().min(3, 'Perihal surat minimal 3 karakter').max(255, 'Maksimal 255 karakter'),
-  sifat_surat: z.enum(['biasa', 'penting', 'segera', 'rahasia']),
+  sifat_surat: z.enum(['biasa', 'rutin', 'penting', 'segera', 'rahasia']),
   isi_ringkas: z.string().optional(),
   file_surat: z
     .custom<File | null>()
@@ -59,6 +60,7 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
       asal_surat: initialData?.asal_surat || '',
       tanggal_surat: initialData?.tanggal_surat || todayStr,
       tanggal_terima: initialData?.tanggal_terima || todayStr,
+      tanggal_acara: initialData?.tanggal_acara ? initialData.tanggal_acara.slice(0, 10) : '',
       perihal: initialData?.perihal || '',
       sifat_surat: ((initialData?.sifat_surat as SifatSuratMasuk) || 'biasa'),
       isi_ringkas: initialData?.isi_ringkas || '',
@@ -74,6 +76,7 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
         asal_surat: data.asal_surat,
         tanggal_surat: data.tanggal_surat,
         tanggal_terima: data.tanggal_terima,
+        tanggal_acara: data.tanggal_acara || null,
         perihal: data.perihal,
         sifat_surat: data.sifat_surat,
         isi_ringkas: data.isi_ringkas || null,
@@ -166,6 +169,13 @@ export function SuratMasukForm({ mode, initialData }: SuratMasukFormProps) {
               label="Tanggal Diterima Kampus *"
               {...register('tanggal_terima')}
               error={errors.tanggal_terima?.message}
+            />
+
+            <Input
+              type="date"
+              label="Tanggal Kegiatan / Acara (Opsional)"
+              {...register('tanggal_acara')}
+              error={errors.tanggal_acara?.message}
             />
 
             <div className="md:col-span-2 lg:col-span-3">

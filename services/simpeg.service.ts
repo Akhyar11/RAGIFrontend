@@ -1351,6 +1351,14 @@ export const simpegService = {
     return { blob: response.data };
   },
 
+  downloadMyLembarDisposisi: async (id: number, asAttachment = false): Promise<Blob> => {
+    const response = await apiClient.get(`/simpeg/nomor-surat/surat-masuk/${id}/download-lembar-disposisi`, {
+      params: asAttachment ? { download: 1 } : undefined,
+      responseType: 'blob',
+    });
+    return new Blob([response.data], { type: 'application/pdf' });
+  },
+
   tindakLanjutSuratMasuk: async (
     id: number,
     payload: TindakLanjutSuratMasukPayload

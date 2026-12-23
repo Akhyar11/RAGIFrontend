@@ -243,6 +243,11 @@ export const arsipService = {
       formData.append('tanggal_surat', payload.tanggal_surat);
       formData.append('tanggal_terima', payload.tanggal_terima);
       formData.append('perihal', payload.perihal);
+      if (payload.nama_acara) formData.append('nama_acara', payload.nama_acara);
+      if (payload.tanggal_acara) formData.append('tanggal_acara', payload.tanggal_acara);
+      if (payload.jam_mulai_acara) formData.append('jam_mulai_acara', payload.jam_mulai_acara);
+      if (payload.jam_selesai_acara) formData.append('jam_selesai_acara', payload.jam_selesai_acara);
+      if (payload.lokasi_acara) formData.append('lokasi_acara', payload.lokasi_acara);
       if (payload.sifat_surat) formData.append('sifat_surat', payload.sifat_surat);
       if (payload.isi_ringkas) formData.append('isi_ringkas', payload.isi_ringkas);
       if (payload.disposisi_pegawai_id) formData.append('disposisi_pegawai_id', String(payload.disposisi_pegawai_id));
@@ -267,6 +272,7 @@ export const arsipService = {
       if (payload.tanggal_surat !== undefined) formData.append('tanggal_surat', payload.tanggal_surat);
       if (payload.tanggal_terima !== undefined) formData.append('tanggal_terima', payload.tanggal_terima);
       if (payload.perihal !== undefined) formData.append('perihal', payload.perihal);
+      if (payload.tanggal_acara !== undefined && payload.tanggal_acara !== null) formData.append('tanggal_acara', payload.tanggal_acara);
       if (payload.sifat_surat !== undefined) formData.append('sifat_surat', payload.sifat_surat);
       if (payload.isi_ringkas !== undefined && payload.isi_ringkas !== null) formData.append('isi_ringkas', payload.isi_ringkas);
       if (payload.disposisi_pegawai_id) formData.append('disposisi_pegawai_id', String(payload.disposisi_pegawai_id));
@@ -305,6 +311,14 @@ export const arsipService = {
       responseType: 'blob',
     });
     return { blob: response.data };
+  },
+
+  downloadLembarDisposisi: async (id: number, asAttachment = false): Promise<Blob> => {
+    const response = await apiClient.get(`/arsip/surat-masuk/${id}/download-lembar-disposisi`, {
+      params: asAttachment ? { download: 1 } : undefined,
+      responseType: 'blob',
+    });
+    return new Blob([response.data], { type: 'application/pdf' });
   },
 
   deleteSuratMasuk: async (id: number): Promise<ApiResponse<null>> => {

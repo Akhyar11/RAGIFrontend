@@ -1,5 +1,6 @@
 'use client';
 
+import { FEEDER_PUSH_ENABLED } from '@/services/feeder.service';
 import React, { useState, useEffect } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -577,8 +578,8 @@ export default function AdminMahasiswaBiodataPage() {
                 variant="outline"
                 icon={<RefreshCw size={14} className={syncingFeeder ? 'animate-spin' : ''} />}
                 className="font-bold text-xs"
-                onClick={handleSyncFeeder}
-                disabled={syncingFeeder || saving}
+                onClick={handleSyncFeeder} title={FEEDER_PUSH_ENABLED ? undefined : 'Kirim ke Neo Feeder sedang dinonaktifkan'}
+                disabled={!FEEDER_PUSH_ENABLED || syncingFeeder || saving}
               >
                 {syncingFeeder ? 'Menyinkronkan...' : 'Sinkronkan ke Neo Feeder'}
               </Button>

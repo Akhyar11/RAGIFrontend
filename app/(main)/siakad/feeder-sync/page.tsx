@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
-import { feederService } from '@/services/feeder.service';
+import { feederService, FEEDER_PUSH_ENABLED } from '@/services/feeder.service';
 import toast from 'react-hot-toast';
 import {
   RefreshCw,
@@ -29,7 +29,7 @@ export default function FeederSyncPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'dosen' | 'mahasiswa' | 'akademik' | 'perkuliahan' | 'mappings' | 'logs'>('dosen');
   const [isLoading, setIsLoading] = useState(false);
-  const [tokenInfo, setTokenInfo] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
 
   // Tab → entitas feeder yang tercakup (untuk filter mapping/log per tab)
   const TAB_ENTITIES: Record<string, string[]> = {
@@ -57,15 +57,15 @@ export default function FeederSyncPage() {
     setIsLoading(true);
     try {
       const res = await feederService.getToken();
-      if (res?.data?.token) {
-        setTokenInfo(res.data.token);
+      if (res?.data?.connected) {
+        setIsConnected(true);
         toast.success(res?.message || 'Berhasil terhubung ke Web Service Neo Feeder (Live)');
       } else {
-        setTokenInfo(null);
-        toast.error(res?.message || 'Token tidak ditemukan');
+        setIsConnected(false);
+        toast.error(res?.message || 'Koneksi ke Neo Feeder gagal');
       }
     } catch (error: any) {
-      setTokenInfo(null);
+      setIsConnected(false);
       toast.error(error?.response?.data?.message || error.message || 'Gagal terhubung ke Web Service Neo Feeder (Offline / Port Tertutup)');
     } finally {
       setIsLoading(false);
@@ -316,26 +316,24 @@ export default function FeederSyncPage() {
           <div className="flex items-center gap-3">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                tokenInfo
+                isConnected
                   ? 'bg-emerald-50 text-emerald-600'
                   : 'bg-rose-50 text-rose-600'
               }`}
             >
-              {tokenInfo ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
+              {isConnected ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Status Koneksi Web Service Neo Feeder (STRICT)
               </p>
               <p className="font-mono text-xs font-bold text-slate-900 mt-0.5 break-all">
-                {tokenInfo
-                  ? `Token Aktif (Live): ${tokenInfo}`
-                  : 'Koneksi Offline / Tidak Terhubung'}
+                {isConnected ? 'Terhubung' : 'Koneksi Offline / Tidak Terhubung'}
               </p>
             </div>
           </div>
-          <Badge variant={tokenInfo ? 'green' : 'rose'}>
-            {tokenInfo ? 'LIVE FEEDER TERKONEKSI' : 'OFFLINE / GAGAL'}
+          <Badge variant={isConnected ? 'green' : 'rose'}>
+            {isConnected ? 'LIVE FEEDER TERKONEKSI' : 'OFFLINE / GAGAL'}
           </Badge>
         </div>
       )}
@@ -428,6 +426,12 @@ export default function FeederSyncPage() {
         </div>
       )}
 
+      {!FEEDER_PUSH_ENABLED && (activeTab === 'mahasiswa' || activeTab === 'akademik' || activeTab === 'perkuliahan') && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Kirim data ke Neo Feeder sedang dinonaktifkan. Tombol push tidak bisa dipakai.
+        </div>
+      )}
+
       {/* Tab: Mahasiswa */}
       {activeTab === 'mahasiswa' && (
         <div className="space-y-6">
@@ -456,7 +460,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
-                    disabled={syncingEntity === 'biodata_mahasiswa'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'biodata_mahasiswa'}
                     onClick={() => handleTriggerSync('biodata_mahasiswa')}
                   >
                     {syncingEntity === 'biodata_mahasiswa' ? 'Menyinkronkan...' : 'Push Biodata →'}
@@ -478,7 +482,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-                    disabled={syncingEntity === 'riwayat_pendidikan_mahasiswa'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'riwayat_pendidikan_mahasiswa'}
                     onClick={() => handleTriggerSync('riwayat_pendidikan_mahasiswa')}
                   >
                     {syncingEntity === 'riwayat_pendidikan_mahasiswa' ? 'Menyinkronkan...' : 'Push Riwayat →'}
@@ -500,7 +504,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold"
-                    disabled={syncingEntity === 'mahasiswa'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'mahasiswa'}
                     onClick={() => handleTriggerSync('mahasiswa')}
                   >
                     {syncingEntity === 'mahasiswa' ? 'Menyinkronkan...' : 'Push All →'}
@@ -578,7 +582,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold"
-                    disabled={syncingEntity === 'mata_kuliah'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'mata_kuliah'}
                     onClick={() => handleTriggerSync('mata_kuliah')}
                   >
                     {syncingEntity === 'mata_kuliah' ? 'Menyinkronkan...' : 'Push Mata Kuliah →'}
@@ -630,7 +634,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white border-none"
-                    disabled={syncingEntity === 'ajar_dosen'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'ajar_dosen'}
                     onClick={() => handleTriggerSync('ajar_dosen')}
                   >
                     {syncingEntity === 'ajar_dosen' ? 'Mengirim...' : 'Kirim Pengajar →'}
@@ -653,7 +657,7 @@ export default function FeederSyncPage() {
                   <Button
                     variant="primary"
                     className="text-xs font-bold"
-                    disabled={syncingEntity === 'kelas'}
+                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'kelas'}
                     onClick={() => handleTriggerSync('kelas')}
                   >
                     {syncingEntity === 'kelas' ? 'Menyinkronkan...' : 'Push Kelas & Nilai →'}

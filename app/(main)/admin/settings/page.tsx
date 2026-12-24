@@ -213,7 +213,7 @@ export default function SystemSettingsPage() {
   // Feeder state
   const [showFeederPassword, setShowFeederPassword] = useState(false);
   const [isTestingFeeder, setIsTestingFeeder] = useState(false);
-  const [feederTokenInfo, setFeederTokenInfo] = useState<string | null>(null);
+  const [isFeederConnected, setIsFeederConnected] = useState(false);
   // R2 state
   const [showR2Secret, setShowR2Secret] = useState(false);
   const [isTestingR2, setIsTestingR2] = useState(false);
@@ -761,14 +761,14 @@ export default function SystemSettingsPage() {
 
   const handleTestFeeder = async () => {
     setIsTestingFeeder(true);
-    setFeederTokenInfo(null);
+    setIsFeederConnected(false);
     try {
       const res = await feederService.getToken();
-      if (res?.data?.token) {
-        setFeederTokenInfo(res.data.token);
+      if (res?.data?.connected) {
+        setIsFeederConnected(true);
         toast.success(res?.message || 'Berhasil terhubung ke Web Service Neo Feeder (Live).');
       } else {
-        toast.error(res?.message || 'Token Feeder tidak ditemukan.');
+        toast.error(res?.message || 'Koneksi ke Neo Feeder gagal.');
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Gagal terhubung ke Web Service Neo Feeder (Offline / Port Tertutup).');
@@ -1655,14 +1655,11 @@ export default function SystemSettingsPage() {
                       >
                         {isTestingFeeder ? 'Menghubungkan...' : 'Tes Koneksi Feeder'}
                       </Button>
-                      {feederTokenInfo && (
+                      {isFeederConnected && (
                         <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded text-xs space-y-1">
                           <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
                             <CheckCircle2 size={14} /> Terkoneksi ke Web Service Neo Feeder (Live)
                           </span>
-                          <p className="font-mono text-xs font-bold text-emerald-700 break-all">
-                            Token Aktif: {feederTokenInfo}
-                          </p>
                         </div>
                       )}
                     </div>

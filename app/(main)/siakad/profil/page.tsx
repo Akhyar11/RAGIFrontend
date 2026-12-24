@@ -1,5 +1,6 @@
 'use client';
 
+import { FEEDER_PUSH_ENABLED } from '@/services/feeder.service';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -318,7 +319,7 @@ export default function MahasiswaProfilPage() {
         ]}
         action={
           <div className="flex items-center gap-2 flex-wrap">
-            <Button type="button" variant="outline" icon={<RefreshCw size={16} className={syncingFeeder ? 'animate-spin' : ''} />} onClick={handleSyncFeeder} disabled={syncingFeeder}>
+            <Button type="button" variant="outline" icon={<RefreshCw size={16} className={syncingFeeder ? 'animate-spin' : ''} />} onClick={handleSyncFeeder} title={FEEDER_PUSH_ENABLED ? undefined : 'Kirim ke Neo Feeder sedang dinonaktifkan'} disabled={!FEEDER_PUSH_ENABLED || syncingFeeder}>
               {syncingFeeder ? 'Sinkronisasi...' : 'Sinkronkan ke Neo Feeder'}
             </Button>
             <Button type="submit" form="form-biodata-mahasiswa" variant="primary" icon={<Save size={16} />} loading={isSubmitting}>

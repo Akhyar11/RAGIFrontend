@@ -1,6 +1,9 @@
 import apiClient from '@/lib/axios';
 import { ApiResponse } from '@/types/api.types';
 
+/** Selaras dengan NEO_FEEDER_PUSH_ENABLED di backend (bawaan mati). */
+export const FEEDER_PUSH_ENABLED: boolean = false;
+
 export const feederService = {
   /**
    * Dapatkan konfigurasi koneksi Feeder
@@ -21,7 +24,7 @@ export const feederService = {
   /**
    * Dapatkan status token terbaru dari Feeder (STRICT Mode)
    */
-  getToken: async (): Promise<ApiResponse<{ token: string }>> => {
+  getToken: async (): Promise<ApiResponse<{ connected: boolean }>> => {
     const response = await apiClient.get('/v1/siakad/feeder-sync/token');
     return response.data;
   },

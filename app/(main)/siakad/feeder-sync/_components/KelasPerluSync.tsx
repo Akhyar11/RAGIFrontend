@@ -136,6 +136,15 @@ export function KelasPerluSync() {
 
   return (
     <div className="space-y-4">
+      <div className="rounded-lg border border-slate-200 border-l-4 border-l-[var(--module-primary,var(--primary-600))] bg-slate-50 px-3 py-2 text-xs text-slate-700">
+        <p className="font-semibold">Kelas dikirim ke PDDikti asli.</p>
+        <ul className="list-disc space-y-0.5 pl-4">
+          <li>Nama yang dikirim maksimal 5 karakter, diambil dari kata terakhir nama kelas (&quot;SISTEM OPERASI 25A&quot; menjadi &quot;25A&quot;). Cek kolom Nama di Feeder sebelum mengirim.</li>
+          <li>Kelas yang sudah ada di Feeder dengan semester, mata kuliah, dan nama yang sama ditautkan lalu diperbarui, bukan dibuat baru.</li>
+          <li>Yang dikirim hanya kelasnya. Dosen pengajar, peserta, dan nilai belum ikut.</li>
+          <li>Kelas yang tertahan (alasan merah di kolom Catatan) tidak ikut dikirim sampai datanya diperbaiki.</li>
+        </ul>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-600">{semesterList.find((s) => s.value === semester)?.label || ''}</p>
         <div className="flex flex-wrap items-center gap-2">

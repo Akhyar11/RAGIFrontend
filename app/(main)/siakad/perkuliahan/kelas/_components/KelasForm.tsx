@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, Save, BookOpen, Users, MapPin, CalendarDays, Snowflake, Projector, Wifi, Sparkles, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Save, BookOpen, Users, MapPin, CalendarDays, Snowflake, Projector, Wifi, Star, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -15,7 +15,10 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { PeriodeSelector } from '@/components/siakad/PeriodeSelector';
 import { SIAKAD_OPTION_TYPES, useSiakadOptions } from '@/lib/siakad-options';
+import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
+import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { siakadService } from '@/services/siakad.service';
+import { getApiErrorMessage } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 const kelasSchema = z.object({
@@ -36,8 +39,8 @@ const kelasSchema = z.object({
   gabungan_program_studi_ids: z.array(z.number()).optional(),
   tipe_sesi: z.enum(['gabungan', 'teori', 'praktik']).optional(),
   parent_kelas_id: z.number().nullable().optional(),
-  rombel_ids: z.array(z.number()).optional(),
-});
+  rombel_ids: z.array(z.number()).min(1, 'Rombel wajib dipilih'),
+}).refine((f) => !f.jam_mulai || !f.jam_selesai || f.jam_selesai > f.jam_mulai, { path: ['jam_selesai'], message: 'Harus setelah jam mulai' });
 
 export type KelasFormValues = z.infer<typeof kelasSchema>;
 
@@ -60,6 +63,34 @@ export interface KelasFormInitial {
   tipe_sesi: 'gabungan' | 'teori' | 'praktik';
   parent_kelas_id: number | null;
   rombel_ids: number[];
+  mata_kuliah_label: string;
+}
+
+interface DosenSumber {
+  id: number;
+  nama_lengkap: string;
+  nidn: string | null;
+  sks?: number | null;
+}
+
+interface SumberMk {
+  mata_kuliah_id: number;
+  kode_mk: string;
+  nama: string;
+  total_sks: number;
+  rps: { kode: string; tahun_ajaran: string; dosen: DosenSumber[] } | null;
+  rombel: { id: number; nama: string; prodi: string | null; dosen: DosenSumber[] }[];
+}
+
+const opsiDosen = (d: DosenSumber) => ({ value: d.id, label: `${d.nama_lengkap} — NIDN ${d.nidn || '-'}` });
+
+interface BarisDosen {
+  id: number;
+  nama: string;
+  nidn: string | null;
+  utama: boolean;
+  sks: number | null;
+  kelas: string[];
 }
 
 function SectionTitle({ step, title, description, icon }: { step: string; title: string; description: string; icon: React.ReactNode }) {
@@ -144,14 +175,55 @@ export default function KelasForm({
   const parentKelasId = watch('parent_kelas_id');
   const hariOptions = useSiakadOptions(SIAKAD_OPTION_TYPES.HARI_KULIAH);
   const [parentCandidates, setParentCandidates] = useState<any[]>([]);
-  const [rombelOptions, setRombelOptions] = useState<{ value: number; label: string }[]>([]);
+  const [sumber, setSumber] = useState<SumberMk[]>([]);
+  const [memuatSumber, setMemuatSumber] = useState(false);
+  const rombelIds = useWatch({ control, name: 'rombel_ids' });
+
+  const isGabungan = useWatch({ control, name: 'is_gabungan' });
+  const gabunganIds = useWatch({ control, name: 'gabungan_program_studi_ids' });
+  const kunciGabungan = isGabungan ? (gabunganIds || []).join(',') : '';
+
+  // Mata kuliah, rombel, dan dosen mengikuti Distribusi Mengajar (dosen: RPS lebih dulu).
+  useEffect(() => {
+    if (!tahunAkademikId || !programStudiId) return;
+    let aktif = true;
+    void Promise.resolve().then(() => {
+      setMemuatSumber(true);
+      setSumber([]);
+    });
+    siakadService
+      .getSumberKelas({
+        tahun_akademik_id: tahunAkademikId,
+        program_studi_id: programStudiId,
+        gabungan_program_studi_ids: kunciGabungan ? kunciGabungan.split(',').map(Number) : undefined,
+      })
+      .then((res: any) => {
+        if (aktif) setSumber(res.data || []);
+      })
+      .catch((err: any) => toast.error(getApiErrorMessage(err, 'Gagal memuat distribusi mata kuliah')))
+      .finally(() => {
+        if (aktif) setMemuatSumber(false);
+      });
+    return () => {
+      aktif = false;
+    };
+  }, [tahunAkademikId, programStudiId, kunciGabungan]);
+
+  const mkSumber = useMemo(() => sumber.find((m) => m.mata_kuliah_id === mataKuliahId), [sumber, mataKuliahId]);
+  const dosenSumber = useMemo(() => {
+    if (!mkSumber || !rombelIds?.length) return [];
+    if (mkSumber.rps) return mkSumber.rps.dosen;
+    const semua = mkSumber.rombel.filter((r) => rombelIds.includes(r.id)).flatMap((r) => r.dosen);
+    return semua.filter((d, i) => semua.findIndex((x) => x.id === d.id) === i);
+  }, [mkSumber, rombelIds]);
+  const dosenTerkunci = dosenSumber.length > 0;
+  const [dosenDipilih, setDosenDipilih] = useState<Record<number, DosenSumber>>({});
 
   useEffect(() => {
-    siakadService.getMasterKelasList({ per_page: 200 }).then((res: any) => {
-      const list: any[] = res.data || [];
-      setRombelOptions(list.map((r: any) => ({ value: r.id, label: `${r.nama_kelas} — Angkatan ${r.tahun_angkatan || '-'}${r.program_studi?.nama ? ` (${r.program_studi.nama})` : ''}` })));
-    }).catch(() => {});
-  }, []);
+    if (!dosenSumber.length) return;
+    setValue('dosen_id', dosenSumber[0].id, { shouldValidate: true });
+    setValue('team_teaching_dosen_ids', dosenSumber.slice(1).map((d) => d.id));
+  }, [dosenSumber, setValue]);
 
   useEffect(() => {
     if (!tahunAkademikId) {
@@ -171,133 +243,41 @@ export default function KelasForm({
     }).catch(() => setParentCandidates([]));
   }, [tahunAkademikId, mode, kelasId]);
 
-  const [distribusiObe, setDistribusiObe] = useState<any | null>(null);
-  const [loadingDistribusi, setLoadingDistribusi] = useState<boolean>(false);
-
-  const applyDistribusiObe = useCallback(
-    (distData?: any) => {
-      const dist = distData || distribusiObe;
-      if (!dist) return;
-
-      if (dist.dosen_koordinator_id) {
-        setValue('dosen_id', Number(dist.dosen_koordinator_id), { shouldValidate: true });
-      }
-
-      const details = dist.dosen_anggota_details;
-      const rawIds =
-        Array.isArray(dist.dosen_anggota_ids) && dist.dosen_anggota_ids.length > 0
-          ? dist.dosen_anggota_ids
-          : Array.isArray(details)
-          ? details.map((d: any) => d.dosen_id)
-          : [];
-      const anggotaIds = rawIds.map(Number).filter(Boolean);
-      setValue('team_teaching_dosen_ids', anggotaIds, { shouldValidate: true });
-      toast.success('Dosen pengampu & team teaching diselaraskan dengan Distribusi OBE');
-    },
-    [distribusiObe, setValue]
-  );
-
-  useEffect(() => {
-    if (!mataKuliahId || mataKuliahId <= 0) {
-      setDistribusiObe(null);
-      return;
-    }
-
-    let isMounted = true;
-    const fetchDistribusi = async () => {
-      setLoadingDistribusi(true);
-      try {
-        const res = await siakadService.getDistribusiMengajarList({
-          mata_kuliah_id: mataKuliahId,
-          per_page: 5,
-        });
-        const list = res?.data || [];
-        const dist = Array.isArray(list) ? list[0] : null;
-        if (isMounted) {
-          setDistribusiObe(dist || null);
-          if (mode === 'create' && dist) {
-            if (dist.dosen_koordinator_id) {
-              setValue('dosen_id', Number(dist.dosen_koordinator_id), { shouldValidate: true });
-            }
-            const details = dist.dosen_anggota_details;
-            const rawIds =
-              Array.isArray(dist.dosen_anggota_ids) && dist.dosen_anggota_ids.length > 0
-                ? dist.dosen_anggota_ids
-                : Array.isArray(details)
-                ? details.map((d: any) => d.dosen_id)
-                : [];
-            const anggotaIds = rawIds.map(Number).filter(Boolean);
-            if (anggotaIds.length > 0) {
-              setValue('team_teaching_dosen_ids', anggotaIds, { shouldValidate: true });
-            }
-          }
-        }
-      } catch {
-        if (isMounted) setDistribusiObe(null);
-      } finally {
-        if (isMounted) setLoadingDistribusi(false);
-      }
-    };
-
-    fetchDistribusi();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [mataKuliahId, mode, setValue]);
-
   useEffect(() => {
     const init = async () => {
       try {
-        const [mRes, dRes, pRes, rRes, kRes, taRes] = await Promise.all([
-          siakadService.getMataKuliahs({ per_page: 300 }),
+        const [dRes, pRes, rRes, taRes] = await Promise.all([
           siakadService.getDosens({ per_page: 300 }),
           siakadService.getProdi(),
           siakadService.getRefRuangan(),
-          siakadService.getKelas({}),
           siakadService.getTahunAkademiks(),
         ]);
 
         const prodis: any[] = pRes.data || [];
-        const mks: any[] = mRes.data || [];
         const dosens: any[] = dRes.data || [];
         const ruangans: any[] = rRes.data || [];
-        const opened: any[] = kRes.data || [];
         const periods: any[] = taRes.data || [];
 
         const activePeriod = periods.find((t) => t.is_active) || periods[0];
-        const defaultProdiId = prodis[0]?.id || 0;
-        const openedMkIds: number[] = opened
-          .filter((k: any) => (mode === 'edit' ? k.id !== kelasId : true))
-          .map((k: any) => k.mata_kuliah_id);
-        const availableMks = mks.filter(
-          (m: any) =>
-            (!m.kurikulum?.program_studi_id || m.kurikulum?.program_studi_id === defaultProdiId) &&
-            !openedMkIds.includes(m.id)
-        );
-        const defaultMk = availableMks[0] || mks[0];
-        const defaultDosen = dosens[0];
         const defaultRoom = ruangans[0];
 
         try {
           sessionStorage.setItem('siakad-ref-prodi', JSON.stringify(prodis));
-          sessionStorage.setItem('siakad-ref-mk', JSON.stringify(mks));
           sessionStorage.setItem('siakad-ref-dosen', JSON.stringify(dosens));
           sessionStorage.setItem('siakad-ref-ruangan', JSON.stringify(ruangans));
-          sessionStorage.setItem('siakad-ref-opened-mk-ids', JSON.stringify(openedMkIds));
         } catch {}
 
         // Mode edit: nilai awal diisi dari data kelas oleh parent via initialValues
         if (mode === 'create') {
           reset({
-            mata_kuliah_id: defaultMk?.id || 0,
+            mata_kuliah_id: 0,
             tahun_akademik_id: activePeriod?.id || 0,
-            program_studi_id: defaultProdiId,
+            program_studi_id: prodis[0]?.id || 0,
             ruangan_id: defaultRoom?.id || 0,
-            dosen_id: defaultDosen?.id || 0,
+            dosen_id: 0,
             team_teaching_dosen_ids: [],
-            kode_kelas: defaultMk ? `${defaultMk.kode_mk}-A` : '',
-            nama_kelas: defaultMk ? `${defaultMk.nama} (Kelas A)` : '',
+            kode_kelas: '',
+            nama_kelas: '',
             kapasitas: defaultRoom?.kapasitas || 40,
             kuota_krs: defaultRoom?.kapasitas || 40,
             hari: 'senin',
@@ -351,13 +331,11 @@ export default function KelasForm({
         return [];
       }
     };
-    if (typeof window === 'undefined') return { prodis: [], mks: [], dosens: [], ruangans: [], openedMkIds: [] };
+    if (typeof window === 'undefined') return { prodis: [], dosens: [], ruangans: [] };
     return {
       prodis: read('siakad-ref-prodi'),
-      mks: read('siakad-ref-mk'),
       dosens: read('siakad-ref-dosen'),
       ruangans: read('siakad-ref-ruangan'),
-      openedMkIds: read('siakad-ref-opened-mk-ids') as number[],
     };
   }, [programStudiId, mataKuliahId, dosenId, tahunAkademikId]);
 
@@ -370,20 +348,18 @@ export default function KelasForm({
     [refCache]
   );
 
-  const mkOptions = useMemo(() => {
-    const openedIds = new Set((refCache.openedMkIds as number[]) || []);
-    return (refCache.mks as any[])
-      .filter((mk: any) => {
-        const matchProdi =
-          !mk.kurikulum?.program_studi_id || mk.kurikulum?.program_studi_id === programStudiId;
-        return matchProdi && !openedIds.has(mk.id);
-      })
-      .map((mk: any) => ({
-        value: mk.id,
-        label: `${mk.kode_mk} — ${mk.nama} (${mk.total_sks} SKS • Smtr ${mk.semester_anjuran ?? '-'})`,
-        raw: mk,
-      }));
-  }, [refCache, programStudiId]);
+  const mkOptions = useMemo(
+    () => {
+      const list = sumber.map((m) => ({ value: m.mata_kuliah_id, label: `${m.kode_mk} — ${m.nama} (${m.total_sks} SKS)` }));
+      // Kelas lama yang mata kuliahnya tidak ada di distribusi tetap tampil namanya.
+      if (initialValues?.mata_kuliah_id && !list.some((o) => o.value === initialValues.mata_kuliah_id)) {
+        list.push({ value: initialValues.mata_kuliah_id, label: initialValues.mata_kuliah_label || '-' });
+      }
+      return list;
+    },
+    [sumber, initialValues]
+  );
+  const rombelOptions = useMemo(() => (mkSumber?.rombel || []).map((r) => ({ value: r.id, label: r.prodi ? `${r.nama} — ${r.prodi}` : r.nama })), [mkSumber]);
 
   const loadDosenOptions = useCallback(
     async (keyword: string) => {
@@ -392,55 +368,18 @@ export default function KelasForm({
         const list: any[] = res.data || refCache.dosens;
         const q = keyword.toLowerCase();
 
-        const distKoordId = distribusiObe?.dosen_koordinator_id
-          ? Number(distribusiObe.dosen_koordinator_id)
-          : null;
-        const distAnggotaDetails = distribusiObe?.dosen_anggota_details || [];
-        const distAnggotaIds = new Set(
-          (Array.isArray(distribusiObe?.dosen_anggota_ids) && distribusiObe.dosen_anggota_ids.length > 0
-            ? distribusiObe.dosen_anggota_ids
-            : distAnggotaDetails.map((d: any) => d.dosen_id)
-          ).map(Number)
-        );
-
         const filtered = list.filter((d: any) =>
           !keyword
             ? true
             : d.nama_lengkap?.toLowerCase().includes(q) || d.nidn?.includes(keyword)
         );
 
-        // Prioritaskan Koordinator OBE teratas, lalu Anggota OBE
-        filtered.sort((a: any, b: any) => {
-          const aIsKoord = a.id === distKoordId ? 1 : 0;
-          const bIsKoord = b.id === distKoordId ? 1 : 0;
-          if (aIsKoord !== bIsKoord) return bIsKoord - aIsKoord;
-
-          const aIsAnggota = distAnggotaIds.has(a.id) ? 1 : 0;
-          const bIsAnggota = distAnggotaIds.has(b.id) ? 1 : 0;
-          if (aIsAnggota !== bIsAnggota) return bIsAnggota - aIsAnggota;
-
-          return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '');
-        });
-
-        return filtered.map((d: any) => {
-          let obeTag = '';
-          if (d.id === distKoordId) obeTag = ' [Koordinator OBE]';
-          else if (distAnggotaIds.has(d.id)) obeTag = ' [Anggota OBE]';
-
-          return {
-            value: d.id,
-            label: `${d.nama_lengkap}${obeTag} — NIDN ${d.nidn || '-'}`,
-            sublabel: d.program_studi?.nama || '',
-            raw: d,
-            isObeKoordinator: d.id === distKoordId,
-            isObeAnggota: distAnggotaIds.has(d.id),
-          };
-        });
+        return filtered.map((d: DosenSumber) => ({ ...opsiDosen(d), data: d }));
       } catch {
         return [];
       }
     },
-    [distribusiObe, refCache.dosens]
+    [refCache.dosens]
   );
 
   const loadRuanganOptions = async (keyword: string) => {
@@ -466,57 +405,111 @@ export default function KelasForm({
     }
   };
 
-  const teamTeachingOptions = useMemo(() => {
-    const distAnggotaDetails = distribusiObe?.dosen_anggota_details || [];
-    const distAnggotaIds = new Set(
-      (Array.isArray(distribusiObe?.dosen_anggota_ids) && distribusiObe.dosen_anggota_ids.length > 0
-        ? distribusiObe.dosen_anggota_ids
-        : distAnggotaDetails.map((d: any) => d.dosen_id)
-      ).map(Number)
-    );
+  const timIds = useWatch({ control, name: 'team_teaching_dosen_ids' });
 
-    const list = (refCache.dosens as any[]).filter((d: any) => d.id !== dosenId);
-
-    // Prioritaskan anggota OBE di urutan teratas
-    list.sort((a: any, b: any) => {
-      const aIsAnggota = distAnggotaIds.has(a.id) ? 1 : 0;
-      const bIsAnggota = distAnggotaIds.has(b.id) ? 1 : 0;
-      if (aIsAnggota !== bIsAnggota) return bIsAnggota - aIsAnggota;
-      return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '');
-    });
-
-    return list.map((d: any) => {
-      const isObe = distAnggotaIds.has(d.id);
+  const barisDosen: BarisDosen[] = useMemo(() => {
+    const namaRombel = (mkSumber?.rombel || []).filter((r) => rombelIds?.includes(r.id));
+    const ids = [dosenId, ...(timIds || []).filter((id) => id !== dosenId)].filter(Boolean);
+    return ids.map((id, i) => {
+      const data: any = dosenSumber.find((d) => d.id === id) || (refCache.dosens as any[]).find((d: any) => d.id === id) || dosenDipilih[id];
+      const diajar = mkSumber?.rps ? namaRombel : namaRombel.filter((r) => r.dosen.some((d) => d.id === id));
       return {
-        value: d.id,
-        label: `${isObe ? '★ [OBE] ' : ''}${d.nama_lengkap} (NIDN ${d.nidn || '-'})`,
+        id,
+        nama: data?.nama_lengkap || `Dosen ID ${id}`,
+        nidn: data?.nidn || null,
+        utama: i === 0 && id === dosenId,
+        sks: data?.sks ?? mkSumber?.total_sks ?? null,
+        kelas: (diajar.length ? diajar : namaRombel).map((r) => r.nama),
       };
     });
-  }, [refCache.dosens, dosenId, distribusiObe]);
+  }, [dosenId, timIds, dosenSumber, mkSumber, rombelIds, refCache.dosens, dosenDipilih]);
+
+  const susunDosen = (ids: number[]) => {
+    setValue('dosen_id', ids[0] || 0, { shouldValidate: true });
+    setValue('team_teaching_dosen_ids', ids.slice(1));
+  };
+  const idDosen = barisDosen.map((b) => b.id);
+
+  const kolomDosen: ColumnDef<BarisDosen>[] = [
+    {
+      key: 'nama',
+      label: 'DOSEN',
+      render: (b) => (
+        <div>
+          <span className="block text-xs font-bold text-slate-800">{b.nama}</span>
+          {b.nidn && <span className="font-mono text-2xs text-slate-400 block">NIDN: {b.nidn}</span>}
+        </div>
+      ),
+    },
+    { key: 'peran', label: 'PERAN', render: (b) => <Badge variant={b.utama ? 'blue' : 'gray'}>{b.utama ? 'Pengampu Utama' : 'Pendamping'}</Badge> },
+    { key: 'sks', label: 'SKS', align: 'center', render: (b) => <span className="font-mono font-bold text-slate-700 text-xs">{b.sks != null ? `${b.sks} SKS` : '-'}</span> },
+    {
+      key: 'kelas',
+      label: 'KELAS',
+      render: (b) =>
+        b.kelas.length ? (
+          <div className="flex flex-wrap gap-2">
+            {b.kelas.map((nama) => (
+              <Badge key={nama} variant="gray" className="text-2xs font-mono">
+                {nama}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <span className="text-slate-400 italic text-2xs">-</span>
+        ),
+    },
+  ];
+  // Dosen dari RPS atau distribusi tidak diubah di sini.
+  if (!dosenTerkunci) {
+    kolomDosen.push({
+      key: 'aksi',
+      label: 'AKSI',
+      align: 'center',
+      render: (b) => (
+        <div className="flex justify-center">
+          <DropdownMenu
+            items={[
+              ...(b.utama ? [] : [{ label: 'Jadikan Pengampu Utama', icon: <Star size={14} />, onClick: () => susunDosen([b.id, ...idDosen.filter((id) => id !== b.id)]) }]),
+              { label: 'Hapus', icon: <Trash2 size={14} />, variant: 'danger' as const, onClick: () => susunDosen(idDosen.filter((id) => id !== b.id)) },
+            ]}
+          />
+        </div>
+      ),
+    });
+  }
+
+  // Nama dan kode kelas dibentuk dari mata kuliah dan rombel; kode terkunci saat ubah.
+  const isiNama = (mk: SumberMk | undefined, ids: number[]) => {
+    const rombel = [...new Set((mk?.rombel || []).filter((r) => ids.includes(r.id)).map((r) => r.nama))].join('+');
+    if (!mk || !rombel) return;
+    setValue('nama_kelas', `${mk.nama} ${rombel}`, { shouldValidate: true });
+    if (mode === 'create') setValue('kode_kelas', `${mk.kode_mk}-${rombel}`, { shouldValidate: true });
+  };
+
+  const kosongkanKelas = () => {
+    setValue('rombel_ids', []);
+    setValue('dosen_id', 0);
+    setValue('team_teaching_dosen_ids', []);
+    setValue('nama_kelas', '');
+    setValue('kode_kelas', '');
+  };
 
   const handleProdiChange = (val: any) => {
-    const prodiId = Number(val);
-    setValue('program_studi_id', prodiId, { shouldValidate: true });
-    const openedIds = new Set((refCache.openedMkIds as number[]) || []);
-    const firstMk = (refCache.mks as any[]).find(
-      (m: any) =>
-        (!m.kurikulum?.program_studi_id || m.kurikulum?.program_studi_id === prodiId) &&
-        !openedIds.has(m.id)
-    );
-    if (firstMk) {
-      setValue('mata_kuliah_id', firstMk.id, { shouldValidate: true });
-      setValue('kode_kelas', `${firstMk.kode_mk}-A`, { shouldValidate: true });
-      setValue('nama_kelas', `${firstMk.nama} (Kelas A)`, { shouldValidate: true });
-    }
+    setValue('program_studi_id', Number(val), { shouldValidate: true });
+    setValue('mata_kuliah_id', 0);
+    kosongkanKelas();
   };
 
   const handleMkChange = (val: any) => {
     const mkId = Number(val);
+    kosongkanKelas();
     setValue('mata_kuliah_id', mkId, { shouldValidate: true });
-    const selected = (refCache.mks as any[]).find((m: any) => m.id === mkId);
-    if (selected) {
-      setValue('kode_kelas', `${selected.kode_mk}-A`, { shouldValidate: true });
-      setValue('nama_kelas', `${selected.nama} (Kelas A)`, { shouldValidate: true });
+    // Hanya satu rombel: langsung dipilihkan.
+    const mk = sumber.find((m) => m.mata_kuliah_id === mkId);
+    if (mk?.rombel.length === 1) {
+      setValue('rombel_ids', [mk.rombel[0].id], { shouldValidate: true });
+      isiNama(mk, [mk.rombel[0].id]);
     }
   };
 
@@ -594,7 +587,7 @@ export default function KelasForm({
                 <SectionTitle
                   step="0"
                   title="Periode Akademik Aktif"
-                  description="Kelas dibuka dan terikat pada satu periode semester."
+                  description="Semester tempat kelas ini dibuka."
                   icon={<CalendarDays size={16} />}
                 />
               </div>
@@ -604,7 +597,13 @@ export default function KelasForm({
                 render={({ field }) => (
                   <PeriodeSelector
                     value={field.value || null}
-                    onChange={(id) => field.onChange(id)}
+                    onChange={(id) => {
+                      if (field.value && field.value !== id) {
+                        setValue('mata_kuliah_id', 0);
+                        kosongkanKelas();
+                      }
+                      field.onChange(id);
+                    }}
                     required
                     isDisabled={isEdit}
                     hint={isEdit ? 'Periode terkunci mengikuti kelas yang dibuka' : undefined}
@@ -621,7 +620,7 @@ export default function KelasForm({
             <SectionTitle
               step="1"
               title="Identitas Mata Kuliah & Program Studi"
-              description="Pilih program studi, lalu mata kuliah yang belum dibuka pada periode ini."
+              description="Pilih program studi, lalu mata kuliah."
               icon={<BookOpen size={16} />}
             />
 
@@ -657,11 +656,43 @@ export default function KelasForm({
                       onChange={handleMkChange}
                       isDisabled={isEdit}
                       error={errors.mata_kuliah_id?.message}
-                      hint={isEdit ? 'Mata kuliah terkunci mengikuti kelas yang dibuka' : 'Hanya menampilkan MK yang belum dibuka kelasnya'}
+                      hint={
+                        isEdit
+                          ? 'Mata kuliah terkunci mengikuti kelas yang dibuka'
+                          : memuatSumber
+                            ? 'Memuat distribusi...'
+                            : sumber.length
+                              ? 'Sesuai Distribusi Mata Kuliah semester ini'
+                              : 'Belum ada Distribusi Mata Kuliah untuk prodi dan semester ini'
+                      }
                     />
                   )}
                 />
               </div>
+
+              <Controller
+                name="rombel_ids"
+                control={control}
+                render={({ field }) => (
+                  <AsyncSelect
+                    // Daftar rombel berubah mengikuti mata kuliah dan prodi gabungan.
+                    key={rombelOptions.map((o) => o.value).join(',')}
+                    label="Rombel"
+                    required
+                    isMulti
+                    placeholder={mataKuliahId ? 'Pilih rombel...' : 'Pilih mata kuliah dulu'}
+                    defaultOptions={rombelOptions}
+                    loadOptions={async (cari: string) => rombelOptions.filter((o) => o.label.toLowerCase().includes(cari.toLowerCase()))}
+                    value={rombelOptions.filter((o) => (field.value || []).includes(o.value))}
+                    onChange={(vals: any) => {
+                      const ids = (vals || []).map((v: { value: number }) => Number(v.value));
+                      field.onChange(ids);
+                      isiNama(mkSumber, ids);
+                    }}
+                    error={errors.rombel_ids?.message}
+                  />
+                )}
+              />
 
               <Input
                 label="Kode Kelas Internal"
@@ -672,11 +703,11 @@ export default function KelasForm({
                 {...register('kode_kelas')}
               />
 
-              <div className="md:col-span-2">
+              <div>
                 <Input
                   label="Nama Kelas Lengkap"
                   required
-                  placeholder="cth. Algoritma & Pemrograman (Kelas A)"
+                  placeholder="cth. Algoritma & Pemrograman 25A"
                   error={errors.nama_kelas?.message}
                   {...register('nama_kelas')}
                 />
@@ -721,7 +752,7 @@ export default function KelasForm({
                   )}
                 </div>
               </div>
-              <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-amber-50/60 border border-amber-200 rounded-xl">
+              <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <Controller
                   name="tipe_sesi"
                   control={control}
@@ -762,21 +793,6 @@ export default function KelasForm({
                     />
                   )}
                 />
-                <Controller
-                  name="rombel_ids"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Rombel Peserta (24A/24B)"
-                      placeholder="Pilih rombel..."
-                      options={rombelOptions}
-                      value={field.value || []}
-                      onChange={(vals: any) => field.onChange((vals || []).map(Number))}
-                      isMulti
-                      hint={parentKelasId ? 'Praktik: cukup 1 rombel' : 'Teori gabungan: bisa banyak rombel'}
-                    />
-                  )}
-                />
                 {tipeSesi === 'praktik' && !parentKelasId && (
                   <p className="md:col-span-3 text-2xs text-amber-700 font-bold">Pilih kelas induk teori terlebih dahulu agar jadwal praktik terhubung ke teori gabungannya.</p>
                 )}
@@ -789,119 +805,42 @@ export default function KelasForm({
           <CardBody className="space-y-4">
             <SectionTitle
               step="2"
-              title="Dosen Pengampu & Team Teaching"
-              description="Dosen utama tercatat sebagai penanggung jawab dan pelapor Feeder."
+              title="Dosen Pengajar"
+              description="Dosen utama dan dosen pendamping."
               icon={<Users size={16} />}
             />
 
-            {loadingDistribusi && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 p-3 bg-slate-50 rounded-xl animate-pulse">
-                <Sparkles size={14} className="animate-spin" style={{ color: 'var(--module-primary)' }} />
-                <span>Memeriksa rekomendasi Dosen dari Distribusi Mengajar OBE...</span>
+            {dosenTerkunci ? (
+              <div className="p-3 border rounded-xl text-2xs text-slate-700 flex items-center gap-2" style={{ background: 'var(--module-primary-subtle)', borderColor: 'var(--module-primary)' }}>
+                <Users size={14} className="shrink-0" />
+                <span>
+                  {mkSumber?.rps
+                    ? `Dosen diambil dari RPS ${mkSumber.rps.kode} (${mkSumber.rps.tahun_ajaran}).`
+                    : 'Belum ada RPS disetujui pada tahun akademik ini; dosen diambil dari Distribusi Mata Kuliah.'}
+                </span>
               </div>
-            )}
-
-            {!loadingDistribusi && distribusiObe && (
-              <div
-                className="p-3.5 border rounded-xl flex items-start justify-between gap-3 flex-wrap"
-                style={{
-                  background: 'var(--module-primary-subtle)',
-                  borderColor: 'var(--module-primary)',
-                }}
-              >
-                <div className="flex items-start gap-2.5">
-                  <span
-                    className="p-1.5 rounded-lg shrink-0 mt-0.5"
-                    style={{ background: 'white', color: 'var(--module-primary)' }}
-                  >
-                    <Sparkles size={16} />
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900">
-                        Sinkronisasi Distribusi Mengajar OBE
-                      </span>
-                      <Badge variant="success" className="text-2xs">Tersedia di OBE</Badge>
-                    </div>
-                    <p className="text-2xs text-slate-600 mt-1">
-                      Koordinator: <strong className="font-semibold text-slate-900">{distribusiObe.dosenKoordinator?.nama_lengkap || 'Dosen Koordinator'}</strong> (NIDN {distribusiObe.dosenKoordinator?.nidn || '-'})
-                      {distribusiObe.dosen_anggota_details?.length > 0 && (
-                        <span> • Tim Anggota ({distribusiObe.dosen_anggota_details.length} dosen): {distribusiObe.dosen_anggota_details.map((d: any) => d.nama_lengkap).join(', ')}</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => applyDistribusiObe()}
-                  icon={<RotateCcw size={12} />}
-                  className="text-2xs h-7 px-3 bg-white"
-                  style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
-                >
-                  Terapkan Ulang Rekomendasi
-                </Button>
-              </div>
-            )}
-
-            {!loadingDistribusi && !distribusiObe && mataKuliahId > 0 && (
+            ) : mataKuliahId > 0 ? (
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-2xs text-slate-500 flex items-center gap-2">
                 <Users size={14} className="text-slate-400 shrink-0" />
-                <span>Belum ada penugasan Distribusi Mengajar OBE untuk mata kuliah ini. Anda dapat memilih dosen secara manual.</span>
+                <span>Pilih rombel. Jika RPS dan distribusi tidak menyebut dosen, tambahkan secara manual.</span>
               </div>
+            ) : null}
+
+            {!dosenTerkunci && (
+              <AsyncSelect
+                label="Tambah Dosen"
+                placeholder="Cari nama / NIDN dosen..."
+                loadOptions={loadDosenOptions}
+                value={null}
+                onChange={(opt: any) => {
+                  if (!opt?.value) return;
+                  setDosenDipilih((lama) => ({ ...lama, [opt.value]: opt.data }));
+                  if (!idDosen.includes(opt.value)) susunDosen([...idDosen, opt.value]);
+                }}
+              />
             )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Controller
-                name="dosen_id"
-                control={control}
-                render={({ field }) => (
-                  <AsyncSelect
-                    label="Dosen Pengampu Utama"
-                    required
-                    placeholder="Cari nama / NIDN dosen..."
-                    loadOptions={loadDosenOptions}
-                    value={field.value || null}
-                    onChange={(opt: any) => field.onChange(opt?.value ? Number(opt.value) : 0)}
-                    error={errors.dosen_id?.message}
-                    formatOptionLabel={(opt: any) => (
-                      <div>
-                        <span className="flex items-center gap-1.5 font-semibold">
-                          {opt.raw?.nama_lengkap || opt.label}
-                          {opt.isObeKoordinator && (
-                            <Badge variant="success" className="text-2xs py-0 px-1">Koordinator OBE</Badge>
-                          )}
-                          {opt.isObeAnggota && (
-                            <Badge variant="info" className="text-2xs py-0 px-1">Anggota Tim OBE</Badge>
-                          )}
-                        </span>
-                        <span className="block text-xs text-slate-500">
-                          NIDN {opt.raw?.nidn || '-'} • {opt.raw?.program_studi?.nama || ''}
-                        </span>
-                      </div>
-                    )}
-                  />
-                )}
-              />
-
-              <Controller
-                name="team_teaching_dosen_ids"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    label="Team Teaching"
-                    placeholder="Pilih dosen pendamping..."
-                    options={teamTeachingOptions}
-                    value={field.value || []}
-                    onChange={(vals: any) => field.onChange((vals || []).map(Number))}
-                    isMulti
-                    hint={`${(field.value || []).length} dosen pendamping dipilih`}
-                  />
-                )}
-              />
-            </div>
+            <DataTable columns={kolomDosen} data={barisDosen} emptyMessage={rombelIds?.length ? 'Belum ada dosen.' : 'Pilih mata kuliah dan rombel untuk melihat dosen.'} />
+            {errors.dosen_id?.message && <p className="form-error">{errors.dosen_id.message}</p>}
           </CardBody>
         </Card>
 
@@ -910,7 +849,7 @@ export default function KelasForm({
             <SectionTitle
               step="3"
               title="Ruangan, Jadwal & Kuota"
-              description="Alokasi sarana SINAPRA, jadwal tatap muka, dan kapasitas peserta."
+              description="Tempat, waktu, dan jumlah peserta."
               icon={<MapPin size={16} />}
             />
 

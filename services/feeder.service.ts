@@ -147,13 +147,13 @@ export const feederService = {
     return response.data;
   },
 
-  syncKelas: async (semester: string, ids: number[]): Promise<ApiResponse<{ progress_id: string }>> => {
-    const response = await apiClient.post('/v1/siakad/feeder-sync/kelas/sync', { semester, ids });
+  syncKelas: async (semester: string, ids: number[], mode: 'kirim' | 'tarik' = 'kirim'): Promise<ApiResponse<{ progress_id: string }>> => {
+    const response = await apiClient.post('/v1/siakad/feeder-sync/kelas/sync', { semester, ids, mode });
     return response.data;
   },
 
-  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan' | 'kelas', tahun?: number, semester?: string): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
-    const response = await apiClient.get(`/v1/siakad/feeder-sync/${jenis}/prerequisites`, { params: { tahun, semester } });
+  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan' | 'kelas', tahun?: number, semester?: string, mode?: 'kirim' | 'tarik'): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
+    const response = await apiClient.get(`/v1/siakad/feeder-sync/${jenis}/prerequisites`, { params: { tahun, semester, mode } });
     return response.data;
   },
 

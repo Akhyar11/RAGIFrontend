@@ -653,6 +653,11 @@ export const siakadService = {
     return response.data;
   },
 
+  getSumberKelas: async (params: { tahun_akademik_id: number; program_studi_id: number; gabungan_program_studi_ids?: number[] }): Promise<ApiResponse<any>> => {
+    const response = await apiClient.get('/v1/siakad/perkuliahan/kelas-sumber', { params });
+    return response.data;
+  },
+
   createKelas: async (payload: any): Promise<ApiResponse<any>> => {
     const response = await apiClient.post('/v1/siakad/perkuliahan/kelas', payload);
     return response.data;

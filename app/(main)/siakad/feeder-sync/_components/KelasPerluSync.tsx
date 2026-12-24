@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Filter, Send } from 'lucide-react';
+import { Download, Filter, Send } from 'lucide-react';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +20,8 @@ import type { PaginationMeta } from '@/types/api.types';
 import { duaBaris, HasilSync, KonfirmasiSync, muatProdi } from './SyncBersama';
 
 const BATAS = 50;
+
+type Mode = 'kirim' | 'tarik';
 
 const tgl = (v: string | null) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
@@ -67,13 +69,14 @@ export function KelasPerluSync() {
   const [filter, setFilter] = useState<FilterData>(KOSONG);
   const [showFilter, setShowFilter] = useState(false);
   const form = useForm<FilterData>({ resolver: zodResolver(skema), defaultValues: KOSONG });
-  const muatPrasyarat = useCallback(() => feederService.getSyncPrerequisites('kelas', undefined, semester), [semester]);
+  const [konfirmasi, setKonfirmasi] = useState<Mode | null>(null);
+  const muatPrasyarat = useCallback(() => feederService.getSyncPrerequisites('kelas', undefined, semester, konfirmasi ?? 'kirim'), [semester, konfirmasi]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const [jalan, setJalan] = useState<Mode | null>(null);
+  const syncing = jalan !== null;
   const [progres, setProgres] = useState('');
   const [hasil, setHasil] = useState<SyncProgress['result']>();
-  const [konfirmasi, setKonfirmasi] = useState(false);
   const bolehSync = useAuth().hasPermission(FEEDER_MANAGE_PERMISSION);
 
   const load = useCallback(async () => {
@@ -113,15 +116,15 @@ export function KelasPerluSync() {
   // Baris yang tertahan tidak ikut dikirim, walau dicentang.
   const ids = rows.filter((r) => !r.halangan && (!selected.length || selected.includes(String(r.id)))).map((r) => r.id);
 
-  const sync = async () => {
+  const sync = async (mode: Mode) => {
     if (!semester) return;
-    setSyncing(true);
+    setJalan(mode);
     try {
-      const res = await feederService.syncKelas(semester, ids);
+      const res = await feederService.syncKelas(semester, ids, mode);
       const akhir = await feederService.tungguSync(res.data!.progress_id, (p) => setProgres(p.message));
       setHasil(akhir.result);
       const berhasil = akhir.result?.berhasil ?? 0;
-      const pesan = `${berhasil} kelas terkirim, ${akhir.result?.gagal ?? 0} perlu diperiksa.`;
+      const pesan = `${berhasil} ${mode === 'tarik' ? 'ID kelas ditarik' : 'kelas terkirim'}, ${akhir.result?.gagal ?? 0} perlu diperiksa.`;
       if (berhasil === 0 && (akhir.result?.gagal ?? 0) > 0) toast.error(pesan);
       else toast.success(pesan);
       setSelected([]);
@@ -129,7 +132,7 @@ export function KelasPerluSync() {
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Sinkronisasi gagal.'));
     } finally {
-      setSyncing(false);
+      setJalan(null);
       setProgres('');
     }
   };
@@ -139,8 +142,9 @@ export function KelasPerluSync() {
       <div className="rounded-lg border border-slate-200 border-l-4 border-l-[var(--module-primary,var(--primary-600))] bg-slate-50 px-3 py-2 text-xs text-slate-700">
         <p className="font-semibold">Kelas dikirim ke PDDikti asli.</p>
         <ul className="list-disc space-y-0.5 pl-4">
-          <li>Nama yang dikirim maksimal 5 karakter, diambil dari kata terakhir nama kelas (&quot;SISTEM OPERASI 25A&quot; menjadi &quot;25A&quot;). Cek kolom Nama di Feeder sebelum mengirim.</li>
+          <li>Nama yang dikirim maksimal 5 karakter, diambil dari rombel kelas (misalnya &quot;25A&quot;). Kelas gabungan menjadi satu kelas Feeder per rombel. Cek kolom Nama di Feeder sebelum mengirim.</li>
           <li>Kelas yang sudah ada di Feeder dengan semester, mata kuliah, dan nama yang sama ditautkan lalu diperbarui, bukan dibuat baru.</li>
+          <li>Tarik ID hanya mengambil ID kelas yang sudah ada di Feeder, tanpa mengirim apa pun.</li>
           <li>Yang dikirim hanya kelasnya. Dosen pengajar, peserta, dan nilai belum ikut.</li>
           <li>Kelas yang tertahan (alasan merah di kolom Catatan) tidak ikut dikirim sampai datanya diperbaiki.</li>
         </ul>
@@ -152,7 +156,12 @@ export function KelasPerluSync() {
             Filter
           </Button>
           {bolehSync && (
-            <Button icon={<Send size={16} />} loading={syncing} disabled={loading || !ids.length} onClick={() => setKonfirmasi(true)}>
+            <Button variant="outline" icon={<Download size={16} />} loading={jalan === 'tarik'} disabled={loading || syncing || !ids.length} onClick={() => setKonfirmasi('tarik')}>
+              Tarik ID
+            </Button>
+          )}
+          {bolehSync && (
+            <Button icon={<Send size={16} />} loading={jalan === 'kirim'} disabled={loading || syncing || !ids.length} onClick={() => setKonfirmasi('kirim')}>
               {selected.length ? `Kirim ${ids.length} terpilih` : `Kirim ${ids.length} kelas`}
             </Button>
           )}
@@ -165,15 +174,17 @@ export function KelasPerluSync() {
       )}
       <HasilSync hasil={hasil} />
       <KonfirmasiSync
-        isOpen={konfirmasi}
+        isOpen={konfirmasi !== null}
         jumlah={ids.length}
         nama="kelas kuliah"
-        arah="ke Neo Feeder (data PDDikti akan berubah)"
+        arah={konfirmasi === 'tarik' ? '(hanya mengambil ID dari Neo Feeder, tidak mengirim)' : 'ke Neo Feeder (data PDDikti akan berubah)'}
+        aksi={konfirmasi === 'tarik' ? 'Tarik ID' : 'Sync'}
         muatPrasyarat={muatPrasyarat}
-        onClose={() => setKonfirmasi(false)}
+        onClose={() => setKonfirmasi(null)}
         onConfirm={() => {
-          setKonfirmasi(false);
-          void sync();
+          const mode = konfirmasi;
+          setKonfirmasi(null);
+          if (mode) void sync(mode);
         }}
       />
       <DataTable

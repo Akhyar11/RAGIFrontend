@@ -31,6 +31,7 @@ export default function EditKelasPerkuliahanPage() {
           .map((dp: any) => dp.dosen_id);
         setInitial({
           mata_kuliah_id: k.mata_kuliah_id,
+          mata_kuliah_label: k.mata_kuliah ? `${k.mata_kuliah.kode_mk} — ${k.mata_kuliah.nama}` : '',
           tahun_akademik_id: k.tahun_akademik_id,
           program_studi_id: k.program_studi_id,
           ruangan_id: k.ruangan_id || 0,

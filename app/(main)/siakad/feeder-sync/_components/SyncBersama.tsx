@@ -29,9 +29,10 @@ interface KonfirmasiSyncProps {
   onClose: () => void;
   onConfirm: () => void;
   arah?: string;
+  aksi?: string;
 }
 
-export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, onConfirm, arah = 'dari Neo Feeder' }: KonfirmasiSyncProps) {
+export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, onConfirm, arah = 'dari Neo Feeder', aksi = 'Sync' }: KonfirmasiSyncProps) {
   const [terblokir, setTerblokir] = useState(true);
 
   return (
@@ -40,8 +41,8 @@ export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, o
       onClose={onClose}
       onConfirm={onConfirm}
       confirmDisabled={terblokir}
-      title="Jalankan Sync"
-      confirmText={terblokir ? 'Prasyarat belum siap' : 'Sync'}
+      title={`Jalankan ${aksi}`}
+      confirmText={terblokir ? 'Prasyarat belum siap' : aksi}
       variant="primary"
       message={
         <div className="space-y-4 text-left">

@@ -33,10 +33,10 @@ type TabKey = (typeof TABS)[number];
 const PAGE_META: Record<TabKey, { title: string; description: string }> = {
   dosen: { title: 'Sync Dosen', description: 'Sinkronisasi data dosen dan penugasan dengan Neo Feeder.' },
   penugasan: { title: 'Sync Penugasan Dosen', description: 'Penugasan dosen yang baru atau berubah di Neo Feeder.' },
-  kelas: { title: 'Sync Kelas Kuliah', description: 'Kelas kuliah yang baru atau berubah, dikirim ke Neo Feeder.' },
+  kelas: { title: 'Sync Kelas Kuliah', description: 'Kelas dan dosen pengajar dari distribusi mengajar, dikirim ke Neo Feeder.' },
   mahasiswa: { title: 'Sync Mahasiswa', description: 'Sinkronisasi biodata dan riwayat pendidikan mahasiswa.' },
   akademik: { title: 'Sync Prodi & Mata Kuliah', description: 'Sinkronisasi program studi dan mata kuliah.' },
-  perkuliahan: { title: 'Sync Perkuliahan & Nilai', description: 'Sinkronisasi dosen pengajar kelas.' },
+  perkuliahan: { title: 'Sync Perkuliahan & Nilai', description: 'Data mapping dan log perkuliahan.' },
   mappings: { title: 'Data Mapping Feeder', description: 'Pasangan data lokal dengan ID Neo Feeder.' },
   logs: { title: 'Riwayat Log Sync', description: 'Catatan proses sinkronisasi yang pernah dijalankan.' },
 };
@@ -51,7 +51,7 @@ export default function FeederSyncPage() {
   const TAB_ENTITIES: Record<string, string[]> = {
     dosen: ['dosen', 'pull_dosen', 'ajar_dosen'],
     penugasan: ['penugasan_dosen'],
-    kelas: ['kelas'],
+    kelas: ['kelas', 'kelas_kuliah'],
     mahasiswa: ['mahasiswa', 'biodata_mahasiswa', 'riwayat_pendidikan_mahasiswa'],
     akademik: ['prodi', 'mata_kuliah'],
     perkuliahan: ['ajar_dosen'],
@@ -125,7 +125,7 @@ export default function FeederSyncPage() {
   const [hasilTarik, setHasilTarik] = useState<SyncProgress['result']>();
   const muatPrasyaratDosen = useCallback(() => feederService.getSyncPrerequisites('dosen'), []);
 
-  const handleTriggerSync = async (entity: 'mahasiswa' | 'biodata_mahasiswa' | 'riwayat_pendidikan_mahasiswa' | 'dosen' | 'pull_dosen' | 'penugasan_dosen' | 'ajar_dosen' | 'mata_kuliah' | 'prodi') => {
+  const handleTriggerSync = async (entity: 'mahasiswa' | 'biodata_mahasiswa' | 'riwayat_pendidikan_mahasiswa' | 'dosen' | 'pull_dosen' | 'penugasan_dosen' | 'mata_kuliah' | 'prodi') => {
     try {
       setSyncingEntity(entity);
       const res = await feederService.triggerSync(entity);
@@ -396,6 +396,7 @@ export default function FeederSyncPage() {
 
       {activeTab === 'kelas' && <KelasPerluSync />}
 
+
       {activeTab === 'penugasan' && (
         <div className="space-y-4">
           <div className="rounded-lg border border-slate-200 border-l-4 border-l-[var(--module-primary,var(--primary-600))] bg-slate-50 px-3 py-2 text-xs text-slate-700">
@@ -585,42 +586,9 @@ export default function FeederSyncPage() {
       {/* Tab: Perkuliahan (Kelas, Ajar, Nilai) */}
       {activeTab === 'perkuliahan' && (
         <div className="space-y-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <CalendarCheck size={16} />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Perkuliahan — Dosen Pengajar</h3>
-                <p className="text-2xs text-slate-500">Kirim dosen pengajar ke kelas kuliah</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Card: Ajar Dosen (dipindah ke sini agar se alur perkuliahan) */}
-              <div className="card p-4 flex flex-col">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <Users size={18} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900">Ajar Dosen</h4>
-                    <p className="text-2xs text-slate-500">Kirim pengajar ke kelas (16 pertemuan)</p>
-                  </div>
-                </div>
-                <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-end">
-                  <Button
-                    variant="primary"
-                    className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white border-none"
-                    disabled={!FEEDER_PUSH_ENABLED || syncingEntity === 'ajar_dosen'}
-                    onClick={() => handleTriggerSync('ajar_dosen')}
-                  >
-                    {syncingEntity === 'ajar_dosen' ? 'Mengirim...' : 'Kirim Pengajar →'}
-                  </Button>
-                </div>
-              </div>
-
-            </div>
-          </div>
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            Dosen pengajar kelas sekarang dikirim bersama kelasnya lewat menu Sync Kelas Kuliah.
+          </p>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-2">

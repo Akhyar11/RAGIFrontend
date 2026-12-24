@@ -30,5 +30,6 @@ export const KESIAPAN = [
 export const KELAS_ALASAN = [
   { value: 'baru', label: 'Baru' },
   { value: 'berubah', label: 'Berubah' },
+  { value: 'dosen', label: 'Dosen belum terkirim' },
   { value: 'gagal', label: 'Gagal' },
 ];

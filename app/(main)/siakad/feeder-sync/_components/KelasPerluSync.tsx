@@ -26,17 +26,25 @@ type Mode = 'kirim' | 'tarik';
 const tgl = (v: string | null) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
 const columns: ColumnDef<Kelas>[] = [
-  { key: 'nama_kelas', label: 'KELAS', render: (r) => duaBaris(r.nama_kelas, r.kode_kelas) },
-  { key: 'mata_kuliah', label: 'MATA KULIAH', render: (r) => duaBaris(r.mata_kuliah || '-', r.kode_mk || '-') },
+  { key: 'nama_kelas', label: 'KELAS', render: (r) => duaBaris(r.mata_kuliah || '-', `${r.kode_mk || '-'} · Rombel ${r.rombel}`) },
   { key: 'program_studi', label: 'PRODI', render: (r) => <span className="text-xs">{r.program_studi || '-'}</span> },
   { key: 'nama_feeder', label: 'NAMA DI FEEDER', render: (r) => <span className="text-xs font-semibold">{r.nama_feeder || '-'}</span> },
-  { key: 'kapasitas', label: 'KAPASITAS', render: (r) => <span className="text-xs">{r.kapasitas}</span> },
-  { key: 'updated_at', label: 'DIUBAH / SYNC', render: (r) => duaBaris(tgl(r.updated_at), `Sync ${tgl(r.last_synced_at)}`) },
+  {
+    key: 'dosen',
+    label: 'DOSEN PENGAJAR',
+    render: (r) => (
+      <div className="space-y-1">
+        {r.dosen.length === 0 && <span className="text-xs">-</span>}
+        {r.dosen.map((d, i) => (
+          <div key={i}>{duaBaris(d.nama, `${d.sks} SKS${d.penugasan ? '' : ' · belum ada ID penugasan'}`)}</div>
+        ))}
+      </div>
+    ),
+  },
+  { key: 'last_synced_at', label: 'SYNC TERAKHIR', render: (r) => <span className="text-xs">{tgl(r.last_synced_at)}</span> },
   { key: 'alasan', label: 'STATUS', render: (r) => <Badge variant={r.alasan === 'gagal' ? 'rose' : r.alasan === 'baru' ? 'blue' : 'amber'}>{KELAS_ALASAN.find((a) => a.value === r.alasan)?.label}</Badge> },
-  { key: 'halangan', label: 'CATATAN', render: (r) => <span className="text-2xs text-rose-600">{r.halangan || r.pesan || '-'}</span> },
+  { key: 'halangan', label: 'CATATAN', render: (r) => <span className={`text-2xs ${r.halangan || r.alasan === 'gagal' ? 'text-rose-600' : 'text-amber-700'}`}>{r.halangan || r.pesan || '-'}</span> },
 ];
-
-const angka = z.string().regex(/^\d*$/, 'Isi dengan angka.').optional();
 
 const skema = z
   .object({
@@ -45,15 +53,9 @@ const skema = z
     program_studi_id: z.number().optional(),
     alasan: z.string().optional(),
     kesiapan: z.string().optional(),
-    kapasitas_dari: angka,
-    kapasitas_sampai: angka,
-    diubah_dari: z.string().optional(),
-    diubah_sampai: z.string().optional(),
     sync_dari: z.string().optional(),
     sync_sampai: z.string().optional(),
   })
-  .refine((f) => !f.kapasitas_dari || !f.kapasitas_sampai || Number(f.kapasitas_dari) <= Number(f.kapasitas_sampai), { path: ['kapasitas_sampai'], message: 'Batas atas tidak boleh lebih kecil.' })
-  .refine((f) => !f.diubah_dari || !f.diubah_sampai || f.diubah_dari <= f.diubah_sampai, { path: ['diubah_sampai'], message: 'Tanggal akhir tidak boleh sebelum tanggal awal.' })
   .refine((f) => !f.sync_dari || !f.sync_sampai || f.sync_dari <= f.sync_sampai, { path: ['sync_sampai'], message: 'Tanggal akhir tidak boleh sebelum tanggal awal.' });
 
 type FilterData = z.infer<typeof skema>;
@@ -84,8 +86,6 @@ export function KelasPerluSync() {
       const res = await feederService.getKelasPerluSync({
         ...filter,
         search: filter.search || undefined,
-        kapasitas_dari: filter.kapasitas_dari || undefined,
-        kapasitas_sampai: filter.kapasitas_sampai || undefined,
         page,
         per_page: BATAS,
       });
@@ -114,7 +114,7 @@ export function KelasPerluSync() {
   };
 
   // Baris yang tertahan tidak ikut dikirim, walau dicentang.
-  const ids = rows.filter((r) => !r.halangan && (!selected.length || selected.includes(String(r.id)))).map((r) => r.id);
+  const ids = rows.filter((r) => !r.halangan && (!selected.length || selected.includes(r.id))).map((r) => r.id);
 
   const sync = async (mode: Mode) => {
     if (!semester) return;
@@ -140,13 +140,14 @@ export function KelasPerluSync() {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-slate-200 border-l-4 border-l-[var(--module-primary,var(--primary-600))] bg-slate-50 px-3 py-2 text-xs text-slate-700">
-        <p className="font-semibold">Kelas dikirim ke PDDikti asli.</p>
+        <p className="font-semibold">Kelas dan dosen pengajarnya dikirim ke PDDikti asli.</p>
         <ul className="list-disc space-y-0.5 pl-4">
-          <li>Nama yang dikirim maksimal 5 karakter, diambil dari rombel kelas (misalnya &quot;25A&quot;). Kelas gabungan menjadi satu kelas Feeder per rombel. Cek kolom Nama di Feeder sebelum mengirim.</li>
-          <li>Kelas yang sudah ada di Feeder dengan semester, mata kuliah, dan nama yang sama ditautkan lalu diperbarui, bukan dibuat baru.</li>
+          <li>Sumbernya distribusi mengajar: satu mata kuliah dan satu rombel menjadi satu kelas. Dosen mengikuti RPS tahun akademik yang sama; bila belum ada, mengikuti distribusi.</li>
+          <li>Nama yang dikirim maksimal 5 karakter, diambil dari rombel (misalnya &quot;25A&quot;).</li>
+          <li>Kelas dan dosen yang sudah ada di Feeder ditautkan lalu diperbarui, bukan digandakan. Yang dihapus di sini tidak ikut terhapus di Feeder.</li>
+          <li>Dosen tanpa ID penugasan menyusul: kelasnya tetap terkirim. Jalankan Sync Penugasan lalu kirim lagi.</li>
           <li>Tarik ID hanya mengambil ID kelas yang sudah ada di Feeder, tanpa mengirim apa pun.</li>
-          <li>Yang dikirim hanya kelasnya. Dosen pengajar, peserta, dan nilai belum ikut.</li>
-          <li>Kelas yang tertahan (alasan merah di kolom Catatan) tidak ikut dikirim sampai datanya diperbaiki.</li>
+          <li>Peserta dan nilai belum ikut. Kelas yang tertahan (catatan merah) tidak dikirim.</li>
         </ul>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -201,7 +202,7 @@ export function KelasPerluSync() {
         selectable
         selectedKeys={selected}
         onSelectionChange={setSelected}
-        emptyMessage="Kelas kuliah sudah tersinkron."
+        emptyMessage="Tidak ada kelas yang perlu di-sync."
       />
       <p className="text-2xs text-slate-500">Maksimal {BATAS} kelas per proses.</p>
       <Drawer isOpen={showFilter} onClose={() => setShowFilter(false)} title="Filter Kelas Kuliah">
@@ -213,7 +214,7 @@ export function KelasPerluSync() {
               <AsyncSelect label="Semester" isClearable defaultOptions={semesterList} loadOptions={async () => semesterList} value={field.value ?? null} onChange={(v) => field.onChange(v?.value ?? v ?? undefined)} />
             )}
           />
-          <Input label="Kelas, mata kuliah, nama di Feeder, atau catatan" error={form.formState.errors.search?.message} {...form.register('search')} />
+          <Input label="Mata kuliah, rombel, dosen, atau catatan" error={form.formState.errors.search?.message} {...form.register('search')} />
           <Controller
             control={form.control}
             name="program_studi_id"
@@ -235,10 +236,6 @@ export function KelasPerluSync() {
               <AsyncSelect label="Kesiapan" isClearable defaultOptions={KESIAPAN} loadOptions={async () => KESIAPAN} value={field.value ?? null} onChange={(v) => field.onChange(v?.value ?? v ?? undefined)} />
             )}
           />
-          <Input type="number" label="Kapasitas dari" error={form.formState.errors.kapasitas_dari?.message} {...form.register('kapasitas_dari')} />
-          <Input type="number" label="Kapasitas sampai" error={form.formState.errors.kapasitas_sampai?.message} {...form.register('kapasitas_sampai')} />
-          <Input type="date" label="Diubah dari" {...form.register('diubah_dari')} />
-          <Input type="date" label="Diubah sampai" error={form.formState.errors.diubah_sampai?.message} {...form.register('diubah_sampai')} />
           <Input type="date" label="Sync terakhir dari" {...form.register('sync_dari')} />
           <Input type="date" label="Sync terakhir sampai" error={form.formState.errors.sync_sampai?.message} {...form.register('sync_sampai')} />
           <div className="flex justify-end gap-2">

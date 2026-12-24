@@ -1228,6 +1228,14 @@ export default function RegistrasiSpmbPage() {
         setSuksesData((prev: any) => ({ ...prev, ...refreshedEdit?.data }));
         return;
       }
+      // Cek berkas wajib sebelum invoice terbit, agar kode diskon tidak terpakai bila pengiriman ditolak.
+      const berkasKurang = berkasRequirements.filter((doc) =>
+        doc.id && doc.required && !uploadedBerkas[doc.key]?.file_path && !uploadedBerkas[`req_${doc.id}`]?.file_path
+      );
+      if (berkasKurang.length > 0) {
+        toast.error(`Berkas wajib belum lengkap: ${berkasKurang.map((doc) => doc.label).join(', ')}. Silakan unggah terlebih dahulu.`);
+        return;
+      }
       const invoice = await spmbService.issueRegistrationInvoice({
         kode_diskon: String(data.kode_diskon || '').trim().toUpperCase() || null,
       });
@@ -2321,7 +2329,7 @@ export default function RegistrasiSpmbPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Konfirmasi Review Pendaftaran</h3>
-                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data Anda sebelum dikirim. Berkas pendaftaran diunggah setelah pendaftaran terkirim.</p>
+                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data Anda sebelum dikirim. Seluruh berkas wajib harus diunggah sebelum pendaftaran dikirim.</p>
                 </div>
               </div>
 
@@ -2553,6 +2561,18 @@ export default function RegistrasiSpmbPage() {
                       Komponen beban pendaftaran belum dikonfigurasi di Master Biaya SPMB untuk tipe jalur dan program studi ini. Tagihan belum dapat diterbitkan.
                     </p>
                   )}
+                </div>
+              )}
+
+              {!isEditingBiodata && (
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <DokumenUploadPanel
+                    documents={berkasRequirements}
+                    loading={loadingBerkas}
+                    uploadedBerkas={uploadedBerkas}
+                    onUpload={handleFileUpload}
+                    uploadingState={uploadingState}
+                  />
                 </div>
               )}
 

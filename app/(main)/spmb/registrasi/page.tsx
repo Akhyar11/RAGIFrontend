@@ -477,7 +477,8 @@ export default function RegistrasiSpmbPage() {
   const [bebanPendaftaran, setBebanPendaftaran] = useState<BiayaBebanItem[]>([]);
   const [biayaSource, setBiayaSource] = useState<'master' | 'none'>('none');
   const [totalBebanDaftarUlang, setTotalBebanDaftarUlang] = useState(0);
-  const [biayaPendaftaranSukses, setBiayaPendaftaranSukses] = useState<{ items: BiayaBebanItem[]; total: number } | null>(null);
+  const [biayaAdmin, setBiayaAdmin] = useState(0);
+  const [biayaPendaftaranSukses, setBiayaPendaftaranSukses] = useState<{ items: BiayaBebanItem[]; total: number; admin: number } | null>(null);
   const [isEditingBiodata, setIsEditingBiodata] = useState(false);
   const [copiedVa, setCopiedVa] = useState(false);
   const [isCheckingRegistration, setIsCheckingRegistration] = useState(true);
@@ -842,6 +843,7 @@ export default function RegistrasiSpmbPage() {
       setBiayaPendaftaranSukses({
         items,
         total: Number(response?.data?.total_pendaftaran || 0),
+        admin: Number(response?.data?.biaya_admin || 0),
       });
     }).catch(() => {
       if (active) setBiayaPendaftaranSukses(null);
@@ -1076,6 +1078,7 @@ export default function RegistrasiSpmbPage() {
       if (!selectedJalur || !selectedProdi) {
         setBebanPendaftaran([]);
         setTotalBebanDaftarUlang(0);
+        setBiayaAdmin(0);
         setTarif(0);
         setBiayaSource('none');
         return;
@@ -1093,10 +1096,12 @@ export default function RegistrasiSpmbPage() {
         setBiayaSource(info?.beban_pendaftaran?.length > 0 ? 'master' : 'none');
         setTotalBebanDaftarUlang(Number(info?.total_daftar_ulang || 0));
         setTarif(Number(info?.total_pendaftaran || 0));
+        setBiayaAdmin(Number(info?.biaya_admin || 0));
       } catch (error) {
         console.error(error);
         setBebanPendaftaran([]);
         setTarif(0);
+        setBiayaAdmin(0);
         setBiayaSource('none');
       } finally {
         setLoadingTarif(false);
@@ -1319,6 +1324,11 @@ export default function RegistrasiSpmbPage() {
     const amountForBill = (bill: { total_tagihan?: number | string; total_denda?: number | string; total_potongan?: number | string }) => Math.max(0, Number(bill.total_tagihan || 0) + Number(bill.total_denda || 0) - Number(bill.total_potongan || 0));
     const totalBayar = registrationBills.length ? registrationBills.reduce((sum: number, item: { tagihan: Parameters<typeof amountForBill>[0] }) => sum + amountForBill(item.tagihan), 0) : amountForBill(tagihan?.tagihan || tagihan || {});
     const totalTampilan = hasRegistrationInvoice ? totalBayar : Number(biayaPendaftaranSukses?.total || 0);
+    // Invoice terbit: pakai biaya admin yang sudah tersimpan di billing H2H, jika ada.
+    const adminTampilan = totalTampilan <= 0 ? 0 : !hasRegistrationInvoice
+      ? Number(biayaPendaftaranSukses?.admin || 0)
+      : registrationBills.reduce((sum: number, item: { tagihan: { payment_gateway_name?: string | null; h2h_admin_fee?: number | string | null } }) =>
+          item.tagihan.payment_gateway_name === 'bsn_h2h' ? sum + Number(item.tagihan.h2h_admin_fee ?? biayaPendaftaranSukses?.admin ?? 0) : sum, 0);
 
     return (
       <div className="animate-fade-in space-y-6 max-w-3xl mx-auto py-4" style={dynamicStyles}>
@@ -1430,14 +1440,24 @@ export default function RegistrasiSpmbPage() {
               </div>
 
               </>}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between py-2 border-b border-slate-100 gap-1">
+                <span className="text-slate-500 font-medium">Nominal Biaya Pendaftaran</span>
+                <span className="font-bold text-slate-800">
+                  {totalTampilan > 0 || hasRegistrationInvoice ? `Rp ${totalTampilan.toLocaleString('id-ID')}` : 'Belum diatur'}
+                </span>
+              </div>
+              {adminTampilan > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between py-2 border-b border-slate-100 gap-1">
+                  <span className="text-slate-500 font-medium">Nominal Biaya Admin (Payment Gateway)</span>
+                  <span className="font-bold text-slate-800">Rp {adminTampilan.toLocaleString('id-ID')}</span>
+                </div>
+              )}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between py-2 gap-1">
-                <span className="text-slate-500 font-medium">Total Tagihan</span>
-                <span className="font-black text-slate-900 text-xl sm:text-2xl text-primary-900">
-                  {hasRegistrationInvoice
-                    ? `Rp ${new Intl.NumberFormat('id-ID').format(totalBayar)}`
-                    : totalTampilan > 0
-                      ? `Rp ${new Intl.NumberFormat('id-ID').format(totalTampilan)}`
-                      : 'Belum diatur'}
+                <span className="text-slate-500 font-medium">Total Pembayaran</span>
+                <span className="font-black text-xl sm:text-2xl text-primary-900">
+                  {totalTampilan > 0 || hasRegistrationInvoice
+                    ? `Rp ${(totalTampilan + adminTampilan).toLocaleString('id-ID')}`
+                    : 'Belum diatur'}
                 </span>
               </div>
               {!hasRegistrationInvoice && totalTampilan > 0 && (
@@ -2485,6 +2505,31 @@ export default function RegistrasiSpmbPage() {
                       )}
                     </ul>
                   )}
+
+                  {tarif > 0 && (() => {
+                    const nominal = discountCheck.status === 'valid' && discountCheck.preview && Number(discountCheck.preview.nominal_diskon) > 0
+                      ? Number(discountCheck.preview.total_setelah_diskon)
+                      : tarif;
+                    const admin = nominal > 0 ? biayaAdmin : 0;
+                    return (
+                      <dl className="mt-4 flex flex-col gap-2 border-t border-[var(--module-primary-subtle)] pt-4 text-xs">
+                        <div className="flex items-center justify-between gap-3">
+                          <dt className="text-slate-700">Nominal Biaya Pendaftaran</dt>
+                          <dd className="font-semibold text-slate-800">Rp {nominal.toLocaleString('id-ID')}</dd>
+                        </div>
+                        {admin > 0 && (
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-slate-700">Nominal Biaya Admin (Payment Gateway)</dt>
+                            <dd className="font-semibold text-slate-800">Rp {admin.toLocaleString('id-ID')}</dd>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <dt className="font-bold text-slate-900">Total Pembayaran</dt>
+                          <dd className="font-extrabold text-[var(--module-primary)]">Rp {(nominal + admin).toLocaleString('id-ID')}</dd>
+                        </div>
+                      </dl>
+                    );
+                  })()}
 
                   {totalBebanDaftarUlang > 0 && (() => {
                     const potonganKode = discountCheck.status === 'valid' ? Number(discountCheck.preview?.nominal_diskon_daftar_ulang || 0) : 0;

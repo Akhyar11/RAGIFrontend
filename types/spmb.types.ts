@@ -308,6 +308,7 @@ export interface BiayaBebanItem {
 }
 
 export interface BiayaPendaftaranInfo {
+  biaya_admin?: number;
   beban_pendaftaran: BiayaBebanItem[];
   total_pendaftaran: number;
   beban_daftar_ulang: BiayaBebanItem[];

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, type FieldErrors } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -157,6 +157,39 @@ const STEPS = [
   { id: 5, title: 'Data Ortu', short: 'Ortu', icon: Users },
   { id: 6, title: 'Konfirmasi', short: 'Review', icon: CheckSquare },
 ];
+
+// Letak dan nama kolom, untuk memberi tahu pendaftar saat pengiriman tertahan validasi.
+const FIELD_LOCATIONS: Partial<Record<keyof SpmbFormValues, { step: number; label: string }>> = {
+  jalur_id: { step: 1, label: 'Jalur Pendaftaran' },
+  gelombang_id: { step: 1, label: 'Gelombang Penerimaan' },
+  program_studi_id: { step: 1, label: 'Program Studi' },
+  used_referral_code: { step: 1, label: 'Kode Referral' },
+  nama_lengkap: { step: 2, label: 'Nama Lengkap' },
+  nik: { step: 2, label: 'NIK' },
+  kewarganegaraan_id: { step: 2, label: 'Kewarganegaraan' },
+  kewarganegaraan: { step: 2, label: 'Kewarganegaraan' },
+  nomor_paspor: { step: 2, label: 'Nomor Paspor' },
+  negara_penerbit_paspor: { step: 2, label: 'Negara Penerbit Paspor' },
+  negara_kewarganegaraan: { step: 2, label: 'Negara Kewarganegaraan' },
+  kode_negara_kewarganegaraan: { step: 2, label: 'Kode Negara' },
+  tempat_lahir: { step: 2, label: 'Tempat Lahir' },
+  tanggal_lahir: { step: 2, label: 'Tanggal Lahir' },
+  jenis_kelamin: { step: 2, label: 'Jenis Kelamin' },
+  status_sipil: { step: 2, label: 'Status Sipil' },
+  no_hp: { step: 3, label: 'Nomor HP' },
+  negara_domisili: { step: 3, label: 'Negara Domisili' },
+  alamat: { step: 3, label: 'Alamat' },
+  provinsi: { step: 3, label: 'Provinsi' },
+  kota_kabupaten: { step: 3, label: 'Kota/Kabupaten' },
+  kecamatan: { step: 3, label: 'Kecamatan' },
+  asal_lulusan: { step: 4, label: 'Asal Lulusan' },
+  nama_ayah: { step: 5, label: 'Nama Ayah' },
+  nama_ibu: { step: 5, label: 'Nama Ibu' },
+  alamat_ortu: { step: 5, label: 'Alamat Orang Tua' },
+  info_daftar: { step: 5, label: 'Info Pendaftaran' },
+  ket_info_daftar: { step: 5, label: 'Keterangan Info Pendaftaran' },
+  kode_diskon: { step: 6, label: 'Kode Diskon' },
+};
 
 // Pilihan tetap (bukan entitas DB) — nilai harus selaras dengan enum/kolom backend.
 const JENIS_PT_OPTIONS: SelectOption[] = [
@@ -1221,6 +1254,25 @@ export default function RegistrasiSpmbPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Tanpa handler ini, kolom tidak valid di langkah lain membuat tombol kirim diam tanpa pesan dan tanpa request.
+  const onInvalid = (invalid: FieldErrors<SpmbFormValues>) => {
+    const problems = (Object.keys(invalid) as (keyof SpmbFormValues)[])
+      .map((name) => ({
+        step: FIELD_LOCATIONS[name]?.step ?? currentStep,
+        text: `${FIELD_LOCATIONS[name]?.label ?? name}: ${invalid[name]?.message ?? 'tidak valid'}`,
+      }))
+      .sort((a, b) => a.step - b.step);
+    if (problems.length === 0) return;
+
+    const target = problems[0].step;
+    toast.error(`Pendaftaran belum dapat dikirim. ${problems.map((item) => item.text).join(' • ')}`, { duration: 8000 });
+    setCurrentStep(target);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('spmb_reg_current_step', String(target));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const onSubmit = async (data: any) => {
     setLoading(true);
     try {
@@ -1726,7 +1778,7 @@ export default function RegistrasiSpmbPage() {
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit(onSubmit)} className="p-5 sm:p-8 space-y-6">
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="p-5 sm:p-8 space-y-6">
 
           {/* ── STEP 1: JALUR & GELOMBANG ────────────────────────────────── */}
           {currentStep === 1 && (

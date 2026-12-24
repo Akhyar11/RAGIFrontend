@@ -1,6 +1,6 @@
 import apiClient from '@/lib/axios';
 import type { ApiResponse } from '@/types/api.types';
-import type { SpmbCheckout, SpmbPaymentBill, SpmbPaymentGateway, SpmbPaymentQuery } from '@/types/spmb-payment.types';
+import type { SpmbCheckout, SpmbPaymentBill, SpmbPaymentGateway, SpmbPaymentHistory, SpmbPaymentHistoryFilter, SpmbPaymentQuery } from '@/types/spmb-payment.types';
 
 export const spmbPaymentService = {
   gatewayOptions: async (search?: string): Promise<ApiResponse<SpmbPaymentGateway[]>> => {
@@ -11,6 +11,10 @@ export const spmbPaymentService = {
   },
   bills: async (params?: SpmbPaymentQuery): Promise<ApiResponse<SpmbPaymentBill[]>> => {
     const { data } = await apiClient.get<ApiResponse<SpmbPaymentBill[]>>('/spmb/pembayaran', { params });
+    return data;
+  },
+  history: async (params?: Partial<SpmbPaymentHistoryFilter> & { page?: number; per_page?: number }): Promise<ApiResponse<SpmbPaymentHistory[]>> => {
+    const { data } = await apiClient.get<ApiResponse<SpmbPaymentHistory[]>>('/spmb/pembayaran/riwayat', { params });
     return data;
   },
   /** `nominal` hanya untuk tagihan daftar ulang; tanpa nominal = bayar seluruh sisa. */

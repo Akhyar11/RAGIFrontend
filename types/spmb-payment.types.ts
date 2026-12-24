@@ -23,6 +23,22 @@ export interface SpmbPaymentBill {
   jatuh_tempo: string | null;
   details: { id: number; keterangan: string; nominal: number }[];
   virtual_account: { va_number: string; bank_nama: string } | null;
+  /** Biaya gateway yang sudah termasuk dalam total tagihan. */
+  biaya_admin: number;
+}
+
+export interface SpmbPaymentHistory {
+  id: string;
+  kode_transaksi: string;
+  waktu: string | null;
+  nominal: number;
+  biaya_bank: number;
+  metode: string | null;
+  status: 'success' | 'pending' | 'failed' | 'reversed' | 'rejected' | 'menunggu' | 'expired';
+  status_label: string;
+  punya_kwitansi: boolean;
+  nomor_tagihan: string;
+  tahap: 'pendaftaran' | 'daftar_ulang';
 }
 
 export interface SpmbCheckout {
@@ -49,4 +65,17 @@ export interface SpmbPaymentQuery {
   per_page?: number;
   sort_by?: 'id' | 'nomor_tagihan' | 'created_at';
   sort_order?: 'asc' | 'desc';
+}
+
+export interface SpmbPaymentHistoryFilter {
+  search: string;
+  tahap: string;
+  status: string;
+  metode: string;
+  tanggal_dari: string;
+  tanggal_sampai: string;
+  nominal_min: string;
+  nominal_max: string;
+  sort_by: string;
+  sort_order: string;
 }

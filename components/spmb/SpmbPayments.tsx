@@ -11,36 +11,36 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-import { Pagination } from '@/components/ui/Pagination';
+import { SpmbRiwayatPembayaran } from '@/components/spmb/SpmbRiwayatPembayaran';
 import { getApiErrorMessage } from '@/lib/utils';
 import { openMidtransSnap } from '@/lib/spmb/midtrans-snap';
 import { spmbPaymentService } from '@/services/spmb-payment.service';
-import type { SpmbCheckout, SpmbPaymentBill, SpmbPaymentQuery } from '@/types/spmb-payment.types';
+import type { SpmbCheckout, SpmbPaymentBill } from '@/types/spmb-payment.types';
 
 const rupiah = (amount: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount);
 
 interface PaymentStatusConfig {
   label: string;
-  variant: 'success' | 'warning' | 'danger';
+  variant: 'green' | 'yellow' | 'red';
 }
 
 const PAYMENT_STATUS_MAP: Record<string, PaymentStatusConfig> = {
-  lunas: { label: 'Lunas', variant: 'success' },
-  sebagian: { label: 'Sebagian', variant: 'warning' },
-  belum_bayar: { label: 'Belum Lunas', variant: 'warning' },
-  belum_lunas: { label: 'Belum Lunas', variant: 'warning' },
+  lunas: { label: 'Lunas', variant: 'green' },
+  sebagian: { label: 'Sebagian', variant: 'yellow' },
+  belum_bayar: { label: 'Belum Lunas', variant: 'yellow' },
+  belum_lunas: { label: 'Belum Lunas', variant: 'yellow' },
 };
 
 const DEFAULT_STATUS_CONFIG: PaymentStatusConfig = {
   label: 'Belum Lunas',
-  variant: 'warning',
+  variant: 'yellow',
 };
 
 const getPaymentStatusConfig = (status: string): PaymentStatusConfig => {
   return PAYMENT_STATUS_MAP[status] ?? DEFAULT_STATUS_CONFIG;
 };
 
-export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
+export function SpmbPayments() {
   const [bills, setBills] = useState<SpmbPaymentBill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,15 +55,13 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
       .max(partialBill?.sisa_tagihan ?? Number.MAX_SAFE_INTEGER, 'Nominal melebihi sisa tagihan.'),
   });
   const partialForm = useForm<{ nominal: number }>({ resolver: zodResolver(partialSchema) });
-  const [page, setPage] = useState(1);
-  const [lastPage, setLastPage] = useState(1);
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   const fetchBills = useCallback((silent = false) => {
     return spmbPaymentService
-      .bills({ tahap, page, per_page: 15 })
+      .bills({ per_page: 100 })
       .then((response) => {
         setBills(response.data ?? []);
-        setLastPage(response.meta?.last_page ?? 1);
         setError(null);
       })
       .catch((cause: unknown) => {
@@ -74,9 +72,9 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
       .finally(() => {
         if (!silent) setLoading(false);
       });
-  }, [tahap, page]);
+  }, []);
 
-  // Initial fetch on mount & page/tahap change
+  // Initial fetch on mount
   useEffect(() => {
     fetchBills(false);
   }, [fetchBills]);
@@ -163,14 +161,16 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
     const statusConfig = getPaymentStatusConfig(bill.status);
     const paid = bill.status === 'lunas';
     const instruction = instructions[bill.id];
-    const canPartial = tahap === 'daftar_ulang' && !!bill.gateway_name && bill.sisa_tagihan > 0;
+    const canPartial = bill.tipe_referensi === 'spmb_daftar_ulang' && !!bill.gateway_name && bill.sisa_tagihan > 0;
     const detailTotal = bill.details.reduce((sum, detail) => sum + detail.nominal, 0);
+    const stage = bill.tipe_referensi === 'spmb_daftar_ulang' ? 'Daftar Ulang' : 'Pendaftaran';
+    const open = !paid || !!expanded[bill.id];
 
     return (
       <Card key={bill.id} className="overflow-hidden p-0">
         <div className="flex flex-col gap-4 border-b border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <p className="text-2xs font-bold uppercase tracking-wider text-slate-500">Invoice</p>
+            <p className="text-2xs font-bold uppercase tracking-wider text-slate-500">Invoice {stage}</p>
             <p className="font-mono text-sm font-bold text-slate-900">{bill.nomor_tagihan}</p>
             <p className="text-2xs text-slate-500">
               Kanal: {bill.gateway_name?.toUpperCase() || 'Virtual Account'}
@@ -183,7 +183,18 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
           </div>
         </div>
 
-        <div className="space-y-4 p-4">
+        {paid && (
+          <div className="flex items-center justify-between gap-4 p-4 text-xs">
+            <span className="inline-flex items-center gap-2 font-semibold text-green-700">
+              <CheckCircle2 size={16} /> Lunas · {rupiah(bill.total_bayar)}
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((previous) => ({ ...previous, [bill.id]: !previous[bill.id] }))}>
+              {open ? 'Sembunyikan rincian' : 'Lihat rincian'}
+            </Button>
+          </div>
+        )}
+
+        {open && <div className="space-y-4 p-4">
           <div>
             <p className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500">Rincian Tagihan</p>
             <ul className="divide-y divide-slate-100 text-xs">
@@ -227,11 +238,7 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
             </div>
           </div>
 
-          {paid ? (
-            <p className="inline-flex items-center gap-2 text-xs font-semibold text-green-700">
-              <CheckCircle2 size={16} /> Pembayaran telah dikonfirmasi.
-            </p>
-          ) : (
+          {!paid && (
             <div className="space-y-4">
               <div className="flex flex-col gap-4 sm:flex-row">
                 <Button
@@ -273,17 +280,26 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
               {instruction && renderInstruction(instruction)}
             </div>
           )}
-        </div>
+        </div>}
       </Card>
     );
   };
+
+  const total = (value: (bill: SpmbPaymentBill) => number) => bills.reduce((sum, bill) => sum + value(bill), 0);
+  const summary = [
+    { label: 'Total Tagihan', value: total((bill) => bill.total_tagihan + bill.total_denda - bill.total_potongan) },
+    { label: 'Sudah Dibayar', value: total((bill) => bill.total_bayar) },
+    { label: 'Sisa Tagihan', value: total((bill) => bill.sisa_tagihan) },
+  ];
+  // Yang belum lunas tampil lebih dulu.
+  const sortedBills = [...bills].sort((a, b) => Number(a.status === 'lunas') - Number(b.status === 'lunas'));
 
   return (
     <div className="page-container space-y-4">
       <PageHeader
         title="Pembayaran SPMB"
-        description="Selesaikan seluruh tagihan pada tahap ini. Setiap tagihan mengikuti kanal pembayaran yang ditetapkan panitia."
-        backUrl={tahap === 'daftar_ulang' ? '/spmb/daftar-ulang' : '/spmb/registrasi'}
+        description="Bayar tagihan pendaftaran dan daftar ulang, serta lihat riwayat transaksi Anda."
+        backUrl="/spmb/dashboard"
       />
       {error && (
         <Card role="alert" className="p-4 text-xs" style={{ color: 'var(--danger)' }}>
@@ -333,21 +349,21 @@ export function SpmbPayments({ tahap }: Pick<SpmbPaymentQuery, 'tahap'>) {
           Memuat tagihan...
         </Card>
       ) : bills.length === 0 ? (
-        <Card className="p-4 text-xs">Belum ada tagihan pada tahap ini.</Card>
+        <Card className="p-4 text-xs">Belum ada tagihan.</Card>
       ) : (
-        <div className="space-y-6">{bills.map(renderInvoice)}</div>
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {summary.map((item) => (
+              <Card key={item.label} className="p-4">
+                <p className="text-2xs font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
+                <p className="font-mono text-lg font-bold text-slate-900">{rupiah(item.value)}</p>
+              </Card>
+            ))}
+          </div>
+          <div className="space-y-4">{sortedBills.map(renderInvoice)}</div>
+        </>
       )}
-      <div className="flex justify-end pt-2">
-        <Pagination
-          currentPage={page}
-          totalPages={lastPage}
-          onPageChange={(next) => {
-            setLoading(true);
-            setPage(next);
-          }}
-          disabled={loading}
-        />
-      </div>
+      <SpmbRiwayatPembayaran refreshKey={bills.map((bill) => `${bill.id}:${bill.total_bayar}`).join(',')} />
     </div>
   );
 }

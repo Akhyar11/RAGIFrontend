@@ -1,6 +1,6 @@
 import { SpmbPayments } from '@/components/spmb/SpmbPayments';
 
-export default async function SpmbPaymentsPage({ searchParams }: { searchParams: Promise<{ tahap?: string }> }) {
-  const { tahap } = await searchParams;
-  return <SpmbPayments tahap={tahap === 'daftar_ulang' ? 'daftar_ulang' : 'pendaftaran'} />;
+/** Satu halaman untuk semua tagihan dan riwayat transaksi SPMB milik pendaftar. */
+export default function SpmbPaymentsPage() {
+  return <SpmbPayments />;
 }

@@ -264,9 +264,13 @@ export default function DaftarUlangPage() {
                 <div className="space-y-1 border-t-2 border-slate-200 bg-slate-50 px-4 py-3">
                   <div className="flex justify-between"><span className="text-slate-500">Total Biaya</span><span className="font-mono">{formatRupiah(rincian.total_biaya)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-500">Total Potongan</span><span className="font-mono text-green-700">- {formatRupiah(rincian.total_potongan)}</span></div>
-                  <div className="flex justify-between font-semibold text-slate-800"><span>Total yang Harus Dibayar</span><span className="font-mono">{formatRupiah(rincian.total_bayar)}</span></div>
+                  <div className="flex justify-between font-semibold text-slate-800"><span>{tagihanSudahDibuat && bills.length > 0 ? 'Biaya Daftar Ulang' : 'Total yang Harus Dibayar'}</span><span className="font-mono">{formatRupiah(rincian.total_bayar)}</span></div>
                   {tagihanSudahDibuat && bills.length > 0 && (
                     <>
+                      {bills.some((bill) => bill.biaya_admin > 0) && (
+                        <div className="flex justify-between"><span className="text-slate-500">Nominal Biaya Admin (Payment Gateway)</span><span className="font-mono">{formatRupiah(bills.reduce((sum, bill) => sum + bill.biaya_admin, 0))}</span></div>
+                      )}
+                      <div className="flex justify-between font-semibold text-slate-800"><span>Total Tagihan</span><span className="font-mono">{formatRupiah(bills.reduce((sum, bill) => sum + bill.total_tagihan + bill.total_denda - bill.total_potongan, 0))}</span></div>
                       <div className="flex justify-between"><span className="text-slate-500">Sudah Dibayar</span><span className="font-mono text-green-700">{formatRupiah(bills.reduce((sum, bill) => sum + bill.total_bayar, 0))}</span></div>
                       <div className="flex justify-between font-semibold text-slate-800"><span>Sisa Tagihan</span><span className="font-mono">{formatRupiah(bills.reduce((sum, bill) => sum + bill.sisa_tagihan, 0))}</span></div>
                     </>
@@ -291,6 +295,11 @@ export default function DaftarUlangPage() {
               {downloadingSk ? 'Mengunduh...' : 'Unduh SK Tanda Lulus (PDF)'}
             </Button>
           )}
+          {sudahLunas && (
+            <Button variant="outline" icon={<CreditCard size={16} />} onClick={() => router.push('/spmb/pembayaran')} className="w-full sm:w-auto">
+              Lihat Riwayat Pembayaran
+            </Button>
+          )}
           {!sudahLunas && (
             menungguPembayaran ? (
               <Button
@@ -302,7 +311,7 @@ export default function DaftarUlangPage() {
                 className="w-full sm:w-auto"
                 style={{ backgroundColor: 'var(--module-primary)' }}
               >
-                Lanjutkan Pembayaran
+                Bayar / Lihat Riwayat
               </Button>
             ) : (
               <Button

@@ -26,3 +26,9 @@ export const KESIAPAN = [
   { value: 'siap', label: 'Siap di-sync' },
   { value: 'tertahan', label: 'Tertahan' },
 ];
+
+export const KELAS_ALASAN = [
+  { value: 'baru', label: 'Baru' },
+  { value: 'berubah', label: 'Berubah' },
+  { value: 'gagal', label: 'Gagal' },
+];

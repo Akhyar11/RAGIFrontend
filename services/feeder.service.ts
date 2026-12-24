@@ -20,6 +20,38 @@ export interface DosenPerluSync {
   pesan: string | null;
 }
 
+export interface KelasPerluSync {
+  id: number;
+  kode_kelas: string;
+  nama_kelas: string;
+  nama_feeder: string | null;
+  mata_kuliah: string | null;
+  kode_mk: string | null;
+  program_studi: string | null;
+  kapasitas: number;
+  updated_at: string | null;
+  last_synced_at: string | null;
+  alasan: 'baru' | 'berubah' | 'gagal';
+  pesan: string | null;
+  halangan: string | null;
+}
+
+export interface KelasPerluSyncParams {
+  page: number;
+  per_page: number;
+  semester?: string;
+  search?: string;
+  program_studi_id?: number;
+  alasan?: string;
+  kesiapan?: string;
+  kapasitas_dari?: string;
+  kapasitas_sampai?: string;
+  diubah_dari?: string;
+  diubah_sampai?: string;
+  sync_dari?: string;
+  sync_sampai?: string;
+}
+
 export interface PenugasanPerluSync {
   id: string;
   nama_dosen: string;
@@ -85,7 +117,7 @@ export const feederService = {
   /**
    * Trigger sinkronisasi batch berdasarkan entity_type
    */
-  triggerSync: async (entity_type: 'mahasiswa' | 'biodata_mahasiswa' | 'riwayat_pendidikan_mahasiswa' | 'dosen' | 'pull_dosen' | 'penugasan_dosen' | 'ajar_dosen' | 'mata_kuliah' | 'kelas' | 'prodi'): Promise<ApiResponse<any>> => {
+  triggerSync: async (entity_type: 'mahasiswa' | 'biodata_mahasiswa' | 'riwayat_pendidikan_mahasiswa' | 'dosen' | 'pull_dosen' | 'penugasan_dosen' | 'ajar_dosen' | 'mata_kuliah' | 'prodi'): Promise<ApiResponse<any>> => {
     const response = await apiClient.post('/v1/siakad/feeder-sync/trigger', { entity_type }, { timeout: 120000 });
     return response.data;
   },
@@ -110,8 +142,18 @@ export const feederService = {
     return response.data;
   },
 
-  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan', tahun?: number): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
-    const response = await apiClient.get(`/v1/siakad/feeder-sync/${jenis}/prerequisites`, { params: { tahun } });
+  getKelasPerluSync: async (params: KelasPerluSyncParams): Promise<Paged<KelasPerluSync> & { meta: { semester: string; semester_list: { value: string; label: string }[] } }> => {
+    const response = await apiClient.get('/v1/siakad/feeder-sync/kelas/perlu-sync', { params });
+    return response.data;
+  },
+
+  syncKelas: async (semester: string, ids: number[]): Promise<ApiResponse<{ progress_id: string }>> => {
+    const response = await apiClient.post('/v1/siakad/feeder-sync/kelas/sync', { semester, ids });
+    return response.data;
+  },
+
+  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan' | 'kelas', tahun?: number, semester?: string): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
+    const response = await apiClient.get(`/v1/siakad/feeder-sync/${jenis}/prerequisites`, { params: { tahun, semester } });
     return response.data;
   },
 

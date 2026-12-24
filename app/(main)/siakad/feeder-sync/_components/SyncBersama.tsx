@@ -28,9 +28,10 @@ interface KonfirmasiSyncProps {
   muatPrasyarat: () => Promise<{ data?: ApiIntegrationPrerequisite[] }>;
   onClose: () => void;
   onConfirm: () => void;
+  arah?: string;
 }
 
-export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, onConfirm }: KonfirmasiSyncProps) {
+export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, onConfirm, arah = 'dari Neo Feeder' }: KonfirmasiSyncProps) {
   const [terblokir, setTerblokir] = useState(true);
 
   return (
@@ -45,7 +46,7 @@ export function KonfirmasiSync({ isOpen, jumlah, nama, muatPrasyarat, onClose, o
       message={
         <div className="space-y-4 text-left">
           <p>
-            {jumlah} data {nama} akan disinkronkan dari Neo Feeder. Lanjutkan?
+            {jumlah} data {nama} akan disinkronkan {arah}. Lanjutkan?
           </p>
           {isOpen && <SyncPrerequisitePanel load={muatPrasyarat} onBlockedChange={setTerblokir} />}
         </div>

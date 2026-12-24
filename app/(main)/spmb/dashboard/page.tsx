@@ -81,12 +81,11 @@ export default function SPMBDashboardPage() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [pendaftaranRes, gelombangRes, prodiRes, adminPendaftarRes, berkasRes] = await Promise.all([
+      const [pendaftaranRes, gelombangRes, prodiRes, adminPendaftarRes] = await Promise.all([
         spmbService.getMyPendaftaran().catch(() => null),
         spmbService.getGelombang().catch(() => null),
         spmbService.getProgramStudi().catch(() => null),
         isPanitiaAdmin ? spmbService.getPendaftaran({ per_page: 20 }).catch(() => null) : Promise.resolve(null),
-        spmbService.getBerkasRequirements({ limit: 100 }).catch(() => null),
       ]);
 
       const currentModuleCode = window.location.pathname.split('/')[1] || '';
@@ -119,12 +118,14 @@ export default function SPMBDashboardPage() {
         setAdminPendaftarList(pList);
       }
 
-      if (berkasRes?.data) {
-        const bList = Array.isArray(berkasRes.data)
-          ? berkasRes.data
-          : berkasRes.data.data || [];
-        setBerkasRequirements(bList);
-      }
+      // Syarat berkas mengikuti jalur pendaftar; tanpa filter ini syarat semua jalur ikut tampil (mis. KK berulang).
+      const pendaftar = pendaftaranRes?.data?.pendaftaran ?? pendaftaranRes?.data;
+      const jalurId = pendaftar?.jalur_masuk_id ?? pendaftar?.gelombang_penerimaan?.jalur_masuk_id;
+      const berkasRes = jalurId
+        ? await spmbService.getBerkasRequirements({ jalur_masuk_id: jalurId, is_active: true, limit: 100 }).catch(() => null)
+        : null;
+      const bList = Array.isArray(berkasRes?.data) ? berkasRes.data : berkasRes?.data?.data || [];
+      setBerkasRequirements(bList);
     } catch (e) {
       console.error(e);
     } finally {
@@ -586,7 +587,7 @@ export default function SPMBDashboardPage() {
                   if (masterList.length === 0) {
                     return (
                       <div className="p-6 text-center text-slate-400 text-sm">
-                        Belum ada syarat berkas yang diatur. Silakan atur di menu Master Berkas.
+                        Belum ada syarat berkas untuk jalur pendaftaran Anda.
                       </div>
                     );
                   }

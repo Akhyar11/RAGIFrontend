@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useCampusBranding } from '@/hooks/useCampusBranding';
 import {
   Plus, Filter, CheckCircle2, Clock, XCircle, Loader2, Save, Eye, Search, AlertTriangle, Printer, User, ShieldAlert, FileText, Trash2
 } from 'lucide-react';
@@ -60,6 +61,7 @@ const TIPE_DISPENSASI_OPTIONS = [
 ];
 
 export default function DispensasiListPage() {
+  const { namaKampus, logoUrl } = useCampusBranding();
   const router = useRouter();
   const { isSuperAdmin, hasRole, hasPermission } = useAuth();
   const isStudentSelfService =
@@ -314,8 +316,10 @@ export default function DispensasiListPage() {
           </head>
           <body>
             <div class="kop">
-              <div>
-                <h1>UNIVERSITAS SSO CAMPUS</h1>
+              <div style="display:flex;align-items:flex-start;gap:12px;">
+                ${logoUrl ? `<img src="${logoUrl}" alt="${namaKampus}" style="width:44px;height:44px;object-fit:contain;flex-shrink:0;" />` : ''}
+                <div>
+                  <h1>${namaKampus}</h1>
                 <h2>WAKIL REKTOR II BIDANG KEUANGAN &amp; SUMBER DAYA</h2>
                 <p>Gedung Rektorat Lt. 2 &bull; Jl. Kampus Terpadu No. 1 &bull; Telp: (021) 789-0123 &bull; Email: keu@campus.ac.id</p>
               </div>
@@ -636,16 +640,21 @@ export default function DispensasiListPage() {
             <div className="printable-document print-document p-8 border border-slate-300 rounded-2xl bg-white space-y-5 text-slate-900 leading-relaxed shadow-2xs print:border-none print:shadow-none print:p-0">
               {/* Kop Resmi Surat Kampus */}
               <div className="border-b-4 border-double border-slate-900 pb-3 flex justify-between items-start">
-                <div className="space-y-0.5">
-                  <h3 className="font-extrabold text-base tracking-wider uppercase text-slate-900">
-                    UNIVERSITAS SSO CAMPUS
-                  </h3>
+                <div className="flex items-start gap-3">
+                  {logoUrl && (
+                    <img src={logoUrl} alt={namaKampus} className="w-10 h-10 object-contain shrink-0" />
+                  )}
+                  <div className="space-y-0.5">
+                    <h3 className="font-extrabold text-base tracking-wider uppercase text-slate-900">
+                      {namaKampus}
+                    </h3>
                   <h4 className="font-bold text-xs text-slate-700 uppercase">
                     WAKIL REKTOR II BIDANG KEUANGAN & SUMBER DAYA
                   </h4>
                   <p className="text-[10px] text-slate-600">
                     Gedung Rektorat Lt. 2 • Jl. Kampus Terpadu No. 1 • Telp: (021) 789-0123 • Email: keu@campus.ac.id
                   </p>
+                  </div>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-xs font-mono font-extrabold text-indigo-950 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded">

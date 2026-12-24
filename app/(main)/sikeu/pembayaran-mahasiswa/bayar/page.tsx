@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useCampusBranding } from '@/hooks/useCampusBranding';
 import {
   ArrowLeft,
   Search,
@@ -145,6 +146,7 @@ function angkaTerbilang(nilai: number): string {
 }
 
 function BayarKasirContent() {
+  const { namaKampus, logoUrl } = useCampusBranding();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -758,10 +760,13 @@ function BayarKasirContent() {
             <div class="watermark">${statusText}</div>
             
             <div class="header-kop">
-              <div>
-                <h1 class="kampus-title">UNIVERSITAS SSO CAMPUS</h1>
-                <h2 class="doc-title">Tanda Bukti Pembayaran Resmi</h2>
-                <p class="kampus-sub">Bagian Administrasi Keuangan • Sistem Terpadu Pembayaran Kuliah</p>
+              <div style="display:flex;align-items:flex-start;gap:12px;">
+                ${logoUrl ? `<img src="${logoUrl}" alt="${namaKampus}" style="width:44px;height:44px;object-fit:contain;flex-shrink:0;" />` : ''}
+                <div>
+                  <h1 class="kampus-title">${namaKampus}</h1>
+                  <h2 class="doc-title">Tanda Bukti Pembayaran Resmi</h2>
+                  <p class="kampus-sub">Bagian Administrasi Keuangan • Sistem Terpadu Pembayaran Kuliah</p>
+                </div>
               </div>
               <div class="ref-box">
                 <div class="ref-no">${kodeTrx}</div>
@@ -1909,16 +1914,21 @@ function BayarKasirContent() {
               </div>
 
               <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start">
-                <div>
-                  <h3 className="font-extrabold text-sm uppercase text-slate-900 tracking-wide">
-                    UNIVERSITAS SSO CAMPUS
-                  </h3>
-                  <h4 className="font-bold text-xs text-slate-700 uppercase">
-                    Kuitansi Bukti Pembayaran Kasir Loket
-                  </h4>
-                  <p className="text-2xs text-slate-500">
-                    Bagian Administrasi Keuangan • Sistem Terpadu Pembayaran Kuliah
-                  </p>
+                <div className="flex items-start gap-3">
+                  {logoUrl && (
+                    <img src={logoUrl} alt={namaKampus} className="w-10 h-10 object-contain shrink-0" />
+                  )}
+                  <div>
+                    <h3 className="font-extrabold text-sm uppercase text-slate-900 tracking-wide">
+                      {namaKampus}
+                    </h3>
+                    <h4 className="font-bold text-xs text-slate-700 uppercase">
+                      Kuitansi Bukti Pembayaran Kasir Loket
+                    </h4>
+                    <p className="text-2xs text-slate-500">
+                      Bagian Administrasi Keuangan • Sistem Terpadu Pembayaran Kuliah
+                    </p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-xs font-mono font-bold text-slate-900">

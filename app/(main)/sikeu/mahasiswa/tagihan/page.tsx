@@ -2,6 +2,7 @@
 
 import { formatRupiah, formatDate, formatDateTime, getApiErrorMessage } from '@/lib/utils';
 import { useState, useEffect } from 'react';
+import { useCampusBranding } from '@/hooks/useCampusBranding';
 import Link from 'next/link';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -96,6 +97,7 @@ function angkaTerbilang(nilai: number): string {
 }
 
 export default function StudentTagihanPage() {
+  const { namaKampus, logoUrl } = useCampusBranding();
   const { user } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState<'bills' | 'komponen' | 'history'>('bills');
@@ -1640,10 +1642,15 @@ export default function StudentTagihanPage() {
             <div className="printable-document p-6 sm:p-8 border border-slate-300 rounded-xl bg-white space-y-6 text-slate-900 leading-relaxed">
               {/* Kop Invoice */}
               <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start">
-                <div>
-                  <h3 className="font-extrabold text-base tracking-wider uppercase text-slate-900">UNIVERSITAS SSO CAMPUS</h3>
-                  <h4 className="font-bold text-xs text-slate-700 uppercase">DIREKTORAT KEUANGAN & AKUNTANSI (SIKEU)</h4>
-                  <p className="text-[10px] text-slate-600">Jl. Kampus Terpadu No. 1 • Telp: (021) 789-0123 • Email: sikeu@campus.ac.id</p>
+                <div className="flex items-start gap-3">
+                  {logoUrl && (
+                    <img src={logoUrl} alt={namaKampus} className="w-11 h-11 object-contain shrink-0" />
+                  )}
+                  <div>
+                    <h3 className="font-extrabold text-base tracking-wider uppercase text-slate-900">{namaKampus}</h3>
+                    <h4 className="font-bold text-xs text-slate-700 uppercase">DIREKTORAT KEUANGAN & AKUNTANSI (SIKEU)</h4>
+                    <p className="text-[10px] text-slate-600">Jl. Kampus Terpadu No. 1 • Telp: (021) 789-0123 • Email: sikeu@campus.ac.id</p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-xl font-extrabold text-indigo-900 uppercase tracking-widest font-mono">INVOICE</div>
@@ -1799,10 +1806,15 @@ export default function StudentTagihanPage() {
 
               {/* Kop Kuitansi */}
               <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start">
-                <div>
-                  <h3 className="font-extrabold text-base uppercase text-slate-900">UNIVERSITAS SSO CAMPUS</h3>
-                  <h4 className="font-bold text-xs text-slate-700 uppercase">KUITANSI PEMBAYARAN BIAYA PENDIDIKAN</h4>
-                  <p className="text-[10px] text-slate-600">Jl. Kampus Terpadu No. 1 • Telp: (021) 789-0123</p>
+                <div className="flex items-start gap-3">
+                  {logoUrl && (
+                    <img src={logoUrl} alt={namaKampus} className="w-11 h-11 object-contain shrink-0" />
+                  )}
+                  <div>
+                    <h3 className="font-extrabold text-base uppercase text-slate-900">{namaKampus}</h3>
+                    <h4 className="font-bold text-xs text-slate-700 uppercase">KUITANSI PEMBAYARAN BIAYA PENDIDIKAN</h4>
+                    <p className="text-[10px] text-slate-600">Jl. Kampus Terpadu No. 1 • Telp: (021) 789-0123</p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-mono font-bold text-slate-900">{selectedReceipt.nomor_kuitansi}</div>

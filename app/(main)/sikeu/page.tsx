@@ -312,12 +312,56 @@ export default function SikeuDashboardPage() {
   }
 
   // Total saldo per kanal (posisi saat ini, tidak terpengaruh filter periode)
-  const sumKanal = (kanal: string) =>
-    unitKasList.filter((u) => u.kanal === kanal).reduce((acc, u) => acc + (Number(u.saldo_saat_ini) || 0), 0);
-  const countKanal = (kanal: string) => unitKasList.filter((u) => u.kanal === kanal).length;
-  const saldoXendit = sumKanal('xendit');
-  const saldoH2h = sumKanal('bank_h2h');
-  const saldoMultiBank = sumKanal('bank_manual');
+  const channelMeta: Record<
+    string,
+    { label: string; unitLabel: string; textColor: string; iconBg: string; icon: 'card' | 'landmark' | 'building' | 'wallet' }
+  > = {
+    midtrans: {
+      label: 'Saldo Midtrans',
+      unitLabel: 'rekening gateway',
+      textColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      icon: 'card',
+    },
+    xendit: {
+      label: 'Saldo Xendit',
+      unitLabel: 'rekening gateway',
+      textColor: 'text-indigo-700',
+      iconBg: 'bg-indigo-50 text-indigo-600',
+      icon: 'card',
+    },
+    bank_h2h: {
+      label: 'Saldo H2H (BSN)',
+      unitLabel: 'rekening host-to-host',
+      textColor: 'text-teal-700',
+      iconBg: 'bg-teal-50 text-teal-600',
+      icon: 'landmark',
+    },
+    bank_manual: {
+      label: 'Saldo Multi Bank',
+      unitLabel: 'rekening manual (BNI/BSN)',
+      textColor: 'text-blue-700',
+      iconBg: 'bg-blue-50 text-blue-600',
+      icon: 'building',
+    },
+    tunai: {
+      label: 'Saldo Kas Tunai',
+      unitLabel: 'unit kas tunai',
+      textColor: 'text-amber-700',
+      iconBg: 'bg-amber-50 text-amber-600',
+      icon: 'wallet',
+    },
+  };
+
+  const activeChannels = Object.entries(
+    unitKasList.reduce<Record<string, { total: number; count: number }>>((acc, u) => {
+      const key = u.kanal || 'lainnya';
+      if (!acc[key]) acc[key] = { total: 0, count: 0 };
+      acc[key].total += Number(u.saldo_saat_ini) || 0;
+      acc[key].count += 1;
+      return acc;
+    }, {}),
+  );
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -344,52 +388,42 @@ export default function SikeuDashboardPage() {
         }
       />
 
-      {/* Total Saldo per Kanal (posisi terkini) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Saldo Xendit</p>
-            <p className="text-lg font-extrabold text-indigo-700 mt-1 tabular-nums">
-              {formatRupiah(saldoXendit)}
-            </p>
-            <p className="text-2xs text-slate-400 mt-1 font-medium">
-              {countKanal('xendit')} rekening gateway
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <CreditCard size={20} />
-          </div>
-        </div>
+      {/* Total Saldo per Kanal (posisi terkini, dinamis sesuai channel tersedia) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        {activeChannels.map(([kanal, info]) => {
+          const meta = channelMeta[kanal] || {
+            label: `Saldo ${kanal.replace(/_/g, ' ')}`,
+            unitLabel: 'rekening',
+            textColor: 'text-slate-700',
+            iconBg: 'bg-slate-100 text-slate-600',
+            icon: 'wallet' as const,
+          };
+          const IconComp =
+            meta.icon === 'card'
+              ? CreditCard
+              : meta.icon === 'landmark'
+                ? Landmark
+                : meta.icon === 'building'
+                  ? Building2
+                  : Wallet;
 
-        <div className="p-4 bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Saldo H2H (BSN)</p>
-            <p className="text-lg font-extrabold text-teal-700 mt-1 tabular-nums">
-              {formatRupiah(saldoH2h)}
-            </p>
-            <p className="text-2xs text-slate-400 mt-1 font-medium">
-              {countKanal('bank_h2h')} rekening host-to-host
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-            <Landmark size={20} />
-          </div>
-        </div>
-
-        <div className="p-4 bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Saldo Multi Bank</p>
-            <p className="text-lg font-extrabold text-blue-700 mt-1 tabular-nums">
-              {formatRupiah(saldoMultiBank)}
-            </p>
-            <p className="text-2xs text-slate-400 mt-1 font-medium">
-              {countKanal('bank_manual')} rekening manual (BNI/BSN)
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <Building2 size={20} />
-          </div>
-        </div>
+          return (
+            <div key={kanal} className="p-4 bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">{meta.label}</p>
+                <p className={`text-lg font-extrabold mt-1 tabular-nums ${meta.textColor}`}>
+                  {formatRupiah(info.total)}
+                </p>
+                <p className="text-2xs text-slate-400 mt-1 font-medium">
+                  {info.count} {meta.unitLabel}
+                </p>
+              </div>
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.iconBg}`}>
+                <IconComp size={20} />
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Date Range Filter Section */}

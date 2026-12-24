@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import { useCampusBranding } from '@/hooks/useCampusBranding';
 import {
   CheckCircle2,
   XCircle,
@@ -45,6 +46,7 @@ interface DispensasiValidationResult {
 }
 
 export default function ValidasiDispensasiPublikPage() {
+  const { namaKampus, logoUrl } = useCampusBranding();
   const params = useParams();
   const signatureHash = typeof params?.kode === 'string' ? decodeURIComponent(params.kode) : '';
 
@@ -96,12 +98,16 @@ export default function ValidasiDispensasiPublikPage() {
       <div className="max-w-xl w-full mx-auto space-y-5 my-auto">
         {/* KOP RESMI INSTITUSI */}
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto shadow-sm">
-            <Building2 size={24} />
-          </div>
+          {logoUrl ? (
+            <img src={logoUrl} alt={namaKampus} className="w-12 h-12 rounded-2xl object-contain mx-auto" />
+          ) : (
+            <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto shadow-sm">
+              <Building2 size={24} />
+            </div>
+          )}
           <div>
             <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900 uppercase">
-              UNIVERSITAS SSO CAMPUS
+              {namaKampus}
             </h1>
             <p className="text-xs font-bold text-primary-700 uppercase tracking-wide">
               Layanan Validasi Surat Dispensasi Pembayaran

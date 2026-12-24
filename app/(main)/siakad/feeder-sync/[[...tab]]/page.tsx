@@ -13,6 +13,7 @@ import { DosenPerluSync } from '../_components/DosenPerluSync';
 import { HasilSync, KonfirmasiSync } from '../_components/SyncBersama';
 import { FEEDER_MANAGE_PERMISSION } from '@/lib/siakad/feeder-sync';
 import { KelasPerluSync } from '../_components/KelasPerluSync';
+import { PesertaPerluSync } from '../_components/PesertaPerluSync';
 import { PenugasanPerluSync } from '../_components/PenugasanPerluSync';
 import toast from 'react-hot-toast';
 import {
@@ -27,13 +28,14 @@ import {
   Filter,
 } from 'lucide-react';
 
-const TABS = ['dosen', 'penugasan', 'kelas', 'mahasiswa', 'akademik', 'perkuliahan', 'mappings', 'logs'] as const;
+const TABS = ['dosen', 'penugasan', 'kelas', 'peserta', 'mahasiswa', 'akademik', 'perkuliahan', 'mappings', 'logs'] as const;
 type TabKey = (typeof TABS)[number];
 
 const PAGE_META: Record<TabKey, { title: string; description: string }> = {
   dosen: { title: 'Sync Dosen', description: 'Sinkronisasi data dosen dan penugasan dengan Neo Feeder.' },
   penugasan: { title: 'Sync Penugasan Dosen', description: 'Penugasan dosen yang baru atau berubah di Neo Feeder.' },
   kelas: { title: 'Sync Kelas Kuliah', description: 'Kelas dan dosen pengajar dari distribusi mengajar, dikirim ke Neo Feeder.' },
+  peserta: { title: 'Sync Peserta Kelas', description: 'Peserta kelas dari KRS yang disetujui, dikirim ke Neo Feeder.' },
   mahasiswa: { title: 'Sync Mahasiswa', description: 'Sinkronisasi biodata dan riwayat pendidikan mahasiswa.' },
   akademik: { title: 'Sync Prodi & Mata Kuliah', description: 'Sinkronisasi program studi dan mata kuliah.' },
   perkuliahan: { title: 'Sync Perkuliahan & Nilai', description: 'Data mapping dan log perkuliahan.' },
@@ -52,6 +54,7 @@ export default function FeederSyncPage() {
     dosen: ['dosen', 'pull_dosen', 'ajar_dosen'],
     penugasan: ['penugasan_dosen'],
     kelas: ['kelas', 'kelas_kuliah'],
+    peserta: ['peserta_kelas'],
     mahasiswa: ['mahasiswa', 'biodata_mahasiswa', 'riwayat_pendidikan_mahasiswa'],
     akademik: ['prodi', 'mata_kuliah'],
     perkuliahan: ['ajar_dosen'],
@@ -395,6 +398,8 @@ export default function FeederSyncPage() {
       )}
 
       {activeTab === 'kelas' && <KelasPerluSync />}
+
+      {activeTab === 'peserta' && <PesertaPerluSync />}
 
 
       {activeTab === 'penugasan' && (

@@ -36,6 +36,22 @@ export interface KelasPerluSync {
   halangan: string | null;
 }
 
+export interface PesertaPerluSync {
+  /** "{mata_kuliah_id}-{rombel_id}". */
+  id: string;
+  nama_kelas: string;
+  rombel: string | null;
+  mata_kuliah: string | null;
+  kode_mk: string | null;
+  program_studi: string | null;
+  jumlah_peserta: number;
+  jumlah_kirim: number;
+  last_synced_at: string | null;
+  alasan: string;
+  pesan: string | null;
+  halangan: string | null;
+}
+
 export interface KelasPerluSyncParams {
   page: number;
   per_page: number;
@@ -148,7 +164,17 @@ export const feederService = {
     return response.data;
   },
 
-  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan' | 'kelas', tahun?: number, semester?: string, mode?: 'kirim' | 'tarik'): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
+  getPesertaPerluSync: async (params: { page: number; per_page: number; semester?: string; search?: string; program_studi_id?: number; alasan?: string; kesiapan?: string; peserta_dari?: string; peserta_sampai?: string; sync_dari?: string; sync_sampai?: string }): Promise<Paged<PesertaPerluSync> & { meta: { semester: string; semester_list: { value: string; label: string }[] } }> => {
+    const response = await apiClient.get('/v1/siakad/feeder-sync/peserta/perlu-sync', { params });
+    return response.data;
+  },
+
+  syncPeserta: async (semester: string, ids: string[]): Promise<ApiResponse<{ progress_id: string }>> => {
+    const response = await apiClient.post('/v1/siakad/feeder-sync/peserta/sync', { semester, ids });
+    return response.data;
+  },
+
+  getSyncPrerequisites: async (jenis: 'dosen' | 'penugasan' | 'kelas' | 'peserta', tahun?: number, semester?: string, mode?: 'kirim' | 'tarik'): Promise<ApiResponse<ApiIntegrationPrerequisite[]>> => {
     const response = await apiClient.get(`/v1/siakad/feeder-sync/${jenis}/prerequisites`, { params: { tahun, semester, mode } });
     return response.data;
   },

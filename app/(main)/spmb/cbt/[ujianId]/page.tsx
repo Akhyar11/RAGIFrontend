@@ -34,6 +34,7 @@ import {
   Send,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 function formatCountdown(sec: number): string {
   const s = Math.max(0, sec);
@@ -242,7 +243,7 @@ export default function SpmbCbtRunnerPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Memuat Ujian CBT..." backUrl="/spmb/cbt" />
+        <PageHeader title="Memuat Ujian CBT..." action={<SpmbBackButton href="/spmb/cbt" />} />
         <Card className="p-4 text-center text-sm text-slate-500 md:p-6">
           Menyiapkan lembar soal ujian CBT...
         </Card>
@@ -253,7 +254,7 @@ export default function SpmbCbtRunnerPage() {
   if (errorMsg) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Ujian CBT" backUrl="/spmb/cbt" />
+        <PageHeader title="Ujian CBT" action={<SpmbBackButton href="/spmb/cbt" />} />
         <Card className="space-y-4 p-4 text-center md:p-6">
           <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
           <div className="text-base font-semibold text-slate-900">Tidak Dapat Memuat Ujian</div>
@@ -271,12 +272,12 @@ export default function SpmbCbtRunnerPage() {
       <div className="space-y-6">
         <PageHeader
           title={ujian?.judul || 'Ujian CBT Selesai'}
-          backUrl="/spmb/cbt"
           breadcrumbs={[
             { label: 'SPMB', href: '/spmb' },
             { label: 'Ujian CBT', href: '/spmb/cbt' },
             { label: 'Selesai' },
           ]}
+          action={<SpmbBackButton href="/spmb/cbt" />}
         />
         <Card className="mx-auto max-w-2xl space-y-5 p-4 text-center md:p-6">
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />

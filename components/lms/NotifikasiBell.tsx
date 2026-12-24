@@ -114,7 +114,11 @@ export default function NotifikasiBell() {
         setIsOpen(false);
       }
     };
-    const handleScrollOrResize = () => setIsOpen(false);
+    const handleScrollOrResize = (event: Event) => {
+      // Scroll di dalam panel (daftar notifikasi) tidak boleh menutupnya.
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      setIsOpen(false);
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
@@ -223,7 +227,7 @@ export default function NotifikasiBell() {
               {failedSources.length > 0 && (
                 <p role="status" className="p-3 text-xs text-slate-600">Sebagian notifikasi belum dapat dimuat ({failedSources.join(', ')}).</p>
               )}
-              <div className="max-h-[320px] overflow-y-auto">
+              <div className="max-h-[320px] overflow-y-auto overscroll-contain">
                 {isLoading && items.length === 0 ? (
                   <div className="px-3 py-4 text-2xs text-slate-500 text-center">Memuat notifikasi...</div>
                 ) : items.length === 0 ? (

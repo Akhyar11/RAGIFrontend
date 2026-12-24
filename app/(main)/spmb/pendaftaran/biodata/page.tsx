@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { spmbService, PendaftaranBerkas, PendaftaranCalonMhs } from '@/services/spmb.service';
 import { SpmbPaymentBadge, SpmbStatusBadge } from '@/components/spmb/SpmbStatusBadge';
 import toast from 'react-hot-toast';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 const JENIS_KELAMIN_LABEL: Record<'L' | 'P', string> = {
   L: 'Laki-laki',
@@ -67,12 +68,14 @@ export default function ApplicantBiodataPage() {
       <PageHeader
         title="Biodata Pendaftaran"
         description="Biodata dan status pendaftaran calon mahasiswa Anda."
-        backUrl="/spmb/dashboard"
-        action={pendaftaran ? (
-          <Button icon={<Pencil size={16} />} onClick={() => router.push('/spmb/registrasi')} style={{ backgroundColor: 'var(--module-primary)' }}>
-            Perbarui Biodata
-          </Button>
-        ) : undefined}
+        action={<>
+          <SpmbBackButton href="/spmb/dashboard" />
+          {pendaftaran ? (
+            <Button icon={<Pencil size={16} />} onClick={() => router.push('/spmb/registrasi')} style={{ backgroundColor: 'var(--module-primary)' }}>
+              Perbarui Biodata
+            </Button>
+          ) : undefined}
+        </>}
       />
 
       {loading ? (

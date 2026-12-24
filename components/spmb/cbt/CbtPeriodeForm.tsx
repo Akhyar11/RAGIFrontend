@@ -25,6 +25,7 @@ import {
 } from '@/types/spmb-cbt.types';
 import { ArrowLeft, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 const ujianSchema = z.object({
   kode_ujian: z.string().trim().max(60, 'Maksimal 60 karakter.').optional().default(''),
@@ -210,12 +211,12 @@ export default function CbtPeriodeForm({ ujianId }: { ujianId?: number }) {
       <PageHeader
         title={isEdit ? 'Edit Periode Ujian CBT' : 'Buat Periode Ujian CBT'}
         description="Atur jadwal, ambang kelayakan beasiswa, dan batch soal. Kode ujian untuk peserta dibuat otomatis."
-        backUrl="/spmb/cbt/kelola"
         breadcrumbs={[
           { label: 'SPMB', href: '/spmb' },
           { label: 'Manajemen CBT', href: '/spmb/cbt/kelola' },
           { label: isEdit ? 'Edit Periode' : 'Buat Periode' },
         ]}
+        action={<SpmbBackButton href="/spmb/cbt/kelola" />}
       />
 
       <Card className="p-6">

@@ -56,6 +56,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/authStore';
 import { SPMB_STATUS_CONFIG, SpmbStatusBadge, SpmbPaymentBadge } from '@/components/spmb/SpmbStatusBadge';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 
 
@@ -799,9 +800,9 @@ export default function DetailPendaftaranPage({ params }: { params: Promise<{ id
       <PageHeader 
         title="Detail & Verifikasi Pendaftaran"
         description="Kelola verifikasi berkas dan tentukan keputusan pendaftaran calon mahasiswa."
-        backUrl="/spmb/pendaftaran"
-        action={
-          (pendaftar.status === 'lulus_administrasi' || pendaftar.status === 'mahasiswa_baru' || pendaftar.hasil_seleksi?.status === 'lulus') ? (
+        action={<>
+          <SpmbBackButton href="/spmb/pendaftaran" />
+          {(pendaftar.status === 'lulus_administrasi' || pendaftar.status === 'mahasiswa_baru' || pendaftar.hasil_seleksi?.status === 'lulus') ? (
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
@@ -827,8 +828,8 @@ export default function DetailPendaftaranPage({ params }: { params: Promise<{ id
                 {downloadingSk ? 'Mengunduh...' : 'Unduh SK Tanda Lulus'}
               </Button>
             </div>
-          ) : undefined
-        }
+          ) : undefined}
+        </>}
       />
 
       {/* 1. VISUAL ANCHOR HEADER CARD */}

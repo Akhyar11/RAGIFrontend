@@ -16,6 +16,7 @@ import { spmbCbtService } from '@/services/spmbCbt.service';
 import { CBT_STATUS_UJIAN_LABEL, type SpmbCbtUjian } from '@/types/spmb-cbt.types';
 import { CalendarClock, ListChecks, Save, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 export default function SpmbCbtUjianDetailPage() {
   const params = useParams<{ ujianId: string }>();
@@ -73,12 +74,12 @@ export default function SpmbCbtUjianDetailPage() {
       <div className="space-y-6">
         <PageHeader
           title="Detail Periode Ujian CBT"
-          backUrl="/spmb/cbt/kelola"
           breadcrumbs={[
             { label: 'SPMB', href: '/spmb' },
             { label: 'Manajemen CBT', href: '/spmb/cbt/kelola' },
             { label: 'Detail Periode' },
           ]}
+          action={<SpmbBackButton href="/spmb/cbt/kelola" />}
         />
         <Card className="p-4 md:p-6">
           <EmptyState
@@ -98,13 +99,13 @@ export default function SpmbCbtUjianDetailPage() {
         description={
           ujian ? `Kode ${ujian.kode_ujian} • Durasi ${ujian.durasi_menit} menit` : undefined
         }
-        backUrl="/spmb/cbt/kelola"
         breadcrumbs={[
           { label: 'SPMB', href: '/spmb' },
           { label: 'Manajemen CBT', href: '/spmb/cbt/kelola' },
           { label: ujian?.kode_ujian || 'Detail' },
         ]}
-        action={
+        action={<>
+          <SpmbBackButton href="/spmb/cbt/kelola" />
           <div className="flex flex-wrap items-center gap-2">
             {ujian && (
               <Badge variant={ujian.status === 'aktif' ? 'success' : 'gray'}>
@@ -112,7 +113,7 @@ export default function SpmbCbtUjianDetailPage() {
               </Badge>
             )}
           </div>
-        }
+        </>}
       />
 
       {ujian && (

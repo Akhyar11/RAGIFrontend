@@ -16,6 +16,7 @@ import { getApiErrorMessage } from '@/lib/utils';
 import { openMidtransSnap } from '@/lib/spmb/midtrans-snap';
 import { spmbPaymentService } from '@/services/spmb-payment.service';
 import type { SpmbCheckout, SpmbPaymentBill } from '@/types/spmb-payment.types';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 const rupiah = (amount: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount);
 
@@ -306,7 +307,7 @@ export function SpmbPayments() {
       <PageHeader
         title="Pembayaran SPMB"
         description="Bayar tagihan pendaftaran dan daftar ulang, serta lihat riwayat transaksi Anda."
-        backUrl="/spmb/dashboard"
+        action={<SpmbBackButton href="/spmb/dashboard" />}
       />
       {error && (
         <Card role="alert" className="p-4 text-xs" style={{ color: 'var(--danger)' }}>

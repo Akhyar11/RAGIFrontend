@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { ShieldAlert } from 'lucide-react';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 export default function SpmbCbtPeriodeCreatePage() {
   const { hasPermission, is_loading: authLoading } = useAuth();
@@ -14,7 +15,7 @@ export default function SpmbCbtPeriodeCreatePage() {
   if (!authLoading && !canManage) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Buat Periode Ujian CBT" backUrl="/spmb/cbt/kelola" />
+        <PageHeader title="Buat Periode Ujian CBT" action={<SpmbBackButton href="/spmb/cbt/kelola" />} />
         <Card className="p-4 md:p-6">
           <EmptyState
             icon={<ShieldAlert className="h-10 w-10 text-slate-400" />}

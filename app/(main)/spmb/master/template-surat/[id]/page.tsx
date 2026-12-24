@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { QrContohSk } from '@/components/spmb/QrContohSk';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 export default function DetailTemplateSuratPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -76,7 +77,7 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
         <PageHeader
           title="Detail Template Surat"
           description="Template surat tidak ditemukan"
-          backUrl="/spmb/master/template-surat"
+          action={<SpmbBackButton href="/spmb/master/template-surat" />}
         />
         <div className="card p-6 text-center text-slate-500">
           Data template surat tidak ditemukan atau telah dihapus.
@@ -105,8 +106,8 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
       <PageHeader
         title={template.nama}
         description={`Pratinjau dan konfigurasi template dokumen ${template.kode}`}
-        backUrl="/spmb/master/template-surat"
-        action={
+        action={<>
+          <SpmbBackButton href="/spmb/master/template-surat" />
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -124,7 +125,7 @@ export default function DetailTemplateSuratPage({ params }: { params: Promise<{ 
               Edit Template
             </Button>
           </div>
-        }
+        </>}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 items-start">

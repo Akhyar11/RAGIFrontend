@@ -11,6 +11,7 @@ import { spmbService, type RincianDaftarUlang } from '@/services/spmb.service';
 import { formatRupiah } from '@/lib/utils';
 import { spmbPaymentService } from '@/services/spmb-payment.service';
 import type { SpmbPaymentBill } from '@/types/spmb-payment.types';
+import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
 
 export default function DaftarUlangPage() {
   const router = useRouter();
@@ -116,7 +117,7 @@ export default function DaftarUlangPage() {
   if (loading) {
     return (
       <div className="animate-fade-in flex flex-col gap-6">
-        <PageHeader title="Daftar Ulang" description="Selesaikan daftar ulang untuk mendapatkan NIM dan email kampus" backUrl="/spmb/dashboard" />
+        <PageHeader title="Daftar Ulang" description="Selesaikan daftar ulang untuk mendapatkan NIM dan email kampus" action={<SpmbBackButton href="/spmb/dashboard" />} />
         <div className="card p-6 space-y-4">
           {[1, 2, 3].map(i => <div key={i} className="h-10 bg-slate-100 rounded-lg animate-pulse" />)}
         </div>
@@ -127,7 +128,7 @@ export default function DaftarUlangPage() {
   if (!pendaftaran || !sudahLulus) {
     return (
       <div className="animate-fade-in flex flex-col gap-6">
-        <PageHeader title="Daftar Ulang" description="Selesaikan daftar ulang untuk mendapatkan NIM dan email kampus" backUrl="/spmb/dashboard" />
+        <PageHeader title="Daftar Ulang" description="Selesaikan daftar ulang untuk mendapatkan NIM dan email kampus" action={<SpmbBackButton href="/spmb/dashboard" />} />
         <div className="card p-8 text-center">
           <AlertCircle size={48} className="mx-auto text-amber-500 mb-4" />
           <h3 className="text-lg font-semibold mb-2">Belum Memenuhi Syarat Daftar Ulang</h3>
@@ -154,7 +155,7 @@ export default function DaftarUlangPage() {
       <PageHeader
         title="Daftar Ulang Mahasiswa Baru"
         description="Lakukan pembayaran biaya daftar ulang untuk mendapatkan NIM dan email kampus"
-        backUrl="/spmb/dashboard"
+        action={<SpmbBackButton href="/spmb/dashboard" />}
       />
 
       {/* Status Card */}

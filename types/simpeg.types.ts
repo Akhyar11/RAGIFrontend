@@ -8,7 +8,7 @@ export type TipeUnitKerja = 'rektorat' | 'fakultas' | 'prodi' | 'lp3m' | 'biro' 
 export type TipeJabatan = 'struktural' | 'fungsional' | 'teknis';
 export type GolonganJafung = 'asisten_ahli' | 'lektor' | 'lektor_kepala' | 'guru_besar';
 export type JenisPegawai = 'dosen' | 'tendik' | 'honorer';
-export type StatusKepegawaian = 'pns' | 'non_pns' | 'kontrak' | 'tetap_yayasan' | 'dosen_luar';
+export type StatusKepegawaian = 'pns' | 'non_pns' | 'kontrak' | 'tetap_yayasan' | 'dosen_luar' | 'magang';
 
 export const STATUS_KEPEGAWAIAN_OPTIONS: { value: StatusKepegawaian; label: string }[] = [
   { value: 'tetap_yayasan', label: 'Tetap Yayasan / Kampus' },
@@ -16,6 +16,13 @@ export const STATUS_KEPEGAWAIAN_OPTIONS: { value: StatusKepegawaian; label: stri
   { value: 'non_pns', label: 'Non-PNS' },
   { value: 'kontrak', label: 'Kontrak' },
   { value: 'dosen_luar', label: 'Dosen Luar' },
+  { value: 'magang', label: 'Magang' },
+];
+
+export const KATEGORI_PEGAWAI_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Semua (Pegawai & Magang)' },
+  { value: 'pegawai', label: 'Pegawai Kampus Saja' },
+  { value: 'magang', label: 'Peserta Magang Saja' },
 ];
 export type StatusPegawai = 'aktif' | 'non_aktif' | 'pensiun' | 'meninggal';
 export type JenjangPendidikan = 'sma' | 'd3' | 'd4' | 's1' | 's2' | 's3';

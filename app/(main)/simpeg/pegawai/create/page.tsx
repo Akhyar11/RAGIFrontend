@@ -35,7 +35,7 @@ const pegawaiSchema = z.object({
   tanggal_masuk: z.string().min(1, 'Tanggal Masuk wajib diisi'),
   unit_kerja_id: z.string().optional().nullable(),
   role_ids: z.array(z.string().or(z.number())).min(1, 'Pilih minimal satu jenis pegawai / peran SSO'),
-  status_kepegawaian: z.enum(['pns', 'non_pns', 'kontrak', 'tetap_yayasan', 'dosen_luar'], {
+  status_kepegawaian: z.enum(['pns', 'non_pns', 'kontrak', 'tetap_yayasan', 'dosen_luar', 'magang'], {
     message: 'Status Kepegawaian wajib dipilih',
   }),
   status: z.enum(['aktif', 'non_aktif', 'pensiun'], {

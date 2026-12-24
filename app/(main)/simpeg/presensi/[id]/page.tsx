@@ -86,6 +86,8 @@ export interface AttendanceDayStatus {
   catatan?: string | null;
   is_corrected?: boolean;
   source?: string | null;
+  scheduled_start?: string | null;
+  scheduled_end?: string | null;
 }
 
 export interface EmployeeMatrixRow {
@@ -369,8 +371,8 @@ export default function PresensiBundleDetailPage({ params }: { params: Promise<{
 
     resetKoreksi({
       status_kehadiran: initialStatus,
-      jam_masuk: m?.in_time || (initialStatus === 'hadir' ? '08:00:00' : ''),
-      jam_keluar: m?.out_time || (initialStatus === 'hadir' ? '16:00:00' : ''),
+      jam_masuk: m?.in_time || (initialStatus === 'hadir' ? (m?.scheduled_start || '08:00:00') : ''),
+      jam_keluar: m?.out_time || (initialStatus === 'hadir' ? (m?.scheduled_end || '16:00:00') : ''),
       alasan_koreksi: '',
     });
 

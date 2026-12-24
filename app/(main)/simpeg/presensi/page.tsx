@@ -42,6 +42,7 @@ import NotFoundPage from '@/app/not-found';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate, formatJamMasukWIB, formatJamPulangWIB, formatJamWIB, getApiErrorMessage } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api.types';
+import { KATEGORI_PEGAWAI_FILTER_OPTIONS } from '@/types/simpeg.types';
 import type {
   AttendanceHistoryItem,
   AttendanceRecapData,
@@ -210,6 +211,7 @@ export default function PresensiPage() {
   const [meta, setMeta] = useState<PaginationMeta | undefined>();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [statusKepegawaianFilter, setStatusKepegawaianFilter] = useState('');
   const [tanggalFilter, setTanggalFilter] = useState('');
   const [sortBy, setSortBy] = useState('tanggal');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -318,6 +320,7 @@ export default function PresensiPage() {
       const res = await simpegService.getPresensiList({
         search: search.trim() || undefined,
         status: statusFilter || undefined,
+        status_kepegawaian: statusKepegawaianFilter || undefined,
         tanggal: tanggalFilter || undefined,
         sort_by: sortBy,
         sort_dir: sortDir,
@@ -336,7 +339,7 @@ export default function PresensiPage() {
     } finally {
       setLoadingLog(false);
     }
-  }, [search, statusFilter, tanggalFilter, sortBy, sortDir, page, limit]);
+  }, [search, statusFilter, statusKepegawaianFilter, tanggalFilter, sortBy, sortDir, page, limit]);
 
   const fetchBundleList = useCallback(async () => {
     setLoadingBundle(true);
@@ -580,12 +583,30 @@ export default function PresensiPage() {
     {
       key: 'employee',
       label: 'Pegawai',
-      render: (row) => (
-        <div className="space-y-0.5">
-          <div className="font-semibold text-slate-900 text-xs">{row.employee?.nama_lengkap || `Pegawai #${row.pegawai_id}`}</div>
-          <div className="text-xs text-slate-500 font-mono">NIP: {row.employee?.nip || '-'}</div>
-        </div>
-      ),
+      render: (row) => {
+        const isMagang =
+          String(row.employee?.status_kepegawaian || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, '_') === 'magang';
+        return (
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-semibold text-slate-900 text-xs">
+                {row.employee?.nama_lengkap || `Pegawai #${row.pegawai_id}`}
+              </span>
+              {isMagang && (
+                <Badge variant="amber" className="text-2xs font-bold">
+                  Magang
+                </Badge>
+              )}
+            </div>
+            <div className="text-xs text-slate-500 font-mono">
+              {isMagang ? 'NIM/ID' : 'NIP'}: {row.employee?.nip || '-'}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -832,12 +853,30 @@ export default function PresensiPage() {
     {
       key: 'employee',
       label: 'Pegawai',
-      render: (row) => (
-        <div className="space-y-0.5">
-          <div className="font-semibold text-slate-900 text-xs">{row.employee?.nama_lengkap || `Pegawai #${row.pegawai_id}`}</div>
-          <div className="text-xs text-slate-500 font-mono">NIP: {row.employee?.nip || '-'}</div>
-        </div>
-      ),
+      render: (row) => {
+        const isMagang =
+          String(row.employee?.status_kepegawaian || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, '_') === 'magang';
+        return (
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-semibold text-slate-900 text-xs">
+                {row.employee?.nama_lengkap || `Pegawai #${row.pegawai_id}`}
+              </span>
+              {isMagang && (
+                <Badge variant="amber" className="text-2xs font-bold">
+                  Magang
+                </Badge>
+              )}
+            </div>
+            <div className="text-xs text-slate-500 font-mono">
+              {isMagang ? 'NIM/ID' : 'NIP'}: {row.employee?.nip || '-'}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -1549,6 +1588,7 @@ export default function PresensiPage() {
               onClick={() => {
                 setSearch('');
                 setStatusFilter('');
+                setStatusKepegawaianFilter('');
                 setTanggalFilter('');
                 setSortBy('tanggal');
                 setSortDir('desc');
@@ -1593,6 +1633,15 @@ export default function PresensiPage() {
             onChange={(val) => setStatusFilter(val)}
             options={RIWAYAT_STATUS_FILTER_OPTIONS}
           />
+
+          {canManage && (
+            <Select
+              label="Kategori Peserta / Pegawai"
+              value={statusKepegawaianFilter}
+              onChange={(val) => setStatusKepegawaianFilter(val)}
+              options={KATEGORI_PEGAWAI_FILTER_OPTIONS}
+            />
+          )}
 
           <hr className="border-t border-slate-200 my-2" />
 

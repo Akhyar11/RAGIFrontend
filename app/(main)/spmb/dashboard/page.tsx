@@ -581,7 +581,6 @@ export default function SPMBDashboardPage() {
                     .map((b: any) => ({
                       key: b.jenis_dokumen,
                       label: b.label,
-                      required: b.wajib,
                     }));
 
                   if (masterList.length === 0) {
@@ -618,9 +617,6 @@ export default function SPMBDashboardPage() {
                           <div className="min-w-0">
                             <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
                               {masterItem.label}
-                              {masterItem.required && (
-                                <span className="text-red-500 font-bold ml-1">*</span>
-                              )}
                             </p>
                             {uploaded?.catatan ? (
                               <p className="text-2xs text-rose-500 mt-0.5">

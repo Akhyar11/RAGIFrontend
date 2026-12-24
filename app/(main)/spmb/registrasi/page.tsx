@@ -280,7 +280,7 @@ function DokumenUploadPanel({
         </div>
         <div>
           <h3 className="font-bold text-slate-900 text-base">Unggah Berkas &amp; Dokumen Pendaftaran</h3>
-          <p className="text-xs text-slate-500">Unggah dokumen kelengkapan berkas pendaftaran calon mahasiswa (Format: PDF, JPG, PNG, Maks 5MB per file).</p>
+          <p className="text-xs text-slate-500">Opsional, pendaftaran tetap dapat dikirim tanpa berkas (Format: PDF, JPG, PNG, Maks 5MB per file).</p>
         </div>
       </div>
 
@@ -324,15 +324,9 @@ function DokumenUploadPanel({
                       <h4 className="font-bold text-slate-900 text-sm sm:text-base">
                         {doc.label}
                       </h4>
-                      {doc.required ? (
-                        <span className="text-2xs font-extrabold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                          Wajib
-                        </span>
-                      ) : (
-                        <span className="text-2xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
-                          Opsional
-                        </span>
-                      )}
+                      <span className="text-2xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                        Opsional
+                      </span>
                       {isUploaded ? (
                         <span className="text-2xs font-extrabold text-emerald-700 bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
                           ✓ Terunggah
@@ -1242,14 +1236,6 @@ export default function RegistrasiSpmbPage() {
         setIsEditingBiodata(false);
         toast.success('Biodata pendaftaran berhasil diperbarui.');
         setSuksesData((prev: any) => ({ ...prev, ...refreshedEdit?.data }));
-        return;
-      }
-      // Cek berkas wajib sebelum invoice terbit, agar kode diskon tidak terpakai bila pengiriman ditolak.
-      const berkasKurang = berkasRequirements.filter((doc) =>
-        doc.id && doc.required && !uploadedBerkas[doc.key]?.file_path && !uploadedBerkas[`req_${doc.id}`]?.file_path
-      );
-      if (berkasKurang.length > 0) {
-        toast.error(`Berkas wajib belum lengkap: ${berkasKurang.map((doc) => doc.label).join(', ')}. Silakan unggah terlebih dahulu.`);
         return;
       }
       const invoice = await spmbService.issueRegistrationInvoice({
@@ -2349,7 +2335,7 @@ export default function RegistrasiSpmbPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Konfirmasi Review Pendaftaran</h3>
-                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data Anda sebelum dikirim. Seluruh berkas wajib harus diunggah sebelum pendaftaran dikirim.</p>
+                  <p className="text-xs text-slate-500">Periksa kembali seluruh rangkuman data Anda sebelum dikirim. Unggah berkas bersifat opsional.</p>
                 </div>
               </div>
 

@@ -40,6 +40,12 @@ const getPaymentStatusConfig = (status: string): PaymentStatusConfig => {
   return PAYMENT_STATUS_MAP[status] ?? DEFAULT_STATUS_CONFIG;
 };
 
+/** Nominal sebagian terbesar: di bawah pokok tersisa, agar tidak hanya menyisakan biaya admin. */
+const maxPartial = (bill: SpmbPaymentBill | null) => {
+  if (!bill) return Number.MAX_SAFE_INTEGER;
+  return bill.biaya_admin > 0 ? bill.sisa_tagihan - bill.biaya_admin - 1 : bill.sisa_tagihan;
+};
+
 export function SpmbPayments() {
   const [bills, setBills] = useState<SpmbPaymentBill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,9 +58,10 @@ export function SpmbPayments() {
       .number({ error: 'Nominal wajib diisi.' })
       .int('Nominal harus berupa rupiah bulat.')
       .min(1, 'Nominal minimal Rp 1.')
-      .max(partialBill?.sisa_tagihan ?? Number.MAX_SAFE_INTEGER, 'Nominal melebihi sisa tagihan.'),
+      .max(maxPartial(partialBill), 'Nominal terlalu besar. Untuk melunasi, gunakan tombol bayar seluruh sisa.'),
   });
   const partialForm = useForm<{ nominal: number }>({ resolver: zodResolver(partialSchema) });
+  const partialNominal = Number(partialForm.watch('nominal')) || 0;
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   const fetchBills = useCallback((silent = false) => {
@@ -161,7 +168,7 @@ export function SpmbPayments() {
     const statusConfig = getPaymentStatusConfig(bill.status);
     const paid = bill.status === 'lunas';
     const instruction = instructions[bill.id];
-    const canPartial = bill.tipe_referensi === 'spmb_daftar_ulang' && !!bill.gateway_name && bill.sisa_tagihan > 0;
+    const canPartial = bill.tipe_referensi === 'spmb_daftar_ulang' && !!bill.gateway_name && maxPartial(bill) > 0;
     const detailTotal = bill.details.reduce((sum, detail) => sum + detail.nominal, 0);
     const stage = bill.tipe_referensi === 'spmb_daftar_ulang' ? 'Daftar Ulang' : 'Pendaftaran';
     const open = !paid || !!expanded[bill.id];
@@ -331,15 +338,31 @@ export function SpmbPayments() {
             <p className="text-2xs text-slate-500">
               Sisa tagihan {rupiah(partialBill.sisa_tagihan)}. Nominal yang dibayar mengurangi sisa; daftar ulang lunas setelah sisa Rp 0.
             </p>
+            {partialBill.biaya_admin > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900" role="note">
+                Setiap pembayaran dikenakan biaya admin (fee + PPN) sebesar <strong>{rupiah(partialBill.biaya_admin)}</strong>.
+                Biaya ini ditambahkan ke nominal yang Anda bayar dan tidak mengurangi sisa tagihan.
+              </div>
+            )}
             <Input
               label="Nominal pembayaran (Rp)"
               type="number"
               inputMode="numeric"
               step={1}
               error={partialForm.formState.errors.nominal?.message}
-              hint={`Maksimal ${rupiah(partialBill.sisa_tagihan)}`}
+              hint={`Maksimal ${rupiah(maxPartial(partialBill))}`}
               {...partialForm.register('nominal', { valueAsNumber: true })}
             />
+            {partialNominal > 0 && partialNominal <= maxPartial(partialBill) && (
+              <dl className="space-y-4 rounded-lg border border-slate-200 p-4 text-xs">
+                <div className="flex justify-between gap-4"><dt className="text-slate-500">Nominal Pembayaran</dt><dd className="font-mono">{rupiah(partialNominal)}</dd></div>
+                {partialBill.biaya_admin > 0 && (
+                  <div className="flex justify-between gap-4"><dt className="text-slate-500">Nominal Biaya Admin (Payment Gateway)</dt><dd className="font-mono">{rupiah(partialBill.biaya_admin)}</dd></div>
+                )}
+                <div className="flex justify-between gap-4 font-bold text-slate-900"><dt>Total Dibayar</dt><dd className="font-mono">{rupiah(partialNominal + partialBill.biaya_admin)}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-slate-500">Sisa Tagihan Setelahnya</dt><dd className="font-mono">{rupiah(partialBill.sisa_tagihan - partialNominal)}</dd></div>
+              </dl>
+            )}
           </form>
         )}
       </Modal>

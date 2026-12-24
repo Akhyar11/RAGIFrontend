@@ -73,7 +73,7 @@ const columns: ColumnDef<SpmbPaymentHistory>[] = [
     render: (row) => (
       <div>
         <p className="whitespace-nowrap font-mono">{rupiah(row.nominal)}</p>
-        {row.biaya_bank > 0 && <p className="text-2xs text-slate-500">Biaya bank {rupiah(row.biaya_bank)}</p>}
+        {row.biaya_bank > 0 && <p className="text-2xs text-slate-500">Biaya admin {rupiah(row.biaya_bank)}</p>}
       </div>
     ),
   },

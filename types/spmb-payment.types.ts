@@ -45,6 +45,8 @@ export interface SpmbCheckout {
   method: 'snap' | 'redirect' | 'h2h' | 'virtual_account';
   gateway_name: string | null;
   amount: number;
+  /** Biaya admin di atas nominal pokok (pembayaran sebagian). */
+  admin_fee?: number;
   redirect_url?: string;
   snap_token?: string;
   client_key?: string;

@@ -7,7 +7,9 @@ import { PREREQUISITE_STATE_LABELS, PREREQUISITE_STATE_VARIANTS } from '@/types/
 import type { ApiIntegrationPrerequisite, PrerequisiteState } from '@/types/api-integration.types';
 
 interface SyncPrerequisitePanelProps {
-  integrationId: number;
+  integrationId?: number;
+  /** Sumber prasyarat di luar API Integrasi IAM; wajib stabil (useCallback). */
+  load?: () => Promise<{ data?: ApiIntegrationPrerequisite[] }>;
   /** Dipanggil dengan true selama pemeriksaan berjalan atau ada prasyarat wajib yang belum siap. */
   onBlockedChange: (blocked: boolean) => void;
 }
@@ -18,14 +20,14 @@ function stateOf(item: ApiIntegrationPrerequisite): PrerequisiteState {
   return item.required ? 'missing' : 'recommended';
 }
 
-export function SyncPrerequisitePanel({ integrationId, onBlockedChange }: SyncPrerequisitePanelProps) {
+export function SyncPrerequisitePanel({ integrationId, load, onBlockedChange }: SyncPrerequisitePanelProps) {
   const [items, setItems] = useState<ApiIntegrationPrerequisite[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     onBlockedChange(true);
-    adminService.getIntegrationPrerequisites(integrationId)
+    (load ? load() : adminService.getIntegrationPrerequisites(integrationId!))
       .then((response) => {
         if (!active) return;
         const data = response.data ?? [];
@@ -41,7 +43,7 @@ export function SyncPrerequisitePanel({ integrationId, onBlockedChange }: SyncPr
     return () => {
       active = false;
     };
-  }, [integrationId, onBlockedChange]);
+  }, [integrationId, load, onBlockedChange]);
 
   if (failed) {
     return (

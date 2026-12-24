@@ -15,6 +15,7 @@ export interface ConfirmDialogProps {
   cancelText?: string;
   variant?: 'danger' | 'warning' | 'primary';
   isLoading?: boolean;
+  confirmDisabled?: boolean;
 }
 
 export function ConfirmDialog({
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   cancelText = 'Batal',
   variant = 'danger',
   isLoading = false,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const isDanger = variant === 'danger';
   const isWarning = variant === 'warning';
@@ -72,6 +74,7 @@ export function ConfirmDialog({
             variant={isDanger ? 'danger' : 'primary'}
             onClick={onConfirm}
             isLoading={isLoading}
+            disabled={confirmDisabled}
             size="md"
             className="flex-1 sm:flex-initial"
           >

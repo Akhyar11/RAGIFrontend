@@ -1,39 +1,54 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useCallback, useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
-import { feederService, FEEDER_PUSH_ENABLED } from '@/services/feeder.service';
+import { feederService, FEEDER_PUSH_ENABLED, type SyncProgress } from '@/services/feeder.service';
+import { useAuth } from '@/hooks/useAuth';
+import { DosenPerluSync } from '../_components/DosenPerluSync';
+import { HasilSync, KonfirmasiSync } from '../_components/SyncBersama';
+import { FEEDER_MANAGE_PERMISSION } from '@/lib/siakad/feeder-sync';
+import { PenugasanPerluSync } from '../_components/PenugasanPerluSync';
 import toast from 'react-hot-toast';
 import {
   RefreshCw,
-  Database,
   CheckCircle2,
   AlertTriangle,
-  Settings,
-  History,
   GraduationCap,
   Users,
   User,
   BookOpen,
   CalendarCheck,
-  Server,
   Filter,
 } from 'lucide-react';
 
+const TABS = ['dosen', 'penugasan', 'mahasiswa', 'akademik', 'perkuliahan', 'mappings', 'logs'] as const;
+type TabKey = (typeof TABS)[number];
+
+const PAGE_META: Record<TabKey, { title: string; description: string }> = {
+  dosen: { title: 'Sync Dosen', description: 'Sinkronisasi data dosen dan penugasan dengan Neo Feeder.' },
+  penugasan: { title: 'Sync Penugasan Dosen', description: 'Penugasan dosen yang baru atau berubah di Neo Feeder.' },
+  mahasiswa: { title: 'Sync Mahasiswa', description: 'Sinkronisasi biodata dan riwayat pendidikan mahasiswa.' },
+  akademik: { title: 'Sync Prodi & Mata Kuliah', description: 'Sinkronisasi program studi dan mata kuliah.' },
+  perkuliahan: { title: 'Sync Perkuliahan & Nilai', description: 'Sinkronisasi kelas kuliah dan dosen pengajar.' },
+  mappings: { title: 'Data Mapping Feeder', description: 'Pasangan data lokal dengan ID Neo Feeder.' },
+  logs: { title: 'Riwayat Log Sync', description: 'Catatan proses sinkronisasi yang pernah dijalankan.' },
+};
+
 export default function FeederSyncPage() {
-  const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'dosen' | 'mahasiswa' | 'akademik' | 'perkuliahan' | 'mappings' | 'logs'>('dosen');
+  const params = useParams<{ tab?: string[] }>();
+  const activeTab: TabKey = TABS.find((t) => t === params.tab?.[0]) ?? 'dosen';
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
 
   // Tab → entitas feeder yang tercakup (untuk filter mapping/log per tab)
   const TAB_ENTITIES: Record<string, string[]> = {
-    dosen: ['dosen', 'pull_dosen', 'penugasan_dosen', 'ajar_dosen'],
+    dosen: ['dosen', 'pull_dosen', 'ajar_dosen'],
+    penugasan: ['penugasan_dosen'],
     mahasiswa: ['mahasiswa', 'biodata_mahasiswa', 'riwayat_pendidikan_mahasiswa'],
     akademik: ['prodi', 'mata_kuliah'],
     perkuliahan: ['kelas', 'ajar_dosen'],
@@ -101,10 +116,41 @@ export default function FeederSyncPage() {
     fetchLogsAndMappings();
   }, [activeTab, appliedMappingFilters]);
 
+  const bolehSync = useAuth().hasPermission(FEEDER_MANAGE_PERMISSION);
+  const [konfirmasiTarik, setKonfirmasiTarik] = useState(false);
+  const [versiDosen, setVersiDosen] = useState(0);
+  const [hasilTarik, setHasilTarik] = useState<SyncProgress['result']>();
+  const muatPrasyaratDosen = useCallback(() => feederService.getSyncPrerequisites('dosen'), []);
+
   const handleTriggerSync = async (entity: 'mahasiswa' | 'biodata_mahasiswa' | 'riwayat_pendidikan_mahasiswa' | 'dosen' | 'pull_dosen' | 'penugasan_dosen' | 'ajar_dosen' | 'mata_kuliah' | 'kelas' | 'prodi') => {
     try {
       setSyncingEntity(entity);
       const res = await feederService.triggerSync(entity);
+      if (entity === 'pull_dosen' && res.data) {
+        type Hasil = NonNullable<SyncProgress['result']>;
+        const log = res.data as {
+          total_records?: number;
+          failed_count?: number;
+          created_count?: number;
+          updated_count?: number;
+          rincian?: Hasil['rincian'];
+          alasan_skip?: Hasil['alasan_skip'];
+        };
+        const fetched = log.total_records ?? 0;
+        const created = log.created_count ?? 0;
+        const updated = log.updated_count ?? 0;
+        const gagal = log.failed_count ?? 0;
+        setHasilTarik({
+          fetched,
+          created,
+          updated,
+          gagal,
+          skipped: Math.max(0, fetched - created - updated - gagal),
+          rincian: log.rincian,
+          alasan_skip: log.alasan_skip,
+        });
+        setVersiDosen((v) => v + 1);
+      }
       toast.success(res.message || `Sinkronisasi ${entity} berhasil diproses`);
       fetchLogsAndMappings();
     } catch (err: any) {
@@ -253,12 +299,13 @@ export default function FeederSyncPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        title="Sinkronisasi PDDikti Neo Feeder"
-        description="Integrasi Web Service (WS) Neo Feeder, sinkronisasi civitas, kurikulum, dan pelaporan semester."
+        title={PAGE_META[activeTab].title}
+        description={PAGE_META[activeTab].description}
         breadcrumbs={[
           { label: 'Portal SSO', href: '/dashboard' },
           { label: 'SIAKAD', href: '/siakad' },
-          { label: 'Neo Feeder Sync' },
+          { label: 'Sync PDDikti' },
+          { label: PAGE_META[activeTab].title },
         ]}
         action={
           <div className="flex items-center gap-2">
@@ -282,33 +329,6 @@ export default function FeederSyncPage() {
           </div>
         }
       />
-
-      {/* Navigation Tabs per Data */}
-      <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
-        {(
-          [
-            { key: 'dosen', label: 'Dosen', icon: <Users size={16} /> },
-            { key: 'mahasiswa', label: 'Mahasiswa', icon: <GraduationCap size={16} /> },
-            { key: 'akademik', label: 'Akademik (Prodi & MK)', icon: <BookOpen size={16} /> },
-            { key: 'perkuliahan', label: 'Perkuliahan & Nilai', icon: <CalendarCheck size={16} /> },
-            { key: 'mappings', label: 'Data Mapping Feeder', icon: <Server size={16} /> },
-            { key: 'logs', label: 'Riwayat Log Sync', icon: <History size={16} /> },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setActiveTab(t.key)}
-            className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition -mb-px cursor-pointer whitespace-nowrap ${
-              activeTab === t.key
-                ? 'border-primary-600 text-primary-600 bg-primary-50/50 rounded-t-xl'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       {/* Connection Status Banner (ringkas, tampil di semua tab data) */}
       {activeTab in TAB_ENTITIES && (
@@ -339,96 +359,48 @@ export default function FeederSyncPage() {
       )}
 
       {/* Tab: Dosen */}
+      <KonfirmasiSync
+        isOpen={konfirmasiTarik}
+        jumlah="Seluruh"
+        nama="dosen"
+        muatPrasyarat={muatPrasyaratDosen}
+        onClose={() => setKonfirmasiTarik(false)}
+        onConfirm={() => {
+          setKonfirmasiTarik(false);
+          void handleTriggerSync('pull_dosen');
+        }}
+      />
+
       {activeTab === 'dosen' && (
-        <div className="space-y-6">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
-                <Users size={16} />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Data Dosen</h3>
-                <p className="text-2xs text-slate-500">Pull biodata, cocokkan NIDN, penugasan PT, dan kirim pengajar kelas kuliah</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Card: Dosen Langkah 1 - Biodata NIDN */}
-              <div className="card p-4 flex flex-col">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <User size={18} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-slate-900">Biodata Dosen</h4>
-                      <Badge variant="blue">Langkah 1</Badge>
-                    </div>
-                    <p className="text-2xs text-slate-500">PULL & cocokkan NIDN dari PDDikti</p>
-                  </div>
-                </div>
-                <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      className="text-xs font-bold"
-                      disabled={syncingEntity === 'dosen' || syncingEntity === 'pull_dosen'}
-                      onClick={() => handleTriggerSync('dosen')}
-                    >
-                      {syncingEntity === 'dosen' ? 'Mencocokkan...' : 'Cocokkan NIDN →'}
-                    </Button>
-                    <Button
-                      variant="primary"
-                      className="text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white"
-                      disabled={syncingEntity === 'dosen' || syncingEntity === 'pull_dosen'}
-                      onClick={() => handleTriggerSync('pull_dosen')}
-                    >
-                      {syncingEntity === 'pull_dosen' ? 'Menarik...' : 'Tarik Feeder →'}
-                    </Button>
-                </div>
-              </div>
-
-              {/* Card: Dosen Langkah 2 - Penugasan Dosen PT (+ info: belum ada menu kelola, auto-generate dari homebase) */}
-              <div className="card p-4 flex flex-col">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                    <Users size={18} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-slate-900">Penugasan PT</h4>
-                      <Badge variant="indigo">Langkah 2</Badge>
-                    </div>
-                    <p className="text-2xs text-slate-500">id_registrasi_dosen per Prodi & TA aktif • auto dari homebase, kelola di Direktori Dosen</p>
-                  </div>
-                </div>
-                <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-end">
-                  <Button
-                    variant="primary"
-                    className="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white border-none"
-                    disabled={syncingEntity === 'penugasan_dosen'}
-                    onClick={() => handleTriggerSync('penugasan_dosen')}
-                  >
-                    {syncingEntity === 'penugasan_dosen' ? 'Mencocokkan...' : 'Cocokkan →'}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-          {/* Status mapping & log terakhir tab ini */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <h4 className="text-xs font-extrabold text-slate-700 uppercase">Mapping Dosen Terakhir</h4>
-              <DataTable columns={mappingColumns} data={mappings.slice(0, 5)} emptyMessage="Belum ada mapping dosen." />
-            </div>
-            <div className="space-y-2">
-              <h4 className="text-xs font-extrabold text-slate-700 uppercase">Log Sync Dosen Terakhir</h4>
-              <DataTable columns={logColumns} data={logs.filter((l: any) => TAB_ENTITIES.dosen.includes(l.entity_type)).slice(0, 5)} emptyMessage="Belum ada log sync dosen." />
-            </div>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {bolehSync && (
+              <Button variant="outline" size="sm" disabled={!!syncingEntity} onClick={() => setKonfirmasiTarik(true)}>
+                {syncingEntity === 'pull_dosen' ? 'Menarik...' : 'Tarik Dosen dari Feeder'}
+              </Button>
+            )}
           </div>
+          <HasilSync hasil={hasilTarik} />
+          <DosenPerluSync key={versiDosen} />
         </div>
       )}
 
       {!FEEDER_PUSH_ENABLED && (activeTab === 'mahasiswa' || activeTab === 'akademik' || activeTab === 'perkuliahan') && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           Kirim data ke Neo Feeder sedang dinonaktifkan. Tombol push tidak bisa dipakai.
+        </div>
+      )}
+
+      {activeTab === 'penugasan' && (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-slate-200 border-l-4 border-l-[var(--module-primary,var(--primary-600))] bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            <p className="font-semibold">Penugasan dosen hanya bisa ditarik dari Neo Feeder.</p>
+            <p>
+              Web Service Feeder tidak menyediakan kirim penugasan; datanya dikelola di PDDikti. ID penugasan hasil
+              tarik ini dipakai saat mengirim Pengajar Kelas, setelah kelas kuliah ada di Feeder.
+            </p>
+          </div>
+          <PenugasanPerluSync />
         </div>
       )}
 

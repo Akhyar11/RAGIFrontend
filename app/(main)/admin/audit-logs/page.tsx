@@ -68,8 +68,8 @@ export default function AdminAuditLogsPage() {
       if (appliedFilters.ip !== '') params.ip_address = appliedFilters.ip;
       if (appliedFilters.payload !== '') params.payload = appliedFilters.payload;
       if (appliedFilters.date !== '') params.created_at = appliedFilters.date;
-      if (appliedFilters.orderBy !== '') params.order_by = appliedFilters.orderBy;
-      if (appliedFilters.orderDir !== '') params.order_dir = appliedFilters.orderDir;
+      if (appliedFilters.orderBy !== '') params.sort_by = appliedFilters.orderBy;
+      if (appliedFilters.orderDir !== '') params.sort_order = appliedFilters.orderDir;
       if (filterLimit !== '') params.limit = filterLimit;
 
       const res: any = await adminService.getAuditLogs(params);
@@ -182,11 +182,14 @@ export default function AdminAuditLogsPage() {
     {
       key: 'payload',
       label: 'Payload JSON',
-      render: (row) => (
-        <span className="text-xs text-slate-500 font-mono max-w-[200px] inline-block overflow-hidden text-ellipsis whitespace-nowrap">
-          {row.payload || '-'}
-        </span>
-      ),
+      render: (row) => {
+        const values = row.new_values ?? row.old_values;
+        return (
+          <span className="text-xs text-slate-500 font-mono max-w-[200px] inline-block overflow-hidden text-ellipsis whitespace-nowrap">
+            {values ? JSON.stringify(values) : '-'}
+          </span>
+        );
+      },
     },
     {
       key: 'aksi',
@@ -356,7 +359,6 @@ export default function AdminAuditLogsPage() {
                 { value: 'ip_address', label: 'Alamat IP' },
                 { value: 'module', label: 'Modul Sistem' },
                 { value: 'table_name', label: 'Nama Tabel' },
-                { value: 'payload', label: 'Payload JSON' },
               ]}
             />
             <Select

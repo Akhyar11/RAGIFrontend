@@ -289,7 +289,7 @@ export async function proxy(request: NextRequest) {
       '/error',
     ].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-    if (isExcluded || pathname.startsWith('/api/')) {
+    if (isExcluded || isPublicRoute(pathname) || pathname.startsWith('/api/')) {
       return NextResponse.next({ request: { headers: tenantHeaders } });
     }
 

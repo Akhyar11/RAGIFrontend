@@ -667,6 +667,17 @@ function BayarKasirContent() {
       return;
     }
 
+    const paymentStatus = String(raw.status || '').toLowerCase();
+    const validReceiptStatuses = new Set(['success', 'valid', 'lunas', 'verified']);
+    if (paymentStatus && !validReceiptStatuses.has(paymentStatus)) {
+      toast.error(
+        paymentStatus === 'reversed'
+          ? 'Kuitansi tidak dapat dicetak karena transaksi telah dibatalkan.'
+          : 'Kuitansi hanya dapat dicetak untuk transaksi berstatus berhasil.'
+      );
+      return;
+    }
+
     // Normalizing item structure whether from direct kasir or riwayat row
     const kodeTrx = raw.kode_transaksi || `TRX-${raw.id || Date.now()}`;
     const tanggalBayar = raw.tanggal || raw.waktu_bayar || new Date().toISOString().replace('T', ' ').substring(0, 19);
@@ -1228,21 +1239,24 @@ function BayarKasirContent() {
         align: 'right',
         render: (row) => {
           const isLoket = isLoketPaymentRow(row);
-          const menuItems: Array<{ label: string; icon: React.ReactNode; onClick: () => void; danger?: boolean }> = [
-            {
+          const menuItems: Array<{ label: string; icon: React.ReactNode; onClick: () => void; danger?: boolean }> = [];
+
+          if (row.status === 'success') {
+            menuItems.push({
               label: 'Cetak Kuitansi',
               icon: <Printer size={14} />,
               onClick: () => handlePrintReceipt(row),
+            });
+          }
+
+          menuItems.push({
+            label: 'Lihat Rincian',
+            icon: <Eye size={14} />,
+            onClick: () => {
+              setDetailItem(row);
+              setShowDetailModal(true);
             },
-            {
-              label: 'Lihat Rincian',
-              icon: <Eye size={14} />,
-              onClick: () => {
-                setDetailItem(row);
-                setShowDetailModal(true);
-              },
-            },
-          ];
+          });
 
           if (isLoket && row.status !== 'reversed' && canManageLoket) {
             menuItems.push({
@@ -2191,16 +2205,22 @@ function BayarKasirContent() {
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={<Printer size={14} />}
-                  onClick={() => handlePrintReceipt(detailItem)}
-                  className="text-xs font-bold"
-                >
-                  Cetak Kuitansi
-                </Button>
+                {detailItem.status === 'success' ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={<Printer size={14} />}
+                    onClick={() => handlePrintReceipt(detailItem)}
+                    className="text-xs font-bold"
+                  >
+                    Cetak Kuitansi
+                  </Button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700">
+                    Kuitansi diblokir ({detailItem.status === 'reversed' ? 'Dibatalkan' : detailItem.status})
+                  </span>
+                )}
                 <Button
                   type="button"
                   variant="outline"

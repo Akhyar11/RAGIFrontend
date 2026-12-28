@@ -37,6 +37,8 @@ interface ValidationResult {
   channel_label: string;
   kasir: string;
   catatan?: string;
+  alasan_batal?: string | null;
+  dibatalkan_pada?: string | null;
   mahasiswa: {
     nama_mahasiswa: string;
     nim?: string;
@@ -195,8 +197,22 @@ export default function ValidasiPembayaranPublikPage() {
                   : `STATUS TRANSAKSI: ${data.status.toUpperCase()}`}
               </h2>
               <p className="text-2xs text-slate-600 mt-1 max-w-sm mx-auto leading-relaxed">
-                Tanda bukti pembayaran ini tercatat resmi di database keuangan universitas dan dinyatakan sah.
+                {data.is_valid
+                  ? 'Tanda bukti pembayaran ini tercatat resmi di database keuangan universitas dan dinyatakan sah.'
+                  : data.status === 'reversed' || data.status === 'partial_reversed'
+                    ? 'Transaksi ini telah dibatalkan/dikoreksi di sistem keuangan kampus sehingga kuitansi tidak lagi berlaku sebagai bukti lunas.'
+                    : 'Catatan transaksi ditemukan namun belum berstatus lunas/terverifikasi.'}
               </p>
+              {!data.is_valid && (data.alasan_batal || data.dibatalkan_pada) && (
+                <div className="mt-2.5 max-w-sm mx-auto rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900">
+                  {data.alasan_batal && (
+                    <p><span className="font-bold">Alasan:</span> {data.alasan_batal}</p>
+                  )}
+                  {data.dibatalkan_pada && (
+                    <p className="text-amber-700 mt-0.5">Dibatalkan pada: {data.dibatalkan_pada}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* KODE TRANSAKSI & WAKTU */}
@@ -303,9 +319,15 @@ export default function ValidasiPembayaranPublikPage() {
                 <div className="bg-slate-900 text-white p-3.5 rounded-xl flex items-center justify-between mt-2 shadow-xs">
                   <div>
                     <span className="text-2xs uppercase tracking-wider font-bold text-slate-400 block">
-                      Jumlah Pembayaran Diterima
+                      {data.is_valid ? 'Jumlah Pembayaran Diterima' : 'Nominal Tercatat'}
                     </span>
-                    <span className="text-xs text-slate-300 font-medium">Lunas Resmi</span>
+                    <span className="text-xs text-slate-300 font-medium">
+                      {data.is_valid
+                        ? 'Lunas Resmi'
+                        : data.status === 'reversed' || data.status === 'partial_reversed'
+                          ? 'Tidak Berlaku (Dibatalkan)'
+                          : data.status.toUpperCase()}
+                    </span>
                   </div>
                   <span className="font-mono font-black text-amber-300 text-lg sm:text-xl">
                     {formatRupiah(data.jumlah_bayar)}
@@ -325,13 +347,27 @@ export default function ValidasiPembayaranPublikPage() {
 
             {/* KEAMANAN & DIGITAL STAMP */}
             <div className="p-4 bg-slate-50/70 text-2xs space-y-1.5">
-              <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
-                <ShieldCheck size={14} className="text-emerald-600" />
-                <span>Terverifikasi Otomatis oleh Sistem Keuangan Kampus</span>
-              </div>
-              <p className="text-slate-500 leading-relaxed">
-                Dokumen digital ini memiliki keabsahan hukum sebagai tanda terima pembayaran sah. Tidak memerlukan tanda tangan basah atau stempel manual.
-              </p>
+              {data.is_valid ? (
+                <>
+                  <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
+                    <ShieldCheck size={14} className="text-emerald-600" />
+                    <span>Terverifikasi Otomatis oleh Sistem Keuangan Kampus</span>
+                  </div>
+                  <p className="text-slate-500 leading-relaxed">
+                    Dokumen digital ini memiliki keabsahan hukum sebagai tanda terima pembayaran sah. Tidak memerlukan tanda tangan basah atau stempel manual.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5 text-amber-800 font-bold">
+                    <AlertTriangle size={14} className="text-amber-600" />
+                    <span>Bukti Pembayaran Tidak Berlaku sebagai Tanda Lunas</span>
+                  </div>
+                  <p className="text-slate-500 leading-relaxed">
+                    Harap konfirmasi ke Bagian Keuangan Kampus apabila terdapat perbedaan antara dokumen fisik dan status pada sistem ini.
+                  </p>
+                </>
+              )}
               <div className="font-mono text-[10px] text-slate-400 truncate pt-1">
                 Security Hash: {data.security_hash}
               </div>

@@ -321,6 +321,33 @@ export default function DetailPendaftaranPage({ params }: { params: Promise<{ id
     }
   };
 
+  // ---- Kode diskon susulan (tagihan terbit, belum dibayar) ----
+  const [showKodeDiskon, setShowKodeDiskon] = useState(false);
+  const [kodeSusulan, setKodeSusulan] = useState('');
+  const [kodeSusulanError, setKodeSusulanError] = useState('');
+  const [savingKode, setSavingKode] = useState(false);
+  const tagihanDaftar = pendaftar?.tagihan_pendaftaran;
+  const bisaKodeSusulan = canKonversiMahasiswa && !!tagihanDaftar?.sudah_terbit && !pendaftar?.kode_diskon_usage
+    && tagihanDaftar.sisa > 0 && tagihanDaftar.sisa === tagihanDaftar.bersih;
+
+  const handleTerapkanKode = async () => {
+    if (!pendaftar?.id || !kodeSusulan.trim()) return;
+    setSavingKode(true);
+    setKodeSusulanError('');
+    try {
+      const res = await spmbService.terapkanKodeDiskon(pendaftar.id, kodeSusulan.trim().toUpperCase());
+      toast.success(`Potongan ${formatCurrency(res.data.nominal_diskon)}. Sisa tagihan ${formatCurrency(res.data.sisa_tagihan)}.`);
+      setShowKodeDiskon(false);
+      setKodeSusulan('');
+      fetchDetail(id);
+    } catch (err: unknown) {
+      const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }).response?.data;
+      setKodeSusulanError(data?.errors?.kode_diskon?.[0] || data?.message || 'Gagal menerapkan kode diskon.');
+    } finally {
+      setSavingKode(false);
+    }
+  };
+
   // ---- Potongan Biaya Kustom per Calon ----
   const [potonganList, setPotonganList] = useState<SpmbPotonganCalon[]>([]);
   const [komponenList, setKomponenList] = useState<{ id: number; kode?: string; nama: string }[]>([]);
@@ -975,6 +1002,32 @@ export default function DetailPendaftaranPage({ params }: { params: Promise<{ id
           </DetailSection>}
 
           {/* SECTION C3: PEMBAYARAN DAFTAR ULANG */}
+          {bisaKodeSusulan && tagihanDaftar && (
+            <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900">Tagihan pendaftaran belum dibayar</h3>
+                <p className="mt-1 text-2xs text-slate-500">Sisa {formatCurrency(tagihanDaftar.sisa)}, belum memakai kode diskon.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => { setKodeSusulanError(''); setShowKodeDiskon(true); }}>Terapkan Kode Diskon</Button>
+            </div>
+          )}
+          <ConfirmDialog
+            isOpen={showKodeDiskon}
+            onClose={() => setShowKodeDiskon(false)}
+            onConfirm={handleTerapkanKode}
+            title="Terapkan Kode Diskon"
+            variant="primary"
+            confirmText="Terapkan"
+            isLoading={savingKode}
+            confirmDisabled={!kodeSusulan.trim()}
+            message={(
+              <div className="space-y-3 text-left">
+                <p>Potongan ditambahkan ke tagihan yang sudah terbit dan kuota kode terpakai. Kode tidak dapat diganti setelahnya.</p>
+                <Input label="Kode Diskon" value={kodeSusulan} error={kodeSusulanError} maxLength={50} onChange={(event) => setKodeSusulan(event.target.value.toUpperCase())} />
+              </div>
+            )}
+          />
+
           <DetailSection title="Pembayaran Daftar Ulang" icon={Wallet} defaultOpen={true}>
             {!tagihanDaftarUlang ? (
               <EmptyState

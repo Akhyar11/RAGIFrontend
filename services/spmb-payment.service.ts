@@ -17,6 +17,11 @@ export const spmbPaymentService = {
     const { data } = await apiClient.get<ApiResponse<SpmbPaymentHistory[]>>('/spmb/pembayaran/riwayat', { params });
     return data;
   },
+  /** Batalkan seluruh tagihan pendaftaran milik sendiri yang belum dibayar. */
+  cancelRegistrationBill: async (): Promise<ApiResponse<null>> => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/spmb/pendaftaran/batalkan-tagihan');
+    return data;
+  },
   /** `nominal` hanya untuk tagihan daftar ulang; tanpa nominal = bayar seluruh sisa. */
   checkout: async (id: number, nominal?: number): Promise<ApiResponse<SpmbCheckout>> => {
     const { data } = await apiClient.post<ApiResponse<SpmbCheckout>>(`/spmb/pembayaran/${id}/checkout`, nominal ? { nominal } : undefined);

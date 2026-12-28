@@ -41,6 +41,7 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
@@ -997,6 +998,8 @@ export default function RegistrasiSpmbPage() {
     }
   };
 
+  const [showTanpaKode, setShowTanpaKode] = useState(false);
+
   const handleRegistrationPayment = async (issueInvoice = false) => {
     if (issueInvoice && (!biayaPendaftaranSukses || biayaPendaftaranSukses.total <= 0)) {
       toast.error('Belum ada komponen biaya pendaftaran aktif di Master Biaya SPMB.');
@@ -1583,7 +1586,10 @@ export default function RegistrasiSpmbPage() {
                   size="sm"
                   loading={issuingRegistrationInvoice}
                   disabled={issuingRegistrationInvoice || totalTampilan <= 0}
-                  onClick={() => handleRegistrationPayment(true)}
+                  onClick={() => {
+                    if (!discountLocked && !String(getValues('kode_diskon') || '').trim()) setShowTanpaKode(true);
+                    else handleRegistrationPayment(true);
+                  }}
                   className="w-full sm:w-auto text-xs font-bold shrink-0"
                   icon={<CreditCard size={16} />}
                 >
@@ -1649,7 +1655,16 @@ export default function RegistrasiSpmbPage() {
           </div>
         </div>
 
-
+        <ConfirmDialog
+          isOpen={showTanpaKode}
+          onClose={() => setShowTanpaKode(false)}
+          onConfirm={() => { setShowTanpaKode(false); return handleRegistrationPayment(true); }}
+          title="Anda belum mengisi kode diskon"
+          message="Setelah tagihan dibuat, kode diskon tidak dapat Anda masukkan sendiri. Punya kode? Pilih Edit / Perbarui Biodata dan isi di langkah terakhir."
+          confirmText="Buat tagihan tanpa kode"
+          cancelText="Kembali"
+          variant="warning"
+        />
       </div>
     );
   }

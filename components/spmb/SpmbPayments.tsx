@@ -11,6 +11,8 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import toast from 'react-hot-toast';
 import { SpmbRiwayatPembayaran } from '@/components/spmb/SpmbRiwayatPembayaran';
 import { getApiErrorMessage } from '@/lib/utils';
 import { openMidtransSnap } from '@/lib/spmb/midtrans-snap';
@@ -64,6 +66,8 @@ export function SpmbPayments() {
   const partialForm = useForm<{ nominal: number }>({ resolver: zodResolver(partialSchema) });
   const partialNominal = Number(partialForm.watch('nominal')) || 0;
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const fetchBills = useCallback((silent = false) => {
     return spmbPaymentService
@@ -143,6 +147,26 @@ export function SpmbPayments() {
       setBusy(null);
     }
   };
+
+  const cancelBill = async () => {
+    try {
+      setCancelling(true);
+      setError(null);
+      const response = await spmbPaymentService.cancelRegistrationBill();
+      toast.success(response.message || 'Tagihan dibatalkan.');
+      setInstructions({});
+      await fetchBills(true);
+    } catch (cause: unknown) {
+      setError(getApiErrorMessage(cause, 'Gagal membatalkan tagihan.'));
+    } finally {
+      setCancelling(false);
+      setShowCancel(false);
+    }
+  };
+
+  // Hanya tagihan pendaftaran yang seluruhnya belum dibayar yang boleh dibatalkan sendiri.
+  const registrationBills = bills.filter((bill) => bill.tipe_referensi !== 'spmb_daftar_ulang');
+  const canCancel = registrationBills.length > 0 && registrationBills.every((bill) => bill.status === 'belum_bayar' && bill.total_bayar === 0);
 
   const renderInstruction = (instruction: SpmbCheckout) => {
     if (instruction.method !== 'h2h' && instruction.method !== 'virtual_account') return null;
@@ -273,6 +297,11 @@ export function SpmbPayments() {
                     Bayar Sebagian
                   </Button>
                 )}
+                {canCancel && bill.tipe_referensi !== 'spmb_daftar_ulang' && (
+                  <Button type="button" variant="ghost" disabled={busy !== null || cancelling} onClick={() => setShowCancel(true)} className="w-full sm:w-auto">
+                    Batalkan Tagihan
+                  </Button>
+                )}
                 {instruction?.method === 'redirect' && instruction.redirect_url && (
                   <Button
                     type="button"
@@ -314,6 +343,17 @@ export function SpmbPayments() {
           {error}
         </Card>
       )}
+      <ConfirmDialog
+        isOpen={showCancel}
+        onClose={() => setShowCancel(false)}
+        onConfirm={cancelBill}
+        title="Batalkan tagihan pendaftaran?"
+        message="Semua tagihan pendaftaran yang belum dibayar akan dihapus dan nomor pembayaran lama tidak berlaku. Jangan batalkan jika Anda sudah mentransfer. Setelah itu buka form pendaftaran untuk membuat tagihan baru."
+        confirmText="Ya, batalkan"
+        cancelText="Kembali"
+        variant="warning"
+        isLoading={cancelling}
+      />
       <Modal
         isOpen={partialBill !== null}
         onClose={() => setPartialBill(null)}

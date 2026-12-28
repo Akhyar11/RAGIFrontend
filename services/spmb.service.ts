@@ -672,6 +672,11 @@ export const spmbService = {
     return response.data as Blob;
   },
 
+  terapkanKodeDiskon: async (pendaftaranId: number, kode_diskon: string) => {
+    const response = await api.post(`/spmb/pendaftaran/${pendaftaranId}/kode-diskon`, { kode_diskon });
+    return response.data as { message: string; data: { kode_diskon: string; nominal_diskon: number; sisa_tagihan: number } };
+  },
+
   verifyBerkasPendaftaran: async (id: number, data: { is_verified: boolean; catatan?: string }) => {
     const response = await api.post(`/spmb/pendaftaran/berkas/${id}/verify`, data);
     return response.data;

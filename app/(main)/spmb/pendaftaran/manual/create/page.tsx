@@ -21,6 +21,7 @@ import { formatRupiah } from '@/lib/utils';
 import type { SpmbKodeDiskonPreview } from '@/types/spmb.types';
 import { formatJalurGelombang } from '@/lib/spmb/gelombang';
 import { useAuth } from '@/hooks/useAuth';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { validateApplicantIdentity } from '@/lib/spmb/applicant-identity';
 import { ASAL_LULUSAN_OPTIONS, AGAMA_OPTIONS, INFO_DAFTAR_OPTIONS, PEKERJAAN_OPTIONS, PENGHASILAN_OPTIONS, STATUS_SIPIL_OPTIONS } from '@/lib/spmb/registration-options';
 import { spmbReferenceService } from '@/services/spmb-reference.service';
@@ -430,11 +431,18 @@ export default function CreateManualPendaftaranPage() {
     }
   };
 
-  const onSubmit = async (values: ManualRegistrationValues) => {
+  const [tanpaKode, setTanpaKode] = useState<ManualRegistrationValues | null>(null);
+
+  const onSubmit = async (values: ManualRegistrationValues, lanjutTanpaKode = false) => {
     if (proofFile && !(Number(values.nominal_bukti_transfer) >= 1)) {
       setError('nominal_bukti_transfer', { message: 'Nominal bukti transfer wajib diisi.' });
       return;
     }
+    if (!values.kode_diskon?.trim() && !lanjutTanpaKode) {
+      setTanpaKode(values);
+      return;
+    }
+    setTanpaKode(null);
     const formData = new FormData();
     Object.entries(values).forEach(([key, value]) => {
       if (key === 'pihak_ketiga_user_ids') return;
@@ -522,7 +530,7 @@ export default function CreateManualPendaftaranPage() {
 
       <p className="text-xs text-slate-500"><span className="font-bold text-red-600">*</span> Wajib diisi.</p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={handleSubmit((values) => onSubmit(values))} className="space-y-6">
         <section className="card space-y-4 p-5">
           <div><h2 className="text-xs font-bold text-slate-900">Data Pendaftaran</h2><p className="mt-1 text-2xs text-slate-500">Pendaftaran manual dapat menggunakan gelombang aktif walaupun form online sudah ditutup.</p></div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -757,6 +765,16 @@ export default function CreateManualPendaftaranPage() {
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        isOpen={tanpaKode !== null}
+        onClose={() => setTanpaKode(null)}
+        onConfirm={() => { if (tanpaKode) return onSubmit(tanpaKode, true); }}
+        title="Anda belum mengisi kode diskon"
+        message="Lanjutkan menyimpan pendaftaran tanpa kode diskon?"
+        confirmText="Simpan tanpa kode"
+        cancelText="Isi kode dulu"
+        variant="warning"
+      />
       <Modal
         open={thirdPartyModalOpen}
         onClose={() => setThirdPartyModalOpen(false)}

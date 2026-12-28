@@ -185,25 +185,54 @@ export default function KoreksiPencocokanPage() {
                 {(studentOptions.pembayaran ?? []).length === 0 ? (
                   <p className="p-4 text-xs text-slate-500">Tidak ada transaksi pembayaran tersedia.</p>
                 ) : (
-                  (studentOptions.pembayaran ?? []).map((p: any) => {
+                  (studentOptions.pembayaran ?? []).map((p) => {
                     const checked = directPembayaranIds.includes(p.id);
+                    const detailItems = p.tagihan_asal?.details ?? [];
                     return (
-                      <label key={p.id} className="flex items-center gap-3 px-4 py-3 text-xs hover:bg-slate-50 cursor-pointer">
+                      <label key={p.id} className="flex items-start gap-3 px-4 py-3 text-xs hover:bg-slate-50 cursor-pointer">
                         <Checkbox
                           checked={checked}
+                          className="mt-0.5"
                           onChange={() =>
                             setDirectPembayaranIds((prev) =>
                               prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
                             )
                           }
                         />
-                        <div className="flex-1">
-                          <p className="font-semibold text-slate-800">
-                            {p.kode_transaksi ?? `TRX-${p.id}`} — {formatRupiah(p.jumlah_bayar ?? 0)}
-                          </p>
+                        <div className="flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-semibold text-slate-800">
+                              {p.kode_transaksi ?? `TRX-${p.id}`} — {formatRupiah(p.jumlah_bayar ?? 0)}
+                            </p>
+                            {p.has_detail_rincian ? (
+                              <span className="px-1.5 py-0.5 rounded text-2xs font-bold bg-emerald-100 text-emerald-800">
+                                Terinci
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-2xs font-bold bg-amber-100 text-amber-800">
+                                Belum dirinci
+                              </span>
+                            )}
+                          </div>
                           <p className="text-slate-500">
                             {p.channel_bayar ?? '-'} • {p.waktu_bayar ? formatDateTime(p.waktu_bayar) : '-'}
                           </p>
+                          {detailItems.length > 0 ? (
+                            <ul className="space-y-0.5 text-2xs text-slate-700 bg-slate-50 rounded px-2 py-1 border border-slate-100">
+                              {detailItems.map((d) => (
+                                <li key={d.id}>
+                                  • <span className="font-semibold">{d.keterangan || d.nama_biaya}</span> ({formatRupiah(d.terbayar)})
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-2xs text-amber-800">
+                              Sebelumnya: {p.rincian_pembayaran || p.catatan_bersih || 'Belum ada keterangan komponen'}
+                            </p>
+                          )}
+                          {p.catatan_bersih && detailItems.length > 0 && (
+                            <p className="text-2xs text-slate-500 italic">Catatan: {p.catatan_bersih}</p>
+                          )}
                         </div>
                       </label>
                     );

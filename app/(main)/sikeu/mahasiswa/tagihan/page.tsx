@@ -37,7 +37,8 @@ import {
   ArrowRight,
   X,
   RotateCcw,
-  Landmark
+  Landmark,
+  AlertCircle
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { sikeuService } from '@/services/sikeu.service';
@@ -1185,16 +1186,19 @@ export default function StudentTagihanPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {items.map((item) => {
                   const isLunas = item.status_bayar === 'lunas';
+                  const isSebagian = item.status_bayar === 'sebagian';
                   const hasBill = Boolean(item.tagihan_id);
-                  const canSelect = !isLunas && !hasBill;
+                  const canSelect = !isLunas && !isSebagian && !hasBill;
                   const isSelected = selectedTarifIds.includes(item.setting_tarif_id);
+                  const refs: Array<{ tagihan_id: number; nomor_tagihan: string; terbayar: number; keterangan?: string | null; source_system?: string | null }> =
+                    Array.isArray(item.riwayat_pembayaran_refs) ? item.riwayat_pembayaran_refs : [];
 
                   return (
                     <div
                       key={item.setting_tarif_id}
                       onClick={() => canSelect && toggleSelectTarif(item.setting_tarif_id)}
                       className={`card p-4 transition-all border ${
-                        canSelect ? 'cursor-pointer hover:border-primary-400' : 'opacity-80 bg-slate-50/70'
+                        canSelect ? 'cursor-pointer hover:border-primary-400' : 'opacity-90 bg-slate-50/70'
                       } ${isSelected ? 'ring-2 ring-primary-600 border-primary-600 bg-primary-50/20' : 'border-slate-200'}`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -1243,8 +1247,26 @@ export default function StudentTagihanPage() {
                             )}
                             {isLunas ? (
                               <span className="inline-flex items-center gap-1 text-2xs font-bold text-emerald-700">
-                                <CheckCircle2 size={12} /> Lunas
+                                <CheckCircle2 size={12} /> Lunas{item.is_legacy_paid ? ' (tercatat di riwayat migrasi)' : ''}
                               </span>
+                            ) : isSebagian ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1 text-2xs font-bold text-amber-700">
+                                  <Clock size={12} /> Sudah dibayar sebagian: {formatRupiah(item.terbayar || 0)} • Sisa {formatRupiah(item.sisa || 0)}
+                                </span>
+                                {item.is_legacy_paid && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setActiveTab('history');
+                                    }}
+                                    className="block text-left text-2xs font-semibold text-indigo-700 hover:underline"
+                                  >
+                                    Lihat detail di Tab 3 (Riwayat Pembayaran)
+                                  </button>
+                                )}
+                              </div>
                             ) : hasBill ? (
                               <button
                                 type="button"
@@ -1261,6 +1283,15 @@ export default function StudentTagihanPage() {
                               <span className="inline-flex items-center gap-1 text-2xs font-medium text-slate-500">
                                 Siap dicentang untuk dibuatkan tagihan
                               </span>
+                            )}
+                            {refs.length > 0 && (
+                              <div className="pt-1 space-y-0.5 text-2xs text-slate-600">
+                                {refs.slice(0, 2).map((ref, refIdx) => (
+                                  <div key={`${ref.tagihan_id}-${refIdx}`} className="font-mono">
+                                    • {ref.nomor_tagihan}: {formatRupiah(ref.terbayar)}
+                                  </div>
+                                ))}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -1282,8 +1313,35 @@ export default function StudentTagihanPage() {
           </div>
         );
 
+        const unmappedLegacyCount = payments.filter((p) => p.is_legacy && !p.has_detail_rincian).length;
+
         return (
           <div className="space-y-6 pb-24">
+            {unmappedLegacyCount > 0 && (
+              <div className="card p-4 bg-amber-50/90 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <AlertCircle size={18} className="text-amber-700 mt-0.5 shrink-0" />
+                  <div className="text-xs text-amber-950 space-y-0.5">
+                    <div className="font-extrabold">
+                      Perhatian: Ada {unmappedLegacyCount} riwayat pembayaran migrasi yang belum terpetakan ke komponen biaya
+                    </div>
+                    <div className="text-amber-800">
+                      Jika Anda merasa sudah pernah membayar salah satu komponen di bawah, jangan langsung membuat tagihan ganda — periksa <strong>Tab 3 (Riwayat Pembayaran)</strong> dan ajukan <strong>Cocokkan tagihan</strong> atau konfirmasi ke Bagian Keuangan.
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveTab('history')}
+                  className="text-xs font-bold border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                >
+                  Cek Riwayat ({unmappedLegacyCount})
+                </Button>
+              </div>
+            )}
+
             <div className="card p-4 bg-indigo-50/60 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <Info size={18} className="text-indigo-700 mt-0.5 shrink-0" />
@@ -1420,8 +1478,35 @@ export default function StudentTagihanPage() {
                         <div className="text-2xs text-slate-400">{p.waktu_bayar?.split(' ')[1] || ''}</div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="font-bold text-slate-900 block">{p.periode_label || 'Biaya Kuliah'}</span>
-                        <span className="text-2xs text-slate-500 block truncate max-w-xs">{p.rincian_pembayaran}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900">{p.periode_label || 'Biaya Kuliah'}</span>
+                          {p.is_legacy && (
+                            <span className="px-1.5 py-0.5 rounded text-2xs font-bold bg-amber-100 text-amber-800">
+                              Migrasi
+                            </span>
+                          )}
+                        </div>
+                        {Array.isArray(p.details) && p.details.length > 0 ? (
+                          <ul className="mt-1 space-y-0.5 text-2xs text-slate-600 max-w-sm">
+                            {p.details.map((d: any, dIdx: number) => (
+                              <li key={dIdx} className="leading-snug">
+                                • <span className="font-semibold text-slate-800">{d.keterangan || d.nama_biaya}</span>
+                                {d.terbayar != null && Number(d.terbayar) > 0 && (
+                                  <span className="font-mono text-emerald-700 ml-1">({formatRupiah(Number(d.terbayar))})</span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="text-2xs text-slate-600 block max-w-sm whitespace-normal leading-snug mt-0.5">
+                            {p.rincian_pembayaran || p.catatan_bersih || 'Pembayaran belum memiliki rincian komponen'}
+                          </span>
+                        )}
+                        {p.is_legacy && !p.has_detail_rincian && (
+                          <span className="inline-block mt-1 text-2xs font-semibold text-amber-700">
+                            Rincian komponen belum terpetakan — cek atau cocokkan tagihan
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
@@ -1525,6 +1610,23 @@ export default function StudentTagihanPage() {
                 Tagihan asal {selectedLegacyPayment.tagihan_asal.nomor_tagihan} · {selectedLegacyPayment.waktu_bayar ? formatDateTime(selectedLegacyPayment.waktu_bayar) : '-'} ·{' '}
                 <strong>{formatRupiah(selectedLegacyPayment.jumlah_bayar)}</strong>
               </p>
+              <div className="mt-2 rounded-lg bg-white/80 border border-indigo-100 p-2.5 text-indigo-950 space-y-1">
+                <p className="font-bold">Info Pembayaran Sebelumnya:</p>
+                {selectedLegacyPayment.tagihan_asal.details && selectedLegacyPayment.tagihan_asal.details.length > 0 ? (
+                  <ul className="space-y-0.5">
+                    {selectedLegacyPayment.tagihan_asal.details.map((d) => (
+                      <li key={d.id}>
+                        • <span className="font-semibold">{d.keterangan || d.nama_biaya}</span> ({formatRupiah(d.terbayar)})
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>{selectedLegacyPayment.rincian_pembayaran || selectedLegacyPayment.catatan_bersih || 'Belum ada rincian komponen.'}</p>
+                )}
+                {selectedLegacyPayment.catatan_bersih && selectedLegacyPayment.tagihan_asal.details && selectedLegacyPayment.tagihan_asal.details.length > 0 && (
+                  <p className="text-2xs text-indigo-700 italic">Catatan: {selectedLegacyPayment.catatan_bersih}</p>
+                )}
+              </div>
               <p className="mt-2 text-indigo-800">
                 Usulan akan diperiksa Admin Keuangan. Pembayaran dan tagihan tidak berubah sebelum disetujui.
               </p>

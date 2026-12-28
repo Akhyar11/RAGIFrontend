@@ -200,13 +200,25 @@ export default function PencocokanPembayaranPage() {
     {
       key: 'source_target',
       label: 'TAGIHAN ASAL → TUJUAN',
-      render: (row) => (
-        <div className="space-y-1">
-          <p className="font-mono text-2xs text-slate-600">{row.tagihan_asal?.nomor_tagihan ?? '-'}</p>
-          <p className="font-mono text-xs font-bold text-emerald-800">{row.tagihan_tujuan?.nomor_tagihan ?? '-'}</p>
-          <p className="text-2xs text-slate-500">{row.detail_tagihan_tujuan?.master_biaya?.nama ?? 'Komponen biaya'}</p>
-        </div>
-      ),
+      render: (row) => {
+        const sourceDetails = row.tagihan_asal?.details ?? [];
+        const sourceSummary = sourceDetails.length > 0
+          ? sourceDetails.map((d) => d.keterangan || d.master_biaya?.nama).filter(Boolean).join(', ')
+          : (row.tagihan_asal?.catatan_approval || row.pembayaran?.catatan || '');
+
+        return (
+          <div className="space-y-1 max-w-xs">
+            <p className="font-mono text-2xs text-slate-600">{row.tagihan_asal?.nomor_tagihan ?? '-'}</p>
+            {sourceSummary && (
+              <p className="text-2xs text-amber-800 line-clamp-2">
+                Sebelumnya: {sourceSummary}
+              </p>
+            )}
+            <p className="font-mono text-xs font-bold text-emerald-800">→ {row.tagihan_tujuan?.nomor_tagihan ?? '-'}</p>
+            <p className="text-2xs text-slate-500">{row.detail_tagihan_tujuan?.master_biaya?.nama ?? 'Komponen biaya'}</p>
+          </div>
+        );
+      },
     },
     {
       key: 'jumlah_bayar',
@@ -324,6 +336,22 @@ export default function PencocokanPembayaranPage() {
           renderExpandedRow={(row) => (
             <div className="space-y-2 text-xs">
               <p><strong>Alasan mahasiswa:</strong> {row.alasan}</p>
+              {row.pembayaran?.catatan && (
+                <p><strong>Catatan transaksi asal:</strong> {row.pembayaran.catatan}</p>
+              )}
+              {(row.tagihan_asal?.details ?? []).length > 0 && (
+                <div>
+                  <strong>Rincian pembayaran asal:</strong>
+                  <ul className="mt-1 ml-4 list-disc space-y-0.5 text-slate-700">
+                    {(row.tagihan_asal?.details ?? []).map((d) => (
+                      <li key={d.id}>
+                        {d.keterangan || d.master_biaya?.nama || 'Komponen Biaya'}
+                        {d.terbayar != null ? ` (${formatRupiah(Number(d.terbayar))})` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {row.catatan_keputusan && <p><strong>Catatan keputusan:</strong> {row.catatan_keputusan}</p>}
               <p><strong>Diajukan:</strong> {formatDateTime(row.created_at)}</p>
             </div>

@@ -4,9 +4,21 @@ export interface StudentPaymentMatchPayment {
   jumlah_bayar: number;
   waktu_bayar: string | null;
   channel_bayar: string | null;
+  catatan?: string | null;
+  catatan_bersih?: string | null;
+  rincian_pembayaran?: string;
+  has_detail_rincian?: boolean;
   tagihan_asal: {
     id: number;
     nomor_tagihan: string;
+    catatan_approval?: string | null;
+    source_system?: string | null;
+    details?: Array<{
+      id: number;
+      nama_biaya: string;
+      keterangan: string;
+      terbayar: number;
+    }>;
   };
   is_eligible: boolean;
   status_pencocokan: 'pending' | 'approved' | 'rejected' | null;
@@ -69,6 +81,7 @@ export interface AdminPaymentMatch {
     waktu_bayar: string | null;
     channel_bayar: string;
     status: string;
+    catatan?: string | null;
   };
   mahasiswa?: {
     id: number;
@@ -78,6 +91,17 @@ export interface AdminPaymentMatch {
   tagihan_asal?: {
     id: number;
     nomor_tagihan: string;
+    catatan_approval?: string | null;
+    source_system?: string | null;
+    details?: Array<{
+      id: number;
+      keterangan?: string | null;
+      terbayar?: number;
+      master_biaya?: {
+        id: number;
+        nama: string;
+      };
+    }>;
   };
   tagihan_tujuan?: {
     id: number;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -106,6 +107,19 @@ interface PembayaranHistoryItem {
   nama_mahasiswa: string;
   program_studi?: string;
   rincian_pembayaran?: string;
+  is_legacy?: boolean;
+  has_detail_rincian?: boolean;
+  catatan_bersih?: string | null;
+  status_pencocokan?: 'pending' | 'approved' | 'rejected' | null;
+  details?: Array<{
+    id: number;
+    nama_biaya: string;
+    keterangan: string;
+    nominal: number;
+    potongan: number;
+    nominal_bersih: number;
+    terbayar: number;
+  }>;
   tagihan_id?: number;
   tagihan?: {
     id?: number;
@@ -115,6 +129,7 @@ interface PembayaranHistoryItem {
     total_tagihan?: number;
     total_bayar?: number;
     status?: string;
+    source_system?: string | null;
     rincian?: string;
   };
   virtual_account?: {
@@ -1099,13 +1114,25 @@ function BayarKasirContent() {
         key: 'tagihan',
         label: 'Tagihan & Uraian',
         render: (row) => (
-          <div className="space-y-0.5 max-w-[200px]">
-            <span className="font-mono text-xs font-semibold text-slate-800 block">
-              {row.tagihan?.nomor_tagihan || (row.tagihan_id ? `TAG-#${row.tagihan_id}` : '-')}
+          <div className="space-y-0.5 max-w-[260px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-semibold text-slate-800">
+                {row.tagihan?.nomor_tagihan || (row.tagihan_id ? `TAG-#${row.tagihan_id}` : '-')}
+              </span>
+              {row.is_legacy && (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                  MIGRASI
+                </span>
+              )}
+            </div>
+            <span className="text-2xs text-slate-600 line-clamp-2 block">
+              {row.rincian_pembayaran || row.catatan_bersih || 'Biaya Pendidikan Mahasiswa'}
             </span>
-            <span className="text-2xs text-slate-500 line-clamp-1">
-              {row.rincian_pembayaran || 'Biaya Pendidikan Mahasiswa'}
-            </span>
+            {row.is_legacy && !row.has_detail_rincian && row.status_pencocokan !== 'approved' && (
+              <span className="inline-block text-[10px] font-bold text-amber-700">
+                {row.status_pencocokan === 'pending' ? 'Menunggu pencocokan' : 'Belum terpetakan ke komponen'}
+              </span>
+            )}
           </div>
         ),
       },
@@ -2053,12 +2080,45 @@ function BayarKasirContent() {
                   {detailItem.tagihan?.nomor_tagihan || (detailItem.tagihan_id ? `TAG-#${detailItem.tagihan_id}` : '-')}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Uraian Tagihan:</span>
-                <span className="text-slate-800 font-medium">
-                  {detailItem.rincian_pembayaran || 'Biaya Pendidikan Mahasiswa'}
+              <div className="flex justify-between gap-4">
+                <span className="text-slate-500 shrink-0">Uraian Tagihan:</span>
+                <span className="text-slate-800 font-medium text-right">
+                  {detailItem.rincian_pembayaran || detailItem.catatan_bersih || 'Biaya Pendidikan Mahasiswa'}
+                  {detailItem.is_legacy && (
+                    <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                      MIGRASI
+                    </span>
+                  )}
                 </span>
               </div>
+              {detailItem.details && detailItem.details.length > 0 && (
+                <div className="pt-2 border-t border-slate-200 space-y-1">
+                  <span className="text-slate-500 block text-2xs font-semibold">Rincian Komponen Dibayar:</span>
+                  <div className="space-y-1 rounded-lg bg-white border border-slate-200 p-2.5">
+                    {detailItem.details.map((d) => (
+                      <div key={d.id} className="flex items-start justify-between gap-3 text-2xs">
+                        <span className="text-slate-800 font-medium">{d.keterangan || d.nama_biaya}</span>
+                        <span className="font-mono font-bold text-emerald-700 shrink-0">
+                          {formatRupiah(d.terbayar > 0 ? d.terbayar : d.nominal_bersih)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {detailItem.is_legacy && !detailItem.has_detail_rincian && (
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5">
+                  <span className="text-2xs text-amber-900 font-medium">
+                    Transaksi migrasi ini belum terpetakan ke komponen tagihan RAG.
+                  </span>
+                  <Link
+                    href="/sikeu/pembayaran-mahasiswa/pencocokan/koreksi"
+                    className="text-2xs font-bold text-indigo-700 hover:underline shrink-0"
+                  >
+                    Cocokkan Alokasi →
+                  </Link>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-slate-500">Kanal Pembayaran:</span>
                 <span className="font-bold text-slate-900">

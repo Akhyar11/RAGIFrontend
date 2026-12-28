@@ -163,32 +163,26 @@ export default function AuditLogDetailPage() {
             </div>
           </div>
 
-          {/* Card 2: Payload Data JSON */}
+          {/* Card 2: Nilai sebelum dan sesudah perubahan */}
           <div className="card">
             <div className="card-header flex items-center justify-between">
               <h3 className="text-base font-bold flex items-center gap-2">
                 <Terminal size={18} />
-                Payload Data (JSON)
+                Perubahan Data (JSON)
               </h3>
             </div>
-            <div className="card-body">
-              <pre className="p-4 bg-slate-900 text-emerald-400 rounded-xl text-xs font-mono overflow-x-auto leading-relaxed max-h-96">
-                {(() => {
-                  try {
-                    return log.payload
-                      ? JSON.stringify(
-                          typeof log.payload === 'string'
-                            ? JSON.parse(log.payload)
-                            : log.payload,
-                          null,
-                          2
-                        )
-                      : '{}';
-                  } catch {
-                    return String(log.payload || '{}');
-                  }
-                })()}
-              </pre>
+            <div className="card-body grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {[
+                { label: 'Nilai Lama', values: log.old_values },
+                { label: 'Nilai Baru', values: log.new_values },
+              ].map((item) => (
+                <div key={item.label} className="min-w-0 space-y-2">
+                  <span className="text-xs font-semibold text-slate-500 block">{item.label}</span>
+                  <pre className="p-4 bg-slate-900 text-emerald-400 rounded-xl text-xs font-mono overflow-auto leading-relaxed max-h-96">
+                    {item.values ? JSON.stringify(item.values, null, 2) : '-'}
+                  </pre>
+                </div>
+              ))}
             </div>
           </div>
         </div>

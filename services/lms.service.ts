@@ -210,9 +210,17 @@ export const lmsService = {
       formData.append(key, String(value));
     });
 
-    const response = await apiClient.put(
+    // PHP tidak mem-parsing body multipart/form-data pada request PUT.
+    // Gunakan POST dengan method spoofing _method=PUT dan header multipart
+    // agar axios tidak menserialisasi FormData sebagai JSON (default instance).
+    formData.append('_method', 'PUT');
+
+    const response = await apiClient.post(
       `/v1/lms/kelas/${kelasId}/pertemuan/${pertemuanId}/jurnal`,
-      formData
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
     );
     return response.data;
   },

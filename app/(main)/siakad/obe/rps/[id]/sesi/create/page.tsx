@@ -6,6 +6,8 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { siakadService } from '@/services/siakad.service';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget } from '@/lib/notification-navigation';
 import { SesiForm } from '../_components/SesiForm';
 import toast from 'react-hot-toast';
 
@@ -13,10 +15,11 @@ export default function CreateSesiPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
+  const tenantConfig = useTenantConfig();
   const fromParam = searchParams.get('from');
   const fromQuery = fromParam ? `?from=${encodeURIComponent(fromParam)}` : '';
   const rpsId = Number(params?.id);
-  const rpsListUrl = fromParam || '/siakad/obe/rps/kelola';
+  const rpsListUrl = (fromParam ? getNotificationTarget(fromParam, tenantConfig) : null) || '/siakad/obe/rps/kelola';
   const editRpsUrl = `/siakad/obe/rps/${rpsId}/edit${fromQuery}`;
 
   const [loading, setLoading] = useState(true);

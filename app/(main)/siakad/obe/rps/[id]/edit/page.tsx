@@ -18,6 +18,8 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { siakadService } from '@/services/siakad.service';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import {
   DOSEN_BISA_EDIT_OPTIONS,
   JENIS_PEMBELAJARAN_OPTIONS,
@@ -68,8 +70,9 @@ export default function EditRpsPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
+  const tenantConfig = useTenantConfig();
   const fromParam = searchParams.get('from');
-  const backUrl = fromParam || '/siakad/obe/rps/kelola';
+  const backUrl = (fromParam ? getNotificationTarget(fromParam, tenantConfig) : null) || '/siakad/obe/rps/kelola';
   const fromQuery = fromParam ? `?from=${encodeURIComponent(fromParam)}` : '';
   const rpsId = Number(params?.id);
 
@@ -791,7 +794,7 @@ export default function EditRpsPage() {
         kaprodi_id: values.kaprodi_id || undefined,
       });
       toast.success('Dokumen RPS berhasil diperbarui');
-      router.push(backUrl);
+      navigateToTarget(backUrl, router);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal memperbarui dokumen RPS');
     } finally {
@@ -836,7 +839,7 @@ export default function EditRpsPage() {
             <Button
               variant="outline"
               icon={<ArrowLeft size={16} />}
-              onClick={() => router.push(backUrl)}
+              onClick={() => navigateToTarget(backUrl, router)}
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             >
               Kembali
@@ -867,7 +870,7 @@ export default function EditRpsPage() {
           <Button
             variant="outline"
             icon={<ArrowLeft size={16} />}
-            onClick={() => router.push(backUrl)}
+            onClick={() => navigateToTarget(backUrl, router)}
             style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
           >
             Kembali
@@ -1062,7 +1065,7 @@ export default function EditRpsPage() {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => router.push(backUrl)}
+                    onClick={() => navigateToTarget(backUrl, router)}
                     disabled={saving}
                   >
                     Batal

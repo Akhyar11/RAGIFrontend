@@ -148,6 +148,35 @@ export async function proxy(request: NextRequest) {
     '';
 
   // Cross-domain module & SSO redirection (berlaku untuk SEMUA domain di luar dev lokal)
+  // Pengaman path lama `/siakad/lms` dan `/siakad/lms/:path*` -> modul standalone LMS
+  if (pathname === '/siakad/lms' || pathname.startsWith('/siakad/lms/')) {
+    const restLmsPath = pathname.slice('/siakad/lms'.length);
+    const lmsPathname = `/lms${restLmsPath}`;
+
+    if (isLocalDevelopment) {
+      const localTarget = new URL(lmsPathname, request.url);
+      localTarget.search = request.nextUrl.search;
+      return NextResponse.redirect(localTarget, 307);
+    }
+
+    const mappedLmsHost = Object.entries(config.domainMap).find(
+      ([, module]) => module.toLowerCase() === 'lms',
+    )?.[0];
+    const targetLmsHost =
+      mappedLmsHost ||
+      (effectiveBaseDomain ? `${envPrefix}lms.${effectiveBaseDomain}` : '');
+
+    if (targetLmsHost) {
+      const targetUrl = new URL(lmsPathname, `https://${targetLmsHost}`);
+      targetUrl.search = request.nextUrl.search;
+      return NextResponse.redirect(targetUrl, 307);
+    }
+
+    const fallbackTarget = new URL(lmsPathname, request.url);
+    fallbackTarget.search = request.nextUrl.search;
+    return NextResponse.redirect(fallbackTarget, 307);
+  }
+
   if (!isLocalDevelopment) {
     const firstSegment = pathname.split('/')[1]?.toLowerCase();
     const restPath = firstSegment ? pathname.slice(firstSegment.length + 1) : '';

@@ -27,6 +27,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { siakadService } from '@/services/siakad.service';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { RpsMkBanner, RpsCplCpmkTabs } from '@/components/siakad/RpsFormShared';
 import toast from 'react-hot-toast';
@@ -36,7 +38,8 @@ export default function DetailRpsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromParam = searchParams.get('from');
-  const backUrl = fromParam || '/siakad/obe/rps/kelola';
+  const tenantConfig = useTenantConfig();
+  const backUrl = (fromParam ? getNotificationTarget(fromParam, tenantConfig) : null) || '/siakad/obe/rps/kelola';
   const fromQuery = fromParam ? `?from=${encodeURIComponent(fromParam)}` : '';
   const editUrl = `/siakad/obe/rps/${params?.id}/edit${fromQuery}`;
   const cetakUrl = `/siakad/obe/rps/${params?.id}/cetak${fromQuery}`;
@@ -410,7 +413,7 @@ export default function DetailRpsPage() {
             <Button
               variant="outline"
               icon={<ArrowLeft size={16} />}
-              onClick={() => router.push(backUrl)}
+              onClick={() => navigateToTarget(backUrl, router)}
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             >
               Kembali
@@ -446,7 +449,7 @@ export default function DetailRpsPage() {
             <Button
               variant="outline"
               icon={<ArrowLeft size={16} />}
-              onClick={() => router.push(backUrl)}
+              onClick={() => navigateToTarget(backUrl, router)}
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             >
               Kembali

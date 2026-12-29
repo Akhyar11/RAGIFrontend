@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { notificationService } from '@/services/notification.service';
 import { formatDateTime, getApiErrorMessage } from '@/lib/utils';
-import { getNotificationTarget } from '@/lib/notification-navigation';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import { useTenantConfig } from '@/components/tenant-config-provider';
 import { SORT_ORDER_OPTIONS } from '@/lib/constants';
 import type { PaginationMeta } from '@/types/api.types';
@@ -133,7 +133,7 @@ function UnifiedInboxContent() {
       }
       const target = getNotificationTarget(row.url, tenantConfig);
       if (open && target) {
-        router.push(target);
+        navigateToTarget(target, router);
       }
     } catch (error: unknown) {
       toast.error(getApiErrorMessage(error, 'Gagal menandai notifikasi.'));

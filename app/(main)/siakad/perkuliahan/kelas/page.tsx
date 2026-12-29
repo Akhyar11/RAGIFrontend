@@ -16,10 +16,14 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { siakadService } from '@/services/siakad.service';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getModuleUrl } from '@/lib/domain';
+import { navigateToTarget } from '@/lib/notification-navigation';
 import toast from 'react-hot-toast';
 
 export default function PerkuliahanKelasPage() {
   const router = useRouter();
+  const tenantConfig = useTenantConfig();
   const { user } = useAuthStore();
   const { hasPermission } = useAuth();
   const canManageKelas = hasPermission('siakad.kelas.manage');
@@ -250,7 +254,7 @@ export default function PerkuliahanKelasPage() {
           variant="outline"
           icon={<BookOpen size={12} />}
           className="text-2xs py-1 px-2.5 h-auto font-bold text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-          onClick={() => router.push(`/siakad/lms/${row.id}`)}
+          onClick={() => navigateToTarget(getModuleUrl('lms', `/${row.id}`, undefined, tenantConfig), router)}
           title="Buka kelas ini di LMS terintegrasi (materi, presensi & tugas)"
         >
           Buka LMS

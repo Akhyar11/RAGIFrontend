@@ -20,6 +20,8 @@ import { siakadService } from '@/services/siakad.service';
 import { arsipService } from '@/services/arsip.service';
 import type { KopSurat } from '@/types/arsip.types';
 import { formatDate } from '@/lib/utils';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import toast from 'react-hot-toast';
 
 export default function CetakRpsPage({
@@ -29,10 +31,11 @@ export default function CetakRpsPage({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tenantConfig = useTenantConfig();
   const fromParam = searchParams.get('from');
   const resolvedParams = use(params);
   const rpsId = Number(resolvedParams.id);
-  const backUrl = fromParam || `/siakad/obe/rps/${rpsId}`;
+  const backUrl = (fromParam ? getNotificationTarget(fromParam, tenantConfig) : null) || `/siakad/obe/rps/${rpsId}`;
 
   const [loading, setLoading] = useState(true);
   const [rps, setRps] = useState<any | null>(null);
@@ -214,7 +217,7 @@ export default function CetakRpsPage({
       <div className="max-w-4xl mx-auto py-12 px-4 text-center space-y-4">
         <h2 className="text-lg font-bold text-slate-800">Dokumen RPS Tidak Ditemukan</h2>
         <p className="text-sm text-slate-500">Data dokumen RPS dengan ID {rpsId} tidak tersedia atau telah dihapus.</p>
-        <Button variant="outline" onClick={() => router.push(backUrl)}>
+        <Button variant="outline" onClick={() => navigateToTarget(backUrl, router)}>
           Kembali
         </Button>
       </div>
@@ -231,7 +234,7 @@ export default function CetakRpsPage({
               variant="outline"
               size="sm"
               icon={<ArrowLeft size={16} />}
-              onClick={() => router.push(backUrl)}
+              onClick={() => navigateToTarget(backUrl, router)}
               style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
             >
               Kembali

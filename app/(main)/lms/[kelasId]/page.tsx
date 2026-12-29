@@ -70,6 +70,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget } from '@/lib/notification-navigation';
 
 const settingSchema = z.object({
   total_pertemuan: z.coerce.number().min(1, 'Total pertemuan minimal 1 sesi').max(32, 'Maksimal 32 pertemuan'),
@@ -129,6 +131,7 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
   const kelasId = Number(resolvedParams.kelasId);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tenantConfig = useTenantConfig();
   const { hasRole, hasPermission, isDosen: isAuthDosen, isSuperAdmin, isAdmin } = useAuth();
   const [overview, setOverview] = useState<LmsKelasOverview | null>(null);
   const viewerContext = overview?.viewer_context;
@@ -838,21 +841,32 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Link
+                  <a
                     href={
-                      overview.rps_status.siakad_rps_path ||
-                      `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`
+                      getNotificationTarget(
+                        overview.rps_status.siakad_rps_path ||
+                          `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`,
+                        tenantConfig
+                      ) || '#'
                     }
                   >
                     <Button size="sm" variant="primary" icon={<BookOpen size={15} />}>
                       {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
                     </Button>
-                  </Link>
-                  <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                  </a>
+                  <a
+                    href={
+                      getNotificationTarget(
+                        overview.rps_status.siakad_rps_list_path ||
+                          `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`,
+                        tenantConfig
+                      ) || '#'
+                    }
+                  >
                     <Button size="sm" variant="outline">
                       Daftar RPS SIAKAD
                     </Button>
-                  </Link>
+                  </a>
                 </div>
               </div>
             </Alert>
@@ -1494,21 +1508,32 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                 Silakan beralih ke halaman RPS di modul SIAKAD dan konfirmasi persetujuan ke Kaprodi sebelum menambah pertemuan manual.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <Link
+                <a
                   href={
-                    overview.rps_status.siakad_rps_path ||
-                    `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`
+                    getNotificationTarget(
+                      overview.rps_status.siakad_rps_path ||
+                        `/siakad/obe/rps/kelola/create?mata_kuliah_id=${overview.kelas.mata_kuliah_id}&from=/lms/${kelasId}`,
+                      tenantConfig
+                    ) || '#'
                   }
                 >
                   <Button type="button" size="sm" variant="primary" icon={<BookOpen size={15} />}>
                     {overview.rps_status.has_rps ? 'Buka RPS Mata Kuliah Ini' : 'Buat RPS Mata Kuliah Ini'}
                   </Button>
-                </Link>
-                <Link href={overview.rps_status.siakad_rps_list_path || `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`}>
+                </a>
+                <a
+                  href={
+                    getNotificationTarget(
+                      overview.rps_status.siakad_rps_list_path ||
+                        `/siakad/dosen/rps?mata_kuliah_id=${overview.kelas.mata_kuliah_id}`,
+                      tenantConfig
+                    ) || '#'
+                  }
+                >
                   <Button type="button" size="sm" variant="outline">
                     Daftar RPS SIAKAD
                   </Button>
-                </Link>
+                </a>
               </div>
             </div>
           </Alert>

@@ -28,6 +28,8 @@ import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { siakadService } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getModuleUrl } from '@/lib/domain';
 import toast from 'react-hot-toast';
 
 // ── Grafik SVG ringan (tanpa dependensi tambahan) ──
@@ -109,6 +111,7 @@ function HBar({ label, value, max = 100, color = 'var(--module-primary)', hint }
 
 export default function SiakadDashboardPage() {
   const { user, isMahasiswa, isDosen, isSuperAdmin, isAdmin, hasPermission } = useAuth();
+  const tenantConfig = useTenantConfig();
   const [loading, setLoading] = useState(true);
 
   const isAdminPortal =
@@ -545,11 +548,11 @@ export default function SiakadDashboardPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <Link href="/lms">
+              <a href={getModuleUrl('lms', '', undefined, tenantConfig)}>
                 <Button size="sm" variant="primary" icon={<BookOpen size={16} />}>
                   Buka LMS Perkuliahan
                 </Button>
-              </Link>
+              </a>
             </div>
           </div>
         </div>
@@ -642,9 +645,9 @@ export default function SiakadDashboardPage() {
               <h3 className="text-sm font-bold text-slate-900">Kelas yang Diampu Semester Ini</h3>
               <p className="text-2xs text-slate-500">Daftar mata kuliah yang ditugaskan kepada Anda pada periode aktif.</p>
             </div>
-            <Link href="/lms" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <a href={getModuleUrl('lms', '', undefined, tenantConfig)} className="text-xs font-semibold text-indigo-600 hover:underline">
               Kelola di LMS →
-            </Link>
+            </a>
           </div>
 
           <DataTable
@@ -690,9 +693,9 @@ export default function SiakadDashboardPage() {
                 label: 'AKSI',
                 align: 'right' as const,
                 render: (k: any) => (
-                  <Link href={`/lms/${k.id}`}>
+                  <a href={getModuleUrl('lms', `/${k.id}`, undefined, tenantConfig)}>
                     <Button size="sm" variant="outline">Buka LMS</Button>
-                  </Link>
+                  </a>
                 ),
               },
             ] satisfies ColumnDef<any>[]}

@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import { NOTIFICATION_CHANGED_EVENT } from '@/types/notification.types';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Drawer';
@@ -94,6 +97,8 @@ const PRIORITAS_LABEL: Record<LmsNotifikasiPrioritas, string> = {
  * sendiri. Halaman ini tidak memakai permission modul; cukup token sesi.
  */
 export default function LmsNotifikasiPage() {
+  const router = useRouter();
+  const tenantConfig = useTenantConfig();
   const [rows, setRows] = useState<LmsNotifikasiItem[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>(EMPTY_META);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -221,8 +226,9 @@ export default function LmsNotifikasiPage() {
   };
 
   const handleOpen = (row: LmsNotifikasiItem): void => {
-    if (row.rute) {
-      window.location.href = row.rute;
+    const target = getNotificationTarget(row.rute, tenantConfig);
+    if (target) {
+      navigateToTarget(target, router);
     }
   };
 

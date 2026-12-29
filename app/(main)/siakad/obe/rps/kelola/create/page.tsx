@@ -14,6 +14,8 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Card, CardBody } from '@/components/ui/Card';
 import { ArrowLeft, FileText, Layers, BookOpen, Users } from 'lucide-react';
 import { siakadService } from '@/services/siakad.service';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import {
   DOSEN_BISA_EDIT_OPTIONS,
   JENIS_PEMBELAJARAN_OPTIONS,
@@ -42,10 +44,11 @@ type FormValues = z.infer<typeof rpsCreateSchema>;
 export default function CreateRpsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tenantConfig = useTenantConfig();
   const paramMkId = searchParams.get('mata_kuliah_id');
   const paramTahunAjaran = searchParams.get('tahun_ajaran') || '';
   const fromParam = searchParams.get('from');
-  const backUrl = fromParam || '/siakad/obe/rps/kelola';
+  const backUrl = (fromParam ? getNotificationTarget(fromParam, tenantConfig) : null) || '/siakad/obe/rps/kelola';
 
   const [saving, setSaving] = useState(false);
   const [selectedMk, setSelectedMk] = useState<any | null>(null);
@@ -218,7 +221,7 @@ export default function CreateRpsPage() {
         kaprodi_id: values.kaprodi_id || undefined,
       });
       toast.success('Dokumen RPS baru berhasil dibuat');
-      router.push(backUrl);
+      navigateToTarget(backUrl, router);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Gagal menyimpan dokumen RPS');
     } finally {
@@ -241,7 +244,7 @@ export default function CreateRpsPage() {
           <Button
             variant="outline"
             icon={<ArrowLeft size={16} />}
-            onClick={() => router.push(backUrl)}
+            onClick={() => navigateToTarget(backUrl, router)}
             style={{ borderColor: 'var(--module-primary)', color: 'var(--module-primary)' }}
           >
             Kembali
@@ -466,7 +469,7 @@ export default function CreateRpsPage() {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => router.push(backUrl)}
+                    onClick={() => navigateToTarget(backUrl, router)}
                     disabled={saving}
                   >
                     Batal

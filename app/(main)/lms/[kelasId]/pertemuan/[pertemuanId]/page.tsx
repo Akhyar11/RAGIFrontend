@@ -377,6 +377,8 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
   // Jurnal presensi + berkas bukti privat (dikirim lewat endpoint jurnal).
   const [jurnalData, setJurnalData] = useState<LmsJurnalResponse | null>(null);
   const [buktiFile, setBuktiFile] = useState<File | null>(null);
+  const [hapusJurnalConfirm, setHapusJurnalConfirm] = useState<boolean>(false);
+  const [isDeletingJurnal, setIsDeletingJurnal] = useState<boolean>(false);
 
   // Fetch Detail Sesi Pertemuan (beserta master referensi LMS untuk semua peran)
   const fetchDetail = useCallback(async () => {
@@ -805,6 +807,36 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
       toast.error(err.message || 'Gagal menyimpan isian pertemuan');
     }
   };
+
+  // Kosongkan isian jurnal tanpa menghapus jadwal pertemuan atau data presensi/materi.
+  const handleDeleteJurnal = async () => {
+    setIsDeletingJurnal(true);
+    try {
+      const res = await lmsService.deleteJurnal(kelasId, pertemuanId);
+      if (res.status === 'success') {
+        toast.success(res.message || 'Jurnal pertemuan berhasil dihapus');
+        setHapusJurnalConfirm(false);
+        setIsEditingIsian(false);
+        setBuktiFile(null);
+        fetchDetail();
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err.message || 'Gagal menghapus jurnal pertemuan');
+    } finally {
+      setIsDeletingJurnal(false);
+    }
+  };
+
+  const hasJurnalContent = Boolean(
+    detail?.pertemuan.materi ||
+      detail?.pertemuan.catatan_pertemuan ||
+      jurnalData?.jurnal.jenis_kegiatan ||
+      detail?.pertemuan.jenis_kegiatan ||
+      jurnalData?.jurnal.ruangan_id ||
+      detail?.pertemuan.ruangan_id ||
+      jurnalData?.jurnal.bukti_pembelajaran_url ||
+      detail?.pertemuan.bukti_pembelajaran_path
+  );
 
   // Submit Materi Baru
   const onSaveMateri = async (values: MateriFormValues) => {
@@ -1675,9 +1707,21 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
                 </p>
               </div>
               {canManageJurnal && !isEditingIsian && (
-                <Button size="sm" variant="outline" icon={<Pencil size={16} />} onClick={() => setIsEditingIsian(true)}>
-                  Ubah Isian
-                </Button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button size="sm" variant="outline" icon={<Pencil size={16} />} onClick={() => setIsEditingIsian(true)}>
+                    Ubah Isian
+                  </Button>
+                  {hasJurnalContent && (
+                    <Button
+                      size="sm"
+                      variant="outline-danger"
+                      icon={<Trash2 size={16} />}
+                      onClick={() => setHapusJurnalConfirm(true)}
+                    >
+                      Hapus Jurnal
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -3209,6 +3253,23 @@ export default function LmsPertemuanDetailPage({ params }: PageProps) {
           </span>
         }
         confirmText="Tutup Sesi"
+        cancelText="Batal"
+        variant="danger"
+      />
+
+      {/* Modal Konfirmasi Hapus Jurnal Pertemuan */}
+      <ConfirmDialog
+        isOpen={hapusJurnalConfirm}
+        onClose={() => !isDeletingJurnal && setHapusJurnalConfirm(false)}
+        onConfirm={handleDeleteJurnal}
+        isLoading={isDeletingJurnal}
+        title="Hapus Jurnal Pertemuan"
+        message={
+          <span>
+            Isian jurnal pertemuan ke-{detail?.pertemuan.pertemuan_ke || ''} (judul materi, catatan, jenis kegiatan, ruangan, dan berkas bukti pembelajaran) akan dikosongkan. Jadwal pertemuan, rekap presensi, materi unduhan, tugas, dan kuis tetap tersimpan.
+          </span>
+        }
+        confirmText="Hapus Jurnal"
         cancelText="Batal"
         variant="danger"
       />

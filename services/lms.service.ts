@@ -226,6 +226,15 @@ export const lmsService = {
   },
 
   /**
+   * Kosongkan isian jurnal (materi, catatan, jenis kegiatan, ruangan, bukti
+   * privat) tanpa menghapus jadwal pertemuan atau data presensi/materi/tugas.
+   */
+  deleteJurnal: async (kelasId: number, pertemuanId: number): Promise<ApiResponse<null>> => {
+    const response = await apiClient.delete(`/v1/lms/kelas/${kelasId}/pertemuan/${pertemuanId}/jurnal`);
+    return response.data;
+  },
+
+  /**
    * Rekap pengaturan LMS per kelas (endpoint agregat module-level untuk
    * halaman `/lms/pengaturan`).
    */

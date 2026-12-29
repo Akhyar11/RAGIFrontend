@@ -9,7 +9,7 @@ import { notificationService } from '@/services/notification.service';
 import { NOTIFICATION_CHANGED_EVENT, type NotificationPreviewItem, type NotificationSource } from '@/types/notification.types';
 import toast from 'react-hot-toast';
 import { formatRelativeTime } from '@/lib/utils';
-import { getNotificationTarget } from '@/lib/notification-navigation';
+import { getNotificationTarget, navigateToTarget } from '@/lib/notification-navigation';
 import { useTenantConfig } from '@/components/tenant-config-provider';
 
 /**
@@ -153,7 +153,7 @@ export default function NotifikasiBell() {
       }
 
       const target = getNotificationTarget(item.url, tenantConfig);
-      if (target) router.push(target);
+      if (target) navigateToTarget(target, router);
     },
     [router, tenantConfig]
   );

@@ -21,10 +21,14 @@ import { siakadService } from '@/services/siakad.service';
 import { HARI_OPTIONS, SORT_ORDER_OPTIONS } from '@/lib/constants';
 import { ABSENSI_SORT_BY_OPTIONS } from '@/types/lms.types';
 import { useAuthStore } from '@/store/authStore';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getModuleUrl } from '@/lib/domain';
+import { navigateToTarget } from '@/lib/notification-navigation';
 import toast from 'react-hot-toast';
 
 export default function PresensiPerkuliahanPage() {
   const router = useRouter();
+  const tenantConfig = useTenantConfig();
   const { user } = useAuthStore();
   const userRoles = user?.roles?.map((r: any) => (typeof r === 'string' ? r : r.slug)) || [];
   const isMahasiswa = userRoles.includes('mahasiswa');
@@ -244,7 +248,7 @@ export default function PresensiPerkuliahanPage() {
                 size="sm"
                 icon={<BookOpen size={14} />}
                 className="text-2xs font-bold"
-                onClick={() => router.push(`/siakad/lms/${row.id}`)}
+                onClick={() => navigateToTarget(getModuleUrl('lms', `/${row.id}`, undefined, tenantConfig), router)}
               >
                 Buka LMS
               </Button>

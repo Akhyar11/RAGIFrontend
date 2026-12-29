@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -19,6 +18,8 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { siakadService } from '@/services/siakad.service';
 import { useAuth } from '@/hooks/useAuth';
+import { useTenantConfig } from '@/components/tenant-config-provider';
+import { getModuleUrl } from '@/lib/domain';
 import { SORT_ORDER_OPTIONS } from '@/lib/constants';
 import { getApiErrorMessage } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api.types';
@@ -79,6 +80,7 @@ type KelasGabunganFormValues = z.infer<typeof kelasGabunganSchema>;
 
 export default function KelasGabunganPage() {
   const { hasPermission } = useAuth();
+  const tenantConfig = useTenantConfig();
   const canManage = hasPermission('siakad.kelas.manage');
 
   const [rows, setRows] = useState<KelasGabunganRow[]>([]);
@@ -334,9 +336,9 @@ export default function KelasGabunganPage() {
       render: (row) => (
         <div className="flex flex-wrap gap-1.5">
           {(row.items || []).map((item) => (
-            <Link
+            <a
               key={item.id}
-              href={`/lms/${item.kelas_id}`}
+              href={getModuleUrl('lms', `/${item.kelas_id}`, undefined, tenantConfig)}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-2xs text-slate-700 hover:bg-slate-100"
             >
               <span className="font-semibold">{item.kelas?.kode_kelas || `#${item.kelas_id}`}</span>
@@ -345,7 +347,7 @@ export default function KelasGabunganPage() {
               )}
               {item.is_primary && <Badge variant="blue">Utama</Badge>}
               <ExternalLink size={11} className="text-slate-400" />
-            </Link>
+            </a>
           ))}
         </div>
       ),

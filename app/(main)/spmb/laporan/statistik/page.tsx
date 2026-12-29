@@ -5,18 +5,17 @@ import { BarChart3, Download, Users, CreditCard, FileCheck, GraduationCap, Refre
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { ChartCard, DonutChart, FunnelChart, HeatmapWaktuChart, KodeDiskonChart, PeminatProdiChart, RankingChart, TrenPendaftaranChart, persen } from '@/components/spmb/StatistikCharts';
 import { spmbService } from '@/services/spmb.service';
+import type { ItemSebaran, StatistikSpmb } from '@/types/spmb-statistik.types';
 
-type Statistik = {
-  per_status: { status: string; total: number }[];
-  lulus_per_prodi: { nama_prodi?: string; total_lulus: number }[];
-  per_gelombang: { nama_gelombang: string; total: number }[];
-  funnel_data: { label: string; value: number }[];
-};
+const teks = (nilai: string | null) =>
+  nilai ? nilai.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : 'Tidak diisi';
+const JENIS_KELAMIN: Record<string, string> = { L: 'Laki-laki', P: 'Perempuan' };
+const deret = (data: ItemSebaran[] = [], label = teks) => data.map((d) => ({ label: label(d.label), value: d.total }));
 
 export default function LaporanSpmbPage() {
-  const [data, setData] = useState<Statistik | null>(null);
+  const [data, setData] = useState<StatistikSpmb | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
@@ -25,14 +24,17 @@ export default function LaporanSpmbPage() {
       setLoading(true);
       const response = await spmbService.getLaporanStatistik();
       setData(response.data);
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Gagal memuat statistik SPMB');
+    } catch (error) {
+      const pesan = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(pesan || 'Gagal memuat statistik SPMB');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // Pemuatan awal; setState terjadi di dalam fetchData.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
   }, []);
 
@@ -83,57 +85,58 @@ export default function LaporanSpmbPage() {
                     <span className="text-xs font-semibold text-slate-500">{item.label}</span>
                     <Icon size={18} className="text-primary-600" />
                   </div>
-                  <div className="text-2xl font-bold text-slate-900 mt-3">{item.value}</div>
+                  <div className="text-2xl font-bold text-slate-900 mt-3">{item.value.toLocaleString('id-ID')}</div>
+                  <div className="text-2xs text-slate-500">{persen(item.value, data?.funnel_data[0]?.value ?? 0)} dari total</div>
                 </div>
               );
             })}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="card overflow-hidden">
-              <div className="card-header border-b border-slate-100 flex items-center gap-2">
-                <BarChart3 size={18} className="text-primary-600" />
-                <h2 className="font-bold text-slate-900">Pendaftar per Status</h2>
-              </div>
-              <div className="p-4 space-y-3">
-                {(data?.per_status || []).map((item) => (
-                  <div key={item.status} className="flex items-center justify-between gap-3">
-                    <Badge variant="secondary">{item.status}</Badge>
-                    <span className="font-bold text-slate-800">{item.total}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+          <ChartCard title="Tren Pendaftaran" subtitle="Arahkan kursor ke grafik untuk rincian per tanggal">
+            <TrenPendaftaranChart data={data?.tren_harian || []} />
+          </ChartCard>
 
-            <section className="card overflow-hidden">
-              <div className="card-header border-b border-slate-100 flex items-center gap-2">
-                <GraduationCap size={18} className="text-primary-600" />
-                <h2 className="font-bold text-slate-900">Lulus per Program Studi</h2>
-              </div>
-              <div className="p-4 space-y-3">
-                {(data?.lulus_per_prodi || []).map((item) => (
-                  <div key={item.nama_prodi || 'unknown'} className="flex items-center justify-between gap-3">
-                    <span className="text-sm text-slate-600">{item.nama_prodi || 'Prodi tidak tersedia'}</span>
-                    <span className="font-bold text-slate-800">{item.total_lulus}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+          <ChartCard title="Funnel Konversi" subtitle="Perbandingan tiap tahap terhadap total dan tahap sebelumnya">
+            <FunnelChart data={data?.funnel_data || []} />
+          </ChartCard>
 
-            <section className="card overflow-hidden lg:col-span-2">
-              <div className="card-header border-b border-slate-100 flex items-center gap-2">
-                <Users size={18} className="text-primary-600" />
-                <h2 className="font-bold text-slate-900">Pendaftar per Gelombang</h2>
-              </div>
-              <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                {(data?.per_gelombang || []).map((item) => (
-                  <div key={item.nama_gelombang} className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                    <span className="text-sm text-slate-600">{item.nama_gelombang}</span>
-                    <span className="font-bold text-slate-800">{item.total}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+          <ChartCard title="Peminat per Program Studi" subtitle="Pilihan 1, pilihan 2, dan jumlah lulus">
+            <PeminatProdiChart data={data?.peminat_prodi || []} lulus={data?.lulus_per_prodi || []} />
+          </ChartCard>
+
+          <ChartCard title="Pemakaian Kode Diskon" subtitle="Jumlah pemakai, status pembayaran, kuota, dan nilai potongan">
+            <KodeDiskonChart data={data?.per_kode_diskon || []} totalPendaftar={data?.funnel_data[0]?.value ?? 0} />
+          </ChartCard>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <ChartCard title="Status Pendaftaran">
+              <DonutChart data={(data?.per_status || []).map((d) => ({ label: teks(d.status), value: Number(d.total) }))} />
+            </ChartCard>
+            <ChartCard title="Status Pembayaran">
+              <DonutChart data={deret(data?.per_pembayaran)} />
+            </ChartCard>
+            <ChartCard title="Jenis Kelamin">
+              <DonutChart data={deret(data?.per_jenis_kelamin, (v) => (v ? JENIS_KELAMIN[v] ?? v : 'Tidak diisi'))} />
+            </ChartCard>
+          </div>
+
+          <ChartCard title="Waktu Pendaftaran" subtitle="Sebaran menurut hari dan jam">
+            <HeatmapWaktuChart data={data?.waktu_daftar || []} />
+          </ChartCard>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <ChartCard title="Sumber Informasi">
+              <RankingChart data={deret(data?.per_sumber_info)} />
+            </ChartCard>
+            <ChartCard title="Asal Sekolah Teratas">
+              <RankingChart data={deret(data?.per_asal_sekolah, (v) => v || 'Tidak diisi')} />
+            </ChartCard>
+            <ChartCard title="Pendaftar per Gelombang">
+              <RankingChart data={(data?.per_gelombang || []).map((d) => ({ label: d.nama_gelombang, value: Number(d.total) }))} />
+            </ChartCard>
+            <ChartCard title="Pendaftar per Jalur">
+              <RankingChart data={deret(data?.per_jalur, (v) => v || 'Tidak diisi')} />
+            </ChartCard>
           </div>
         </>
       )}

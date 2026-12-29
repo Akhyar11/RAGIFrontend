@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -62,6 +63,7 @@ import {
   Filter,
   RotateCcw,
   Pencil,
+  Trash2,
   Plus,
   Download,
   Users,
@@ -170,6 +172,8 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
   const [editJudul, setEditJudul] = useState<string>('');
   const [editMateri, setEditMateri] = useState<string>('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [targetHapus, setTargetHapus] = useState<LmsPertemuanItem | null>(null);
+  const [isDeletingPertemuan, setIsDeletingPertemuan] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showTambah, setShowTambah] = useState(false);
   const [metodeAbsensiOptions, setMetodeAbsensiOptions] = useState<Array<{ value: string; label: string }>>([]);
@@ -419,6 +423,22 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
       toast.error(err.message || 'Gagal menyimpan pertemuan');
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleDeletePertemuan = async () => {
+    if (!targetHapus) return;
+    setIsDeletingPertemuan(true);
+    try {
+      await lmsService.destroyPertemuan(targetHapus.id);
+      toast.success(`Pertemuan ke-${targetHapus.pertemuan_ke} berhasil dihapus`);
+      setTargetHapus(null);
+      fetchOverview();
+    } catch (err: any) {
+      const pesan = err?.response?.data?.message || err?.message || 'Gagal menghapus pertemuan';
+      toast.error(pesan);
+    } finally {
+      setIsDeletingPertemuan(false);
     }
   };
 
@@ -942,9 +962,19 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
                 ) : (
                   <>
                     {canManage && (
-                      <Button size="sm" variant="outline" icon={<Pencil size={16} />} onClick={() => startEdit(p)}>
-                        Ubah
-                      </Button>
+                      <>
+                        <Button size="sm" variant="outline" icon={<Pencil size={16} />} onClick={() => startEdit(p)}>
+                          Ubah
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline-danger"
+                          icon={<Trash2 size={16} />}
+                          onClick={() => setTargetHapus(p)}
+                        >
+                          Hapus
+                        </Button>
+                      </>
                     )}
                     <Button
                       size="sm"
@@ -1533,6 +1563,23 @@ export default function LmsKelasDetailPage({ params }: PageProps) {
         onClose={() => setShowExport(false)}
         scope={{ kelasId }}
         jenis={exportJenis}
+      />
+
+      {/* Konfirmasi Hapus Pertemuan */}
+      <ConfirmDialog
+        isOpen={Boolean(targetHapus)}
+        onClose={() => setTargetHapus(null)}
+        onConfirm={handleDeletePertemuan}
+        isLoading={isDeletingPertemuan}
+        title="Hapus Pertemuan"
+        message={
+          targetHapus
+            ? `Hapus pertemuan ke-${targetHapus.pertemuan_ke}${targetHapus.materi ? ` (${targetHapus.materi})` : ''}? Pertemuan yang sudah memiliki materi, tugas, quiz, pengajuan izin, atau rekap absensi tidak dapat dihapus.`
+            : ''
+        }
+        confirmText="Hapus"
+        cancelText="Batal"
+        variant="danger"
       />
     </div>
   );

@@ -28,6 +28,8 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -98,6 +100,8 @@ export function PotonganKhususTab({ setHeaderAction }: PotonganKhususTabProps = 
     namaPotongan: '',
   });
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   // Student Autocomplete Search State
   const [studentSearch, setStudentSearch] = useState('');
@@ -141,6 +145,7 @@ export function PotonganKhususTab({ setHeaderAction }: PotonganKhususTabProps = 
       setLoading(true);
       const res = await sikeuService.getPotonganMahasiswaList();
       setData(Array.isArray(res.data) ? res.data : []);
+      setSelectedIds([]);
     } catch {
       setData([]);
       toast.error('Gagal memuat data setting potongan khusus mahasiswa');
@@ -366,7 +371,57 @@ export function PotonganKhususTab({ setHeaderAction }: PotonganKhususTabProps = 
     return { totalMahasiswa, totalAktif, totalData: data.length };
   }, [data]);
 
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeleteLoading(true);
+    try {
+      const res = await sikeuService.batchDeletePotonganMahasiswa(selectedIds);
+      toast.success(res?.message || `${selectedIds.length} setting potongan khusus berhasil dihapus`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal menghapus potongan khusus terpilih');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(filteredData.length > 0 && selectedIds.length === filteredData.length ? [] : filteredData.map((row) => row.id));
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
   const columns: ColumnDef<PotonganMahasiswa>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={filteredData.length > 0 && selectedIds.length === filteredData.length}
+            disabled={filteredData.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua potongan khusus"
+          />
+        </div>
+      ),
+      render: (row: PotonganMahasiswa) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={selectedIds.includes(row.id)}
+            onChange={() => handleToggleSelect(row.id)}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+            aria-label={`Pilih potongan ${row.nama_potongan}`}
+          />
+        </div>
+      ),
+    },
     {
       label: 'NAMA POTONGAN',
       key: 'nama_potongan',
@@ -540,6 +595,13 @@ export function PotonganKhususTab({ setHeaderAction }: PotonganKhususTabProps = 
           </button>
         </div>
       )}
+
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="potongan khusus"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
 
       {/* Data Table */}
       <DataTable
@@ -873,6 +935,18 @@ export function PotonganKhususTab({ setHeaderAction }: PotonganKhususTabProps = 
         title="Hapus Pengaturan Potongan Khusus"
         message={`Apakah Anda yakin ingin menghapus potongan "${deleteModal.namaPotongan}" untuk mahasiswa "${deleteModal.namaMahasiswa}"? Tindakan ini tidak dapat dibatalkan.`}
         confirmText="Ya, Hapus"
+        cancelText="Batal"
+        variant="danger"
+        isLoading={deleteLoading}
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleteLoading && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        title="Hapus Potongan Khusus Terpilih"
+        message={`${selectedIds.length} pengaturan potongan khusus terpilih akan dihapus permanen. Lanjutkan?`}
+        confirmText="Ya, Hapus Semua"
         cancelText="Batal"
         variant="danger"
         isLoading={deleteLoading}

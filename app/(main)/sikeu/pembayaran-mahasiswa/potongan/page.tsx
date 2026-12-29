@@ -26,6 +26,8 @@ import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 
@@ -101,6 +103,8 @@ export default function PembayaranMahasiswaPotonganPage() {
     title: '',
   });
   const [deleting, setDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   // Fetch Data Potongan
   const fetchData = useCallback(async () => {
@@ -117,6 +121,7 @@ export default function PembayaranMahasiswaPotonganPage() {
       });
 
       setData(Array.isArray(res.data) ? res.data : []);
+      setSelectedIds([]);
       if (res.meta) {
         setMeta(res.meta);
       }
@@ -190,8 +195,58 @@ export default function PembayaranMahasiswaPotonganPage() {
     }
   };
 
+  const handleToggleSelectAll = () => {
+    setSelectedIds(data.length > 0 && selectedIds.length === data.length ? [] : data.map((row) => row.id));
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeleting(true);
+    try {
+      const res = await sikeuService.batchDeletePembayaranMahasiswaPotongan(selectedIds);
+      toast.success(res.message || `${selectedIds.length} potongan berhasil dibatalkan`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal menghapus potongan terpilih');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Kolom DataTable
   const columns: ColumnDef<PotonganItem>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={data.length > 0 && selectedIds.length === data.length}
+            disabled={data.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua potongan"
+          />
+        </div>
+      ),
+      render: (row) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={selectedIds.includes(row.id)}
+            onChange={() => handleToggleSelect(row.id)}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+            aria-label={`Pilih potongan ${row.nama_potongan}`}
+          />
+        </div>
+      ),
+    },
     {
       key: 'mahasiswa',
       label: 'Mahasiswa / Calon Mhs',
@@ -399,6 +454,14 @@ export default function PembayaranMahasiswaPotonganPage() {
         </div>
       </div>
 
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="potongan"
+        actionLabel={`Batalkan ${selectedIds.length} Potongan`}
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
+
       {/* Mandatory DataTable dengan Server-Side Pagination */}
       <DataTable
         columns={columns}
@@ -502,6 +565,18 @@ export default function PembayaranMahasiswaPotonganPage() {
         title="Hapus / Batalkan Potongan Mahasiswa"
         message={`Apakah Anda yakin ingin menghapus potongan "${deleteConfirm.title}"? Saldo potongan pada tagihan yang bersangkutan akan dikembalikan ke saldo semula.`}
         confirmText="Ya, Batalkan Potongan"
+        cancelText="Tutup"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleting && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        isLoading={deleting}
+        title="Hapus / Batalkan Potongan Terpilih"
+        message={`${selectedIds.length} potongan mahasiswa terpilih akan dibatalkan dan saldo tagihan terkait akan dikembalikan otomatis.`}
+        confirmText="Ya, Batalkan Semua"
         cancelText="Tutup"
         variant="danger"
       />

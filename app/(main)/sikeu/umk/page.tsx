@@ -18,6 +18,8 @@ import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { formatRupiah, formatDate, getApiErrorMessage } from '@/lib/utils';
@@ -65,6 +67,8 @@ export default function UmkPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<UangMukaKerja | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   const canPengajuan = hasPermission('sikeu.kaskecil.pengajuan');
   const canApprove = hasPermission('sikeu.kaskecil.approve');
@@ -84,6 +88,7 @@ export default function UmkPage() {
       setData(Array.isArray(res.data) ? res.data : []);
       setMeta(res.meta);
       setPage(p);
+      setSelectedIds([]);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Gagal memuat data UMK.'));
     } finally {
@@ -169,7 +174,64 @@ export default function UmkPage() {
     }
   };
 
+  const selectableIds = data.filter((row) => canApprove && row.status === 'aktif').map((row) => row.id);
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(selectedIds.length === selectableIds.length && selectableIds.length > 0 ? [] : selectableIds);
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeleting(true);
+    try {
+      const res = await sikeuService.batchDeleteUmk(selectedIds);
+      toast.success(res.message || `${selectedIds.length} UMK berhasil dihapus.`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData(page);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Gagal menghapus UMK terpilih.'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const columns: ColumnDef<UangMukaKerja>[] = [
+    ...(canApprove
+      ? [
+          {
+            key: 'select',
+            label: '',
+            align: 'center' as const,
+            headerRender: () => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  onChange={handleToggleSelectAll}
+                  checked={selectableIds.length > 0 && selectedIds.length === selectableIds.length}
+                  disabled={selectableIds.length === 0}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+                  aria-label="Pilih semua UMK aktif"
+                />
+              </div>
+            ),
+            render: (row: UangMukaKerja) => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  checked={selectedIds.includes(row.id)}
+                  disabled={row.status !== 'aktif'}
+                  onChange={() => handleToggleSelect(row.id)}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+                  aria-label={`Pilih UMK ${row.nama_penerima}`}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'nama_penerima',
       label: 'PENERIMA',
@@ -250,6 +312,13 @@ export default function UmkPage() {
             )}
           </div>
         }
+      />
+
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="UMK"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
       />
 
       <DataTable
@@ -337,6 +406,18 @@ export default function UmkPage() {
         confirmText="Hapus"
         isLoading={deleting}
         onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleting && setShowBatchDelete(false)}
+        title="Hapus UMK Terpilih?"
+        message={`${selectedIds.length} data UMK aktif terpilih akan dihapus permanen. Lanjutkan?`}
+        confirmText="Ya, Hapus Semua"
+        cancelText="Batal"
+        variant="danger"
+        isLoading={deleting}
+        onConfirm={handleBatchDelete}
       />
 
       {!canPengajuan && (

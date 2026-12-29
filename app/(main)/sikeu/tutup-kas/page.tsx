@@ -16,6 +16,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { formatRupiah, formatDate, getApiErrorMessage } from '@/lib/utils';
@@ -55,6 +57,8 @@ export default function TutupKasPage() {
 
   const [unlockTarget, setUnlockTarget] = useState<TutupKasUnit | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchUnlock, setShowBatchUnlock] = useState(false);
 
   const canManage = hasPermission('sikeu.kas.manage');
 
@@ -87,6 +91,7 @@ export default function TutupKasPage() {
       setData(Array.isArray(res.data) ? res.data : []);
       setMeta(res.meta);
       setPage(p);
+      setSelectedIds([]);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Gagal memuat data tutup kas.'));
     } finally {
@@ -168,7 +173,63 @@ export default function TutupKasPage() {
     }
   };
 
+  const selectableIds = canManage ? data.map((row) => row.id) : [];
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(selectedIds.length === selectableIds.length && selectableIds.length > 0 ? [] : selectableIds);
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchUnlock = async () => {
+    if (selectedIds.length === 0) return;
+    setUnlocking(true);
+    try {
+      const res = await sikeuService.batchDeleteTutupKas(selectedIds);
+      toast.success(res.message || `${selectedIds.length} kunci tutup kas berhasil dibuka.`);
+      setShowBatchUnlock(false);
+      setSelectedIds([]);
+      fetchData(page);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Gagal membuka kunci tutup kas terpilih.'));
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
   const columns: ColumnDef<TutupKasUnit>[] = [
+    ...(canManage
+      ? [
+          {
+            key: 'select',
+            label: '',
+            align: 'center' as const,
+            headerRender: () => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  onChange={handleToggleSelectAll}
+                  checked={selectableIds.length > 0 && selectedIds.length === selectableIds.length}
+                  disabled={selectableIds.length === 0}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+                  aria-label="Pilih semua kunci tutup kas"
+                />
+              </div>
+            ),
+            render: (row: TutupKasUnit) => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  checked={selectedIds.includes(row.id)}
+                  onChange={() => handleToggleSelect(row.id)}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+                  aria-label={`Pilih tutup kas ${row.unit_kas?.nama_kas || row.unit_kas_id}`}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'unit_kas',
       label: 'UNIT KAS',
@@ -218,6 +279,14 @@ export default function TutupKasPage() {
             )}
           </div>
         }
+      />
+
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="kunci tutup kas"
+        actionLabel={`Buka ${selectedIds.length} Kunci`}
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchUnlock(true)}
       />
 
       <DataTable
@@ -312,6 +381,18 @@ export default function TutupKasPage() {
         variant="warning"
         isLoading={unlocking}
         onConfirm={handleUnlock}
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchUnlock}
+        onClose={() => !unlocking && setShowBatchUnlock(false)}
+        title="Buka Kunci Tutup Kas Terpilih?"
+        message={`${selectedIds.length} kunci tutup kas terpilih akan dibuka kembali. Lanjutkan?`}
+        confirmText="Ya, Buka Semua"
+        cancelText="Batal"
+        variant="warning"
+        isLoading={unlocking}
+        onConfirm={handleBatchUnlock}
       />
     </div>
   );

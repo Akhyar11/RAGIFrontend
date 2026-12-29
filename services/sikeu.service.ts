@@ -150,6 +150,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteDispensasi: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/dispensasi/batch-delete', { ids });
+    return data;
+  },
+
   validateDispensasiPublic: async (signatureHash: string) => {
     const { data } = await apiClient.get<ApiResponse<any>>(`/v1/sikeu/dispensasi/validasi/${encodeURIComponent(signatureHash)}`);
     return data;
@@ -277,6 +282,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteJurnal: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/akuntansi/jurnal/batch-delete', { ids });
+    return data;
+  },
+
   getPengaturanJurnal: async () => {
     const { data } = await apiClient.get<ApiResponse<Record<string, { default: string; nilai: string }>>>('/v1/sikeu/pengaturan-jurnal');
     return data;
@@ -394,6 +404,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteTarif: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/master/tarif-ukt/batch-delete', { ids });
+    return data;
+  },
+
   // Master Jalur Kelas
   getJalurKelasList: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/master/jalur-kelas');
@@ -438,6 +453,11 @@ export const sikeuService = {
 
   deleteJenisBiaya: async (id: number) => {
     const { data } = await apiClient.delete<ApiResponse<any>>(`/v1/sikeu/master/master-biaya/${id}`);
+    return data;
+  },
+
+  batchDeleteJenisBiaya: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/master/master-biaya/batch-delete', { ids });
     return data;
   },
 
@@ -527,6 +547,11 @@ export const sikeuService = {
 
   deletePotonganMahasiswa: async (id: number) => {
     const { data } = await apiClient.delete<ApiResponse<any>>(`/v1/sikeu/master/potongan-mahasiswa/${id}`);
+    return data;
+  },
+
+  batchDeletePotonganMahasiswa: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/master/potongan-mahasiswa/batch-delete', { ids });
     return data;
   },
 
@@ -965,6 +990,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteUnitKas: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/master/unit-kas/batch-delete', { ids });
+    return data;
+  },
+
   // Pengajuan Pencairan Kas
   getPengajuanKasList: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/pengajuan-kas');
@@ -1154,6 +1184,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteSettingTarif: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/master/setting-tarif/batch-delete', { ids });
+    return data;
+  },
+
   // Program Studi Reference for SIKEU
   getProgramStudiList: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/master/program-studi');
@@ -1194,6 +1229,14 @@ export const sikeuService = {
 
   deletePembayaranLoket: async (id: number, payload: { alasan: string; auditor_catatan?: string }) => {
     const { data } = await apiClient.delete<ApiResponse<any>>(`/v1/sikeu/pembayaran/loket/${id}`, { data: payload });
+    return data;
+  },
+
+  batchDeletePembayaranLoket: async (payload: { ids: number[]; alasan: string; auditor_catatan?: string }) => {
+    const { data } = await apiClient.post<ApiResponse<null>>(
+      '/v1/sikeu/pembayaran/loket/batch-delete',
+      payload
+    );
     return data;
   },
 
@@ -1425,6 +1468,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeletePembayaranMahasiswaTarif: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/pembayaran-mahasiswa/tarif/batch-delete', { ids });
+    return data;
+  },
+
   getPembayaranMahasiswaKatalogBiaya: async () => {
     const { data } = await apiClient.get<ApiResponse<any[]>>('/v1/sikeu/pembayaran-mahasiswa/katalog-biaya');
     return data;
@@ -1597,6 +1645,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeletePembayaranMahasiswaPotongan: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/pembayaran-mahasiswa/potongan/batch-delete', { ids });
+    return data;
+  },
+
   deletePembayaranMahasiswaTagihan: async (id: number | string) => {
     const { data } = await apiClient.delete<ApiResponse<any>>(`/v1/sikeu/pembayaran-mahasiswa/tagihan/${id}`);
     return data;
@@ -1765,6 +1818,11 @@ export const sikeuService = {
     return data;
   },
 
+  batchDeleteUmk: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/umk/batch-delete', { ids });
+    return data;
+  },
+
   // Tutup Kas per Unit (parity legacy tutup_bukus divisi)
   getTutupKasList: async (params?: { unit_kas_id?: number | string; tanggal?: string; search?: string; sort_by?: string; sort_order?: string; page?: number; per_page?: number }) => {
     const q = new URLSearchParams();
@@ -1787,6 +1845,11 @@ export const sikeuService = {
 
   deleteTutupKas: async (id: number) => {
     const { data } = await apiClient.delete<ApiResponse<any>>(`/v1/sikeu/tutup-kas/${id}`);
+    return data;
+  },
+
+  batchDeleteTutupKas: async (ids: number[]) => {
+    const { data } = await apiClient.post<ApiResponse<null>>('/v1/sikeu/tutup-kas/batch-delete', { ids });
     return data;
   },
 

@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { Drawer } from '@/components/ui/Drawer';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
@@ -70,6 +72,8 @@ export default function JurnalListPage() {
 
   const [deletingItem, setDeletingItem] = useState<JurnalUmum | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   // Pengingat tutup buku: periode terbuka yang hampir / sudah berakhir
   const [periodeList, setPeriodeList] = useState<any[]>([]);
@@ -121,6 +125,7 @@ export default function JurnalListPage() {
       } else {
         setJurnalList([]);
       }
+      setSelectedIds([]);
       const metaRaw = res?.meta ?? raw?.meta;
       setMeta(
         metaRaw
@@ -185,7 +190,63 @@ export default function JurnalListPage() {
     }
   };
 
+  const selectableIds = jurnalList.filter(isManualEditable).map((j) => Number(j.id));
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(selectedIds.length === selectableIds.length && selectableIds.length > 0 ? [] : selectableIds);
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setIsDeleting(true);
+    try {
+      const res = await sikeuService.batchDeleteJurnal(selectedIds);
+      toast.success(res?.message || `${selectedIds.length} jurnal berhasil dihapus.`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      loadJurnal();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal menghapus jurnal terpilih.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const columns: ColumnDef<JurnalUmum>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={selectableIds.length > 0 && selectedIds.length === selectableIds.length}
+            disabled={selectableIds.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua jurnal manual"
+          />
+        </div>
+      ),
+      render: (j) => {
+        const editable = isManualEditable(j);
+        return (
+          <div className="flex items-center justify-center">
+            <Checkbox
+              checked={selectedIds.includes(Number(j.id))}
+              disabled={!editable}
+              onChange={() => handleToggleSelect(Number(j.id))}
+              className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+              aria-label={`Pilih jurnal ${j.nomor_jurnal}`}
+            />
+          </div>
+        );
+      },
+    },
     {
       key: 'nomor_jurnal',
       label: 'NOMOR JURNAL',
@@ -421,6 +482,13 @@ export default function JurnalListPage() {
         </div>
       )}
 
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="jurnal manual"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
+
       <DataTable
         data={jurnalList}
         isLoading={loading}
@@ -578,6 +646,17 @@ export default function JurnalListPage() {
             'Hapus jurnal ini?'
           )
         }
+      />
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !isDeleting && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        title="Hapus Jurnal Manual Terpilih"
+        confirmText="Ya, Hapus Semua"
+        cancelText="Batal"
+        variant="danger"
+        isLoading={isDeleting}
+        message={`${selectedIds.length} jurnal manual terpilih akan dihapus permanen beserta rincian barisnya. Penghapusan ditolak bila ada jurnal terkunci atau berada pada periode tertutup.`}
       />
     </div>
   );

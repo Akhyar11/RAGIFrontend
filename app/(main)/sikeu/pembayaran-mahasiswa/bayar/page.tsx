@@ -55,6 +55,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import type { PaginationMeta } from '@/types/api.types';
 import QRCode from 'qrcode';
 
@@ -319,6 +321,16 @@ function BayarKasirContent() {
     defaultValues: { alasan: '', auditor_catatan: '' },
   });
 
+  // Bulk Void / Delete Loket Transactions State
+  const [selectedLoketIds, setSelectedLoketIds] = useState<number[]>([]);
+  const [showBatchVoidModal, setShowBatchVoidModal] = useState(false);
+  const [batchVoidSubmitting, setBatchVoidSubmitting] = useState(false);
+
+  const batchVoidForm = useForm<VoidLoketValues>({
+    resolver: zodResolver(voidLoketSchema),
+    defaultValues: { alasan: '', auditor_catatan: '' },
+  });
+
   // Upload / Replace Bank Receipt Modal
   const [uploadTarget, setUploadTarget] = useState<PembayaranHistoryItem | null>(null);
   const [uploadingBukti, setUploadingBukti] = useState(false);
@@ -414,6 +426,7 @@ function BayarKasirContent() {
       } else {
         setPembayaranList([]);
       }
+      setSelectedLoketIds([]);
 
       if (res?.meta) {
         setPaginationMeta(res.meta);
@@ -512,6 +525,71 @@ function BayarKasirContent() {
       toast.error(err?.response?.data?.message || 'Gagal memproses penghapusan transaksi.');
     } finally {
       setVoidSubmitting(false);
+    }
+  };
+
+  const canBulkVoidRow = useCallback(
+    (row: PembayaranHistoryItem) =>
+      isLoketPaymentRow(row) &&
+      row.status === 'success' &&
+      (!row.is_periode_ditutup || canAuditorOverride),
+    [canAuditorOverride]
+  );
+
+  const selectableLoketRows = useMemo(
+    () => (canManageLoket || canAuditorOverride ? pembayaranList.filter(canBulkVoidRow) : []),
+    [pembayaranList, canManageLoket, canAuditorOverride, canBulkVoidRow]
+  );
+
+  const selectedLoketRows = useMemo(
+    () => pembayaranList.filter((r) => selectedLoketIds.includes(r.id)),
+    [pembayaranList, selectedLoketIds]
+  );
+
+  const hasClosedInSelection = useMemo(
+    () => selectedLoketRows.some((r) => Boolean(r.is_periode_ditutup)),
+    [selectedLoketRows]
+  );
+
+  const totalSelectedLoketNominal = useMemo(
+    () => selectedLoketRows.reduce((sum, r) => sum + Number(r.jumlah_bayar || 0), 0),
+    [selectedLoketRows]
+  );
+
+  const handleToggleSelectAllLoket = useCallback(() => {
+    const ids = selectableLoketRows.map((r) => r.id);
+    setSelectedLoketIds((prev) => (ids.length > 0 && prev.length === ids.length ? [] : ids));
+  }, [selectableLoketRows]);
+
+  const handleToggleSelectLoket = useCallback((id: number) => {
+    setSelectedLoketIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  }, []);
+
+  const handleConfirmBatchVoidLoket = async (values: VoidLoketValues) => {
+    if (selectedLoketIds.length === 0) return;
+    if (hasClosedInSelection && canAuditorOverride && (values.auditor_catatan?.trim().length ?? 0) < 5) {
+      batchVoidForm.setError('auditor_catatan', {
+        message: 'Catatan konfirmasi Auditor Keuangan minimal 5 karakter.',
+      });
+      return;
+    }
+
+    setBatchVoidSubmitting(true);
+    try {
+      const res = await sikeuService.batchDeletePembayaranLoket({
+        ids: selectedLoketIds,
+        alasan: values.alasan.trim(),
+        auditor_catatan: hasClosedInSelection ? values.auditor_catatan?.trim() : undefined,
+      });
+      toast.success(res.message || `${selectedLoketIds.length} transaksi loket berhasil dibatalkan.`);
+      setShowBatchVoidModal(false);
+      setSelectedLoketIds([]);
+      batchVoidForm.reset();
+      fetchPaymentHistory();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Gagal membatalkan transaksi loket terpilih.');
+    } finally {
+      setBatchVoidSubmitting(false);
     }
   };
 
@@ -1082,6 +1160,49 @@ function BayarKasirContent() {
   // ===================== DATA TABLE COLUMNS (TAB 2) =====================
   const columns: ColumnDef<PembayaranHistoryItem>[] = useMemo(
     () => [
+      ...(canManageLoket || canAuditorOverride
+        ? [
+            {
+              key: 'select',
+              label: '',
+              align: 'center' as const,
+              headerRender: () => (
+                <div className="flex items-center justify-center">
+                  <Checkbox
+                    onChange={handleToggleSelectAllLoket}
+                    checked={selectableLoketRows.length > 0 && selectedLoketIds.length === selectableLoketRows.length}
+                    disabled={selectableLoketRows.length === 0}
+                    className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+                    aria-label="Pilih semua transaksi loket yang dapat dihapus"
+                  />
+                </div>
+              ),
+              render: (row: PembayaranHistoryItem) => {
+                const enabled = canBulkVoidRow(row);
+                return (
+                  <div className="flex items-center justify-center">
+                    <Checkbox
+                      checked={selectedLoketIds.includes(row.id)}
+                      disabled={!enabled}
+                      onChange={() => handleToggleSelectLoket(row.id)}
+                      className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-30 disabled:cursor-not-allowed"
+                      title={
+                        enabled
+                          ? `Pilih transaksi loket ${row.kode_transaksi}`
+                          : !isLoketPaymentRow(row)
+                            ? 'Hanya pembayaran loket (tunai/transfer) yang dapat dihapus massal'
+                            : row.status !== 'success'
+                              ? 'Hanya transaksi berstatus berhasil yang dapat dibatalkan'
+                              : 'Periode tutup buku: gunakan Ajukan Hapus ke Auditor secara satuan'
+                      }
+                      aria-label={`Pilih transaksi ${row.kode_transaksi}`}
+                    />
+                  </div>
+                );
+              },
+            },
+          ]
+        : []),
       {
         key: 'kode_transaksi',
         label: 'Kode Trx & Waktu',
@@ -1302,7 +1423,15 @@ function BayarKasirContent() {
         },
       },
     ],
-    [canManageLoket, canAuditorOverride]
+    [
+      canManageLoket,
+      canAuditorOverride,
+      canBulkVoidRow,
+      selectableLoketRows.length,
+      selectedLoketIds,
+      handleToggleSelectAllLoket,
+      handleToggleSelectLoket,
+    ]
   );
 
   return (
@@ -1903,6 +2032,17 @@ function BayarKasirContent() {
             </div>
           )}
 
+          <BulkDeleteBanner
+            count={selectedLoketIds.length}
+            entityLabel="transaksi loket"
+            actionLabel={`Hapus/Batal ${selectedLoketIds.length} Transaksi`}
+            onClear={() => setSelectedLoketIds([])}
+            onConfirm={() => {
+              batchVoidForm.reset({ alasan: '', auditor_catatan: '' });
+              setShowBatchVoidModal(true);
+            }}
+          />
+
           {/* MANDATORY DATA TABLE (Rule 5) */}
           <DataTable
             columns={columns}
@@ -2414,6 +2554,96 @@ function BayarKasirContent() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* ========================================================= */}
+      {/* MODAL KONFIRMASI HAPUS MASSAL TRANSAKSI LOKET             */}
+      {/* ========================================================= */}
+      <Modal
+        isOpen={showBatchVoidModal}
+        onClose={() => {
+          if (batchVoidSubmitting) return;
+          setShowBatchVoidModal(false);
+          batchVoidForm.reset();
+        }}
+        title={`Konfirmasi Hapus Massal ${selectedLoketIds.length} Transaksi Loket`}
+        size="md"
+      >
+        <form onSubmit={batchVoidForm.handleSubmit(handleConfirmBatchVoidLoket)} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+            <div className="flex items-center gap-2 font-bold">
+              <AlertTriangle size={16} className="text-rose-600 shrink-0" />
+              <span>Hanya transaksi pembayaran loket (tunai / transfer) yang dibatalkan</span>
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              Sebanyak <strong>{selectedLoketRows.length} transaksi loket</strong> dengan total nominal{' '}
+              <strong className="font-mono">{formatRupiah(totalSelectedLoketNominal)}</strong> akan dibatalkan (status <em>reversed</em>) secara atomik. Saldo tagihan, alokasi rincian, saldo unit kas, dan jurnal pembalik akan otomatis disesuaikan.
+            </p>
+            <div className="max-h-24 overflow-y-auto pt-1 flex flex-wrap gap-1">
+              {selectedLoketRows.map((r) => (
+                <span key={r.id} className="font-mono text-[10px] font-bold bg-white border border-rose-200 text-rose-800 px-1.5 py-0.5 rounded">
+                  {r.kode_transaksi}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {hasClosedInSelection && canAuditorOverride && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+              <div className="flex items-center gap-2 font-bold">
+                <ShieldCheck size={16} className="text-amber-700 shrink-0" />
+                <span>Mengandung Transaksi Periode Tutup Buku</span>
+              </div>
+              <p className="text-[11px]">
+                Sebagai Auditor Keuangan / Admin, cantumkan catatan konfirmasi audit untuk membatalkan transaksi yang berada pada periode tutup buku.
+              </p>
+            </div>
+          )}
+
+          <Textarea
+            label="Alasan Penghapusan / Koreksi *"
+            placeholder="Contoh: Kesalahan pencatatan ganda atau koreksi batch kasir loket..."
+            rows={3}
+            {...batchVoidForm.register('alasan')}
+            error={batchVoidForm.formState.errors.alasan?.message}
+          />
+
+          {hasClosedInSelection && canAuditorOverride && (
+            <Textarea
+              label="Catatan Konfirmasi Auditor Keuangan *"
+              placeholder="Contoh: Disetujui berdasarkan rekonsiliasi mutasi rekening bank..."
+              rows={2}
+              {...batchVoidForm.register('auditor_catatan')}
+              error={batchVoidForm.formState.errors.auditor_catatan?.message}
+            />
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowBatchVoidModal(false);
+                batchVoidForm.reset();
+              }}
+              disabled={batchVoidSubmitting}
+              className="text-xs font-bold"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              size="sm"
+              disabled={batchVoidSubmitting}
+              icon={batchVoidSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              className="text-xs font-bold"
+            >
+              {batchVoidSubmitting ? 'Memproses...' : `Ya, Batalkan ${selectedLoketIds.length} Transaksi`}
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       {/* ========================================================= */}

@@ -21,6 +21,8 @@ import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 
@@ -96,6 +98,8 @@ export default function PengaturanTarifBiayaPage() {
     title: '',
   });
   const [deleting, setDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   // Summary counts
   const [summary, setSummary] = useState({
@@ -150,6 +154,7 @@ export default function PengaturanTarifBiayaPage() {
       });
 
       setData(Array.isArray(res.data) ? res.data : []);
+      setSelectedIds([]);
       if (res.meta) {
         setMeta(res.meta);
       }
@@ -238,8 +243,58 @@ export default function PengaturanTarifBiayaPage() {
     }
   };
 
+  const handleToggleSelectAll = () => {
+    setSelectedIds(data.length > 0 && selectedIds.length === data.length ? [] : data.map((row) => row.id));
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeleting(true);
+    try {
+      const res = await sikeuService.batchDeletePembayaranMahasiswaTarif(selectedIds);
+      toast.success(res.message || `${selectedIds.length} tarif berhasil dihapus`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal menghapus tarif terpilih');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Definisi Kolom Tabel DataTable
   const columns: ColumnDef<TarifItem>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={data.length > 0 && selectedIds.length === data.length}
+            disabled={data.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua tarif"
+          />
+        </div>
+      ),
+      render: (row) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={selectedIds.includes(row.id)}
+            onChange={() => handleToggleSelect(row.id)}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+            aria-label={`Pilih tarif ${row.master_biaya?.nama || row.id}`}
+          />
+        </div>
+      ),
+    },
     {
       key: 'komponen',
       label: 'Komponen Biaya (Katalog)',
@@ -423,6 +478,13 @@ export default function PengaturanTarifBiayaPage() {
         </div>
       </div>
 
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="tarif"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
+
       {/* Mandatory DataTable dengan Server-Side Pagination */}
       <DataTable
         columns={columns}
@@ -570,6 +632,18 @@ export default function PengaturanTarifBiayaPage() {
         title="Hapus Tarif Komponen Biaya"
         message={`Apakah Anda yakin ingin menghapus pengaturan tarif "${deleteConfirm.title}"? Tindakan ini tidak dapat dibatalkan.`}
         confirmText="Ya, Hapus Tarif"
+        cancelText="Batal"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleting && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        isLoading={deleting}
+        title="Hapus Tarif Terpilih"
+        message={`${selectedIds.length} pengaturan tarif terpilih akan dihapus. Penghapusan ditolak bila ada komponen yang sudah pernah diterbitkan pada tagihan mahasiswa.`}
+        confirmText="Ya, Hapus Semua"
         cancelText="Batal"
         variant="danger"
       />

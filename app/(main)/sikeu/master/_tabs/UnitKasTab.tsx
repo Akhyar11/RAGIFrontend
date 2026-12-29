@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { useForm } from 'react-hook-form';
 
 interface UnitKas {
@@ -81,6 +83,7 @@ export function UnitKasTab() {
       setLoading(true);
       const res = await sikeuService.getUnitKasList();
       setData(Array.isArray(res.data) ? res.data : []);
+      setSelectedIds([]);
     } catch {
       setData([]);
       toast.error('Gagal memuat data unit kas');
@@ -114,6 +117,8 @@ export function UnitKasTab() {
 
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: number | null; label?: string }>({ isOpen: false, id: null, label: '' });
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   const handleOpenDelete = (id: number, nama: string) => {
     setDeleteModal({ isOpen: true, id, label: nama });
@@ -180,7 +185,57 @@ export function UnitKasTab() {
     });
   }, [data, appliedFilters]);
 
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      setDeleteLoading(true);
+      const res = await sikeuService.batchDeleteUnitKas(selectedIds);
+      toast.success(res?.message || `${selectedIds.length} unit kas berhasil dihapus`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Gagal menghapus unit kas terpilih');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(filteredData.length > 0 && selectedIds.length === filteredData.length ? [] : filteredData.map((row) => row.id));
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
   const columns: ColumnDef<UnitKas>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={filteredData.length > 0 && selectedIds.length === filteredData.length}
+            disabled={filteredData.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua unit kas"
+          />
+        </div>
+      ),
+      render: (row) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={selectedIds.includes(row.id)}
+            onChange={() => handleToggleSelect(row.id)}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+            aria-label={`Pilih unit kas ${row.nama_kas}`}
+          />
+        </div>
+      ),
+    },
     {
       key: 'nama_kas',
       label: 'NAMA KAS / REKENING',
@@ -251,6 +306,13 @@ export function UnitKasTab() {
           Tambah Unit Kas
         </Button>
       </div>
+
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="unit kas"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
 
       <DataTable data={filteredData} isLoading={loading} columns={columns} emptyMessage="Belum ada data unit kas." />
 
@@ -362,6 +424,18 @@ export function UnitKasTab() {
         }
         confirmText="Ya, Hapus"
         cancelText="Batal"
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleteLoading && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        isLoading={deleteLoading}
+        title="Hapus Unit Kas Terpilih"
+        message={`${selectedIds.length} unit kas terpilih akan dihapus permanen. Lanjutkan?`}
+        confirmText="Ya, Hapus Semua"
+        cancelText="Batal"
+        variant="danger"
       />
     </>
   );

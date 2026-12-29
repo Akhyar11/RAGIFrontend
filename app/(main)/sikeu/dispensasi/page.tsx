@@ -16,6 +16,8 @@ import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
@@ -102,6 +104,8 @@ export default function DispensasiListPage() {
   // Delete State
   const [deletingItem, setDeletingItem] = useState<DispensasiItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   // Inline Approval/Rejection State
   const [approvalItem, setApprovalItem] = useState<DispensasiItem | null>(null);
@@ -410,6 +414,7 @@ export default function DispensasiListPage() {
   const handleApplyFilter = () => {
     setAppliedFilters({ search: filterSearch, status: filterStatus, prodi: filterProdi, angkatan: filterAngkatan });
     setPage(1);
+    setSelectedIds([]);
     setShowFilter(false);
   };
 
@@ -420,10 +425,67 @@ export default function DispensasiListPage() {
     setFilterAngkatan('all');
     setAppliedFilters({ search: '', status: 'all', prodi: 'all', angkatan: 'all' });
     setPage(1);
+    setSelectedIds([]);
     setShowFilter(false);
   };
 
+  const selectableIds = canManageDispensasi ? data.map((row) => row.id) : [];
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(selectedIds.length === selectableIds.length && selectableIds.length > 0 ? [] : selectableIds);
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setIsDeleting(true);
+    try {
+      const res = await sikeuService.batchDeleteDispensasi(selectedIds);
+      toast.success(res?.message || `${selectedIds.length} dispensasi berhasil dihapus`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchDispensasi();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal menghapus dispensasi terpilih');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const columns: ColumnDef<DispensasiItem>[] = [
+    ...(canManageDispensasi
+      ? [
+          {
+            key: 'select',
+            label: '',
+            align: 'center' as const,
+            headerRender: () => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  onChange={handleToggleSelectAll}
+                  checked={selectableIds.length > 0 && selectedIds.length === selectableIds.length}
+                  disabled={selectableIds.length === 0}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+                  aria-label="Pilih semua dispensasi"
+                />
+              </div>
+            ),
+            render: (row: DispensasiItem) => (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  checked={selectedIds.includes(row.id)}
+                  onChange={() => handleToggleSelect(row.id)}
+                  className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+                  aria-label={`Pilih dispensasi ${row.nama_mahasiswa}`}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'nama_mahasiswa',
       label: 'MAHASISWA',
@@ -602,14 +664,25 @@ export default function DispensasiListPage() {
       />
 
       {canViewDispensasi ? (
-        <DataTable
-          data={data}
-          meta={meta}
-          isLoading={loading}
-          columns={columns}
-          emptyMessage="Belum ada permohonan dispensasi tagihan."
-          onPageChange={(p) => setPage(p)}
-        />
+        <>
+          <BulkDeleteBanner
+            count={selectedIds.length}
+            entityLabel="dispensasi"
+            onClear={() => setSelectedIds([])}
+            onConfirm={() => setShowBatchDelete(true)}
+          />
+          <DataTable
+            data={data}
+            meta={meta}
+            isLoading={loading}
+            columns={columns}
+            emptyMessage="Belum ada permohonan dispensasi tagihan."
+            onPageChange={(p) => {
+              setSelectedIds([]);
+              setPage(p);
+            }}
+          />
+        </>
       ) : (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
           Anda tidak memiliki izin untuk melihat data dispensasi pembayaran.
@@ -953,6 +1026,18 @@ export default function DispensasiListPage() {
           />
         </div>
       </Drawer>
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !isDeleting && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        title="Hapus Dispensasi Terpilih"
+        message={`${selectedIds.length} data dispensasi terpilih akan dihapus. Penghapusan ditolak bila sudah terdapat pembayaran cicilan tercatat.`}
+        confirmText="Ya, Hapus Semua"
+        cancelText="Batal"
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }

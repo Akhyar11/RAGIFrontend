@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { BulkDeleteBanner } from '@/components/sikeu/BulkDeleteBanner';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { useForm } from 'react-hook-form';
 import { formatRupiah } from '@/lib/utils';
@@ -83,6 +85,7 @@ export function TarifTab({ setHeaderAction }: TarifTabProps = {}) {
       setLoading(true);
       const res = await sikeuService.getTarifList();
       setData(Array.isArray(res.data) ? res.data : []);
+      setSelectedIds([]);
     } catch {
       setData([]);
       toast.error('Gagal memuat data tarif');
@@ -182,6 +185,8 @@ export function TarifTab({ setHeaderAction }: TarifTabProps = {}) {
 
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: number | null; label?: string }>({ isOpen: false, id: null, label: '' });
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [showBatchDelete, setShowBatchDelete] = useState(false);
 
   const handleOpenDelete = (id: number, nama?: string) => {
     setDeleteModal({ isOpen: true, id, label: nama || '' });
@@ -279,7 +284,57 @@ export function TarifTab({ setHeaderAction }: TarifTabProps = {}) {
     return list;
   }, [data, appliedFilters, filterOrderBy, filterOrderDir]);
 
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      setDeleteLoading(true);
+      const res = await sikeuService.batchDeleteTarif(selectedIds);
+      toast.success(res?.message || `${selectedIds.length} tarif berhasil dihapus`);
+      setShowBatchDelete(false);
+      setSelectedIds([]);
+      fetchData();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Gagal menghapus tarif terpilih');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(filteredData.length > 0 && selectedIds.length === filteredData.length ? [] : filteredData.map((row) => row.id));
+  };
+
+  const handleToggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
   const columns: ColumnDef<Tarif>[] = [
+    {
+      key: 'select',
+      label: '',
+      align: 'center',
+      headerRender: () => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            onChange={handleToggleSelectAll}
+            checked={filteredData.length > 0 && selectedIds.length === filteredData.length}
+            disabled={filteredData.length === 0}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4 disabled:opacity-40"
+            aria-label="Pilih semua tarif UKT"
+          />
+        </div>
+      ),
+      render: (row) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={selectedIds.includes(row.id)}
+            onChange={() => handleToggleSelect(row.id)}
+            className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer h-4 w-4"
+            aria-label={`Pilih tarif ${row.nama_kelompok || row.id}`}
+          />
+        </div>
+      ),
+    },
     {
       key: 'nama_kelompok',
       label: 'KOMPONEN / NAMA TARIF',
@@ -393,6 +448,13 @@ export function TarifTab({ setHeaderAction }: TarifTabProps = {}) {
           </button>
         </div>
       )}
+
+      <BulkDeleteBanner
+        count={selectedIds.length}
+        entityLabel="tarif"
+        onClear={() => setSelectedIds([])}
+        onConfirm={() => setShowBatchDelete(true)}
+      />
 
       <DataTable data={filteredData} isLoading={loading} columns={columns} emptyMessage="Belum ada data nominal tarif." />
 
@@ -539,6 +601,18 @@ export function TarifTab({ setHeaderAction }: TarifTabProps = {}) {
         }
         confirmText="Ya, Hapus"
         cancelText="Batal"
+      />
+
+      <ConfirmDialog
+        isOpen={showBatchDelete}
+        onClose={() => !deleteLoading && setShowBatchDelete(false)}
+        onConfirm={handleBatchDelete}
+        isLoading={deleteLoading}
+        title="Hapus Nominal Tarif Terpilih"
+        message={`${selectedIds.length} data tarif terpilih akan dihapus permanen. Lanjutkan?`}
+        confirmText="Ya, Hapus Semua"
+        cancelText="Batal"
+        variant="danger"
       />
     </>
   );

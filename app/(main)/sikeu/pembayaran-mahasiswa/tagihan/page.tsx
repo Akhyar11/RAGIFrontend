@@ -100,6 +100,7 @@ export default function ListTagihanMahasiswaPage() {
   // Alihkan Pembayaran / Koreksi Lebih Bayar Modal State
   const [alihkanModal, setAlihkanModal] = useState<{
     isOpen: boolean;
+    mode: 'partial' | 'alih_periode';
     sourceBill: TagihanRecord | null;
     targetBills: any[];
     loadingTargets: boolean;
@@ -109,6 +110,7 @@ export default function ListTagihanMahasiswaPage() {
     submitting: boolean;
   }>({
     isOpen: false,
+    mode: 'partial',
     sourceBill: null,
     targetBills: [],
     loadingTargets: false,
@@ -329,21 +331,31 @@ export default function ListTagihanMahasiswaPage() {
     }
   };
 
-  const handleOpenAlihkan = async (row: TagihanRecord) => {
+  const handleOpenAlihkan = async (row: TagihanRecord, mode: 'partial' | 'alih_periode' = 'partial') => {
     const studentId = row.mahasiswa_id || row.calon_mahasiswa_id;
     if (!studentId) {
       toast.error('Data identitas mahasiswa tidak valid.');
       return;
     }
 
+    const isFullPeriod = mode === 'alih_periode';
     setAlihkanModal({
       isOpen: true,
+      mode,
       sourceBill: row,
       targetBills: [],
       loadingTargets: true,
       selectedTargetId: '',
-      nominal: row.kelebihan_bayar && row.kelebihan_bayar > 0 ? String(row.kelebihan_bayar) : '',
-      alasan: row.kelebihan_bayar && row.kelebihan_bayar > 0 ? 'Pengalihan kelebihan bayar' : '',
+      nominal: isFullPeriod
+        ? String(row.total_bayar)
+        : row.kelebihan_bayar && row.kelebihan_bayar > 0
+          ? String(row.kelebihan_bayar)
+          : '',
+      alasan: isFullPeriod
+        ? `Alih periode penuh dari tagihan ${row.nomor_tagihan}`
+        : row.kelebihan_bayar && row.kelebihan_bayar > 0
+          ? 'Pengalihan kelebihan bayar'
+          : '',
       submitting: false,
     });
 
@@ -369,12 +381,13 @@ export default function ListTagihanMahasiswaPage() {
       toast.error('Pilih tagihan tujuan yang ingin dialokasikan.');
       return;
     }
-    const nominalNum = Number(alihkanModal.nominal);
+    const isFullPeriod = alihkanModal.mode === 'alih_periode';
+    const nominalNum = isFullPeriod ? Number(alihkanModal.sourceBill.total_bayar) : Number(alihkanModal.nominal);
     if (isNaN(nominalNum) || nominalNum <= 0) {
       toast.error('Nominal pengalihan harus lebih besar dari 0.');
       return;
     }
-    if (nominalNum > alihkanModal.sourceBill.total_bayar) {
+    if (!isFullPeriod && nominalNum > alihkanModal.sourceBill.total_bayar) {
       toast.error(`Nominal melebihi total bayar sumber (${formatRupiah(alihkanModal.sourceBill.total_bayar)}).`);
       return;
     }
@@ -385,16 +398,27 @@ export default function ListTagihanMahasiswaPage() {
 
     try {
       setAlihkanModal((prev) => ({ ...prev, submitting: true }));
-      const res = await sikeuService.alihkanPembayaranMahasiswa({
-        source_tagihan_id: alihkanModal.sourceBill.id,
-        target_tagihan_id: Number(alihkanModal.selectedTargetId),
-        nominal: nominalNum,
-        alasan: alihkanModal.alasan.trim(),
-      });
+      const res = isFullPeriod
+        ? await sikeuService.alihPeriodeTagihan(alihkanModal.sourceBill.id, {
+            target_tagihan_id: Number(alihkanModal.selectedTargetId),
+            alasan: alihkanModal.alasan.trim(),
+          })
+        : await sikeuService.alihkanPembayaranMahasiswa({
+            source_tagihan_id: alihkanModal.sourceBill.id,
+            target_tagihan_id: Number(alihkanModal.selectedTargetId),
+            nominal: nominalNum,
+            alasan: alihkanModal.alasan.trim(),
+          });
 
-      toast.success(res.message || 'Pembayaran berhasil dialihkan ke tagihan lain');
+      toast.success(
+        res.message ||
+          (isFullPeriod
+            ? 'Pembayaran berhasil dialihkan penuh dan tagihan asal dibatalkan.'
+            : 'Pembayaran berhasil dialihkan ke tagihan lain')
+      );
       setAlihkanModal({
         isOpen: false,
+        mode: 'partial',
         sourceBill: null,
         targetBills: [],
         loadingTargets: false,
@@ -638,12 +662,17 @@ export default function ListTagihanMahasiswaPage() {
                         ]),
                   ]
                 : []),
-              ...(Number(row.total_bayar) > 0 || (row.kelebihan_bayar && row.kelebihan_bayar > 0)
+              ...(row.status !== 'batal' && (Number(row.total_bayar) > 0 || (row.kelebihan_bayar && row.kelebihan_bayar > 0))
                 ? [
+                    {
+                      label: 'Alih Periode Tagihan (Batalkan Asal)',
+                      icon: <ArrowRightLeft size={14} className="text-emerald-700" />,
+                      onClick: () => handleOpenAlihkan(row, 'alih_periode'),
+                    },
                     {
                       label: 'Alihkan Pembayaran / Lebih Bayar',
                       icon: <ArrowRightLeft size={14} className="text-indigo-600" />,
-                      onClick: () => handleOpenAlihkan(row),
+                      onClick: () => handleOpenAlihkan(row, 'partial'),
                     },
                   ]
                 : []),
@@ -893,11 +922,40 @@ export default function ListTagihanMahasiswaPage() {
           !alihkanModal.submitting &&
           setAlihkanModal((prev) => ({ ...prev, isOpen: false }))
         }
-        title="Alihkan Pembayaran / Kelebihan Bayar"
+        title={
+          alihkanModal.mode === 'alih_periode'
+            ? 'Alih Periode Tagihan (1 Klik)'
+            : 'Alihkan Pembayaran / Kelebihan Bayar'
+        }
         size="md"
       >
         {alihkanModal.sourceBill && (
           <div className="space-y-4">
+            {/* Toggle mode alih periode penuh vs sebagian */}
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs cursor-pointer">
+              <Checkbox
+                checked={alihkanModal.mode === 'alih_periode'}
+                onChange={(checked) => {
+                  const nextMode = checked ? 'alih_periode' : 'partial';
+                  setAlihkanModal((prev) => ({
+                    ...prev,
+                    mode: nextMode,
+                    nominal:
+                      nextMode === 'alih_periode' && prev.sourceBill
+                        ? String(prev.sourceBill.total_bayar)
+                        : prev.nominal,
+                  }));
+                }}
+              />
+              <div>
+                <span className="font-bold text-emerald-900 block">
+                  Alih Periode Penuh (batalkan tagihan asal)
+                </span>
+                <span className="text-[11px] text-emerald-800">
+                  Pindahkan 100% dana terbayar ke tagihan periode baru dan otomatis batalkan tagihan lama agar tidak muncul piutang dobel.
+                </span>
+              </div>
+            </label>
             {/* Info Sumber Tagihan */}
             <div className="p-3.5 bg-indigo-50/70 border border-indigo-200/80 rounded-xl space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
@@ -986,11 +1044,47 @@ export default function ListTagihanMahasiswaPage() {
                   label="Nominal yang Dialihkan (Rp)"
                   type="number"
                   placeholder="Contoh: 500000"
+                  disabled={alihkanModal.mode === 'alih_periode'}
                   value={alihkanModal.nominal}
                   onChange={(e) =>
                     setAlihkanModal((prev) => ({ ...prev, nominal: e.target.value }))
                   }
                 />
+
+                {alihkanModal.mode === 'alih_periode' && alihkanModal.selectedTargetId && (() => {
+                  const target = alihkanModal.targetBills.find(
+                    (b) => String(b.id) === alihkanModal.selectedTargetId
+                  );
+                  if (!target) return null;
+                  const srcBayar = Number(alihkanModal.sourceBill?.total_bayar || 0);
+                  const sisaSetelah = Number(target.sisa || 0) - srcBayar;
+                  const melebihi = sisaSetelah < -0.01;
+                  return (
+                    <div
+                      className={`rounded-xl border p-3 text-xs space-y-1 ${
+                        melebihi
+                          ? 'bg-rose-50 border-rose-200 text-rose-800'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <p className="font-bold text-slate-900">Ringkasan Dampak Alih Periode:</p>
+                      <p>
+                        • Tagihan asal <strong>{alihkanModal.sourceBill?.nomor_tagihan}</strong> → status menjadi <strong>BATAL</strong> (tidak dihitung piutang).
+                      </p>
+                      {melebihi ? (
+                        <p className="font-semibold text-rose-700">
+                          • Nominal terbayar ({formatRupiah(srcBayar)}) melebihi sisa tagihan tujuan ({formatRupiah(Number(target.sisa || 0))}). Nonaktifkan centang Alih Periode Penuh untuk pengalihan sebagian.
+                        </p>
+                      ) : (
+                        <p>
+                          • Tagihan tujuan <strong>{target.nomor_tagihan}</strong> → sisa menjadi{' '}
+                          <strong>{formatRupiah(Math.max(0, sisaSetelah))}</strong>{' '}
+                          ({Math.max(0, sisaSetelah) <= 0.01 ? 'LUNAS' : 'SEBAGIAN'}).
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <Input
                   label="Alasan / Catatan Pengalihan"
@@ -1029,6 +1123,8 @@ export default function ListTagihanMahasiswaPage() {
                   <>
                     <Loader2 size={14} className="animate-spin mr-1.5" /> Memproses...
                   </>
+                ) : alihkanModal.mode === 'alih_periode' ? (
+                  'Proses Alih Periode'
                 ) : (
                   'Proses Pengalihan'
                 )}

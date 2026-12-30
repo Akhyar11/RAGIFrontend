@@ -317,16 +317,18 @@ export default function CreateTagihanMahasiswaPage() {
       } else {
         params.mahasiswa_id = mhs.id;
       }
-      // Kirim semester penagihan agar komponen khusus semester (lab/magang) ikut tersaring
-      if (indivSemester) params.semester = Number(indivSemester);
-
+      // Muat seluruh komponen tarif aktif lintas semester agar admin bisa memilih bebas
+      // dan checklist tidak hilang saat berpindah pilihan semester tagihan.
       const res = await sikeuService.getPembayaranMahasiswaTarifMahasiswa(params);
       const items = Array.isArray(res.data?.komponen_tarif) ? res.data.komponen_tarif : [];
 
-      // Initialize selected items (default check recurring / UKT)
+      const activeSemester = indivSemester ? Number(indivSemester) : null;
       const mapped: DynamicTarifItem[] = items.map((item: any) => ({
         ...item,
-        selected: true,
+        selected:
+          item.semester === null ||
+          item.semester === undefined ||
+          (activeSemester !== null && Number(item.semester) === activeSemester),
         customNominal: item.nominal,
       }));
 
@@ -907,7 +909,7 @@ export default function CreateTagihanMahasiswaPage() {
                           <span className="font-mono text-2xs text-slate-500">
                             {item.kode} • Cakupan:{' '}
                             {item.cakupan === 'spesifik_prodi' ? 'Khusus Prodi' : 'Semua Prodi (Global)'}
-                            {item.semester !== null && item.semester !== undefined ? ` • Smt ${item.semester}` : ''}
+                            {item.semester !== null && item.semester !== undefined ? ` • Khusus Smt ${item.semester}` : ' • Semua Semester'}
                           </span>
                         </div>
                       </div>
@@ -951,9 +953,8 @@ export default function CreateTagihanMahasiswaPage() {
                   label="Semester *"
                   value={indivSemester}
                   onChange={(v) => {
+                    // Jangan muat ulang daftar tarif agar checklist & nominal kustom yang sudah dipilih tetap tersimpan.
                     setIndivSemester(v as string);
-                    // Muat ulang komponen sesuai semester (lab/magang hanya muncul di semester tertentu)
-                    if (selectedStudent) handleSelectStudent(selectedStudent);
                   }}
                   options={Array.from({ length: 14 }, (_, i) => ({
                     value: String(i + 1),

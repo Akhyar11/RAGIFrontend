@@ -1671,6 +1671,20 @@ export const sikeuService = {
     return data;
   },
 
+  alihPeriodeTagihan: async (
+    sourceTagihanId: number,
+    payload: {
+      target_tagihan_id: number;
+      alasan: string;
+    }
+  ) => {
+    const { data } = await apiClient.post<ApiResponse<any>>(
+      `/v1/sikeu/pembayaran-mahasiswa/tagihan/${sourceTagihanId}/alih-periode`,
+      payload
+    );
+    return data;
+  },
+
   // Koreksi Alokasi Pembayaran (redistribusi alokasi + kekurangan otomatis)
   getKoreksiAlokasiList: async (params?: {
     search?: string;

@@ -25,6 +25,7 @@ import {
   Check,
   Loader2,
   FileText,
+  FileCheck2,
   BadgePercent,
   Receipt,
   GraduationCap,
@@ -215,6 +216,7 @@ function BayarKasirContent() {
   const { hasPermission, isAdmin } = useAuth();
   const canManageLoket = isAdmin || hasPermission('sikeu.pembayaran.create');
   const canAuditorOverride = isAdmin || hasPermission('sikeu.pembayaran.auditor_override');
+  const canReconcile = hasPermission('sikeu.pembayaran.reconcile');
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -1261,9 +1263,18 @@ function BayarKasirContent() {
               {row.rincian_pembayaran || row.catatan_bersih || 'Biaya Pendidikan Mahasiswa'}
             </span>
             {row.is_legacy && !row.has_detail_rincian && row.status_pencocokan !== 'approved' && (
-              <span className="inline-block text-[10px] font-bold text-amber-700">
-                {row.status_pencocokan === 'pending' ? 'Menunggu pencocokan' : 'Belum terpetakan ke komponen'}
-              </span>
+              row.status_pencocokan === 'pending' && canReconcile ? (
+                <Link
+                  href="/sikeu/pembayaran-mahasiswa/pencocokan"
+                  className="inline-block text-[10px] font-bold text-amber-700 hover:underline"
+                >
+                  Menunggu pencocokan →
+                </Link>
+              ) : (
+                <span className="inline-block text-[10px] font-bold text-amber-700">
+                  {row.status_pencocokan === 'pending' ? 'Menunggu pencocokan' : 'Belum terpetakan ke komponen'}
+                </span>
+              )
             )}
           </div>
         ),
@@ -1426,6 +1437,7 @@ function BayarKasirContent() {
     [
       canManageLoket,
       canAuditorOverride,
+      canReconcile,
       canBulkVoidRow,
       selectableLoketRows.length,
       selectedLoketIds,
@@ -1455,6 +1467,16 @@ function BayarKasirContent() {
             {/* Jika di Tab Riwayat: Tampilkan Tombol Koreksi Alokasi & Filter di KIRI Tombol Kasir */}
             {activeTab === 'riwayat' && (
               <>
+                {canReconcile && (
+                  <Button
+                    variant="outline"
+                    icon={<FileCheck2 size={15} />}
+                    onClick={() => router.push('/sikeu/pembayaran-mahasiswa/pencocokan')}
+                    className="font-bold min-h-[38px] text-xs"
+                  >
+                    Pencocokan Migrasi
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   icon={<ArrowLeftRight size={15} />}
@@ -2263,13 +2285,19 @@ function BayarKasirContent() {
               {detailItem.is_legacy && !detailItem.has_detail_rincian && (
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5">
                   <span className="text-2xs text-amber-900 font-medium">
-                    Transaksi migrasi ini belum terpetakan ke komponen tagihan RAG.
+                    {detailItem.status_pencocokan === 'pending'
+                      ? 'Mahasiswa sudah mengajukan pencocokan komponen untuk transaksi migrasi ini.'
+                      : 'Transaksi migrasi ini belum terpetakan ke komponen tagihan RAG.'}
                   </span>
                   <Link
-                    href="/sikeu/pembayaran-mahasiswa/pencocokan/koreksi"
+                    href={
+                      detailItem.status_pencocokan === 'pending'
+                        ? '/sikeu/pembayaran-mahasiswa/pencocokan'
+                        : '/sikeu/pembayaran-mahasiswa/pencocokan/koreksi'
+                    }
                     className="text-2xs font-bold text-indigo-700 hover:underline shrink-0"
                   >
-                    Cocokkan Alokasi →
+                    {detailItem.status_pencocokan === 'pending' ? 'Tinjau Usulan →' : 'Cocokkan Alokasi →'}
                   </Link>
                 </div>
               )}

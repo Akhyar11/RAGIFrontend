@@ -12,6 +12,7 @@ import { spmbService, PendaftaranBerkas, PendaftaranCalonMhs } from '@/services/
 import { SpmbPaymentBadge, SpmbStatusBadge } from '@/components/spmb/SpmbStatusBadge';
 import toast from 'react-hot-toast';
 import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
+import { PEKERJAAN_OPTIONS, PENGHASILAN_OPTIONS, optionLabel } from '@/lib/spmb/registration-options';
 
 const JENIS_KELAMIN_LABEL: Record<'L' | 'P', string> = {
   L: 'Laki-laki',
@@ -139,14 +140,18 @@ export default function ApplicantBiodataPage() {
 
           <DetailSection title="Data Orang Tua & Wali" icon={Users}>
             <MetadataItem label="Nama Ayah" value={pendaftaran.nama_ayah} />
-            <MetadataItem label="Pekerjaan Ayah" value={pendaftaran.pekerjaan_ayah} />
+            <MetadataItem label="Pekerjaan Ayah" value={optionLabel(PEKERJAAN_OPTIONS, pendaftaran.pekerjaan_ayah)} />
+            <MetadataItem label="Penghasilan Ayah" value={optionLabel(PENGHASILAN_OPTIONS, pendaftaran.penghasilan_ayah)} />
+            <MetadataItem label="Telepon Ayah" value={pendaftaran.telepon_ayah} />
             <MetadataItem label="Nama Ibu" value={pendaftaran.nama_ibu} />
-            <MetadataItem label="Pekerjaan Ibu" value={pendaftaran.pekerjaan_ibu} />
-            <MetadataItem label="Penghasilan Orang Tua" value={pendaftaran.penghasilan_ortu} />
+            <MetadataItem label="Pekerjaan Ibu" value={optionLabel(PEKERJAAN_OPTIONS, pendaftaran.pekerjaan_ibu)} />
+            <MetadataItem label="Penghasilan Ibu" value={optionLabel(PENGHASILAN_OPTIONS, pendaftaran.penghasilan_ibu)} />
+            <MetadataItem label="Telepon Ibu" value={pendaftaran.telepon_ibu} />
+            {pendaftaran.penghasilan_ortu && <MetadataItem label="Penghasilan Orang Tua" value={optionLabel(PENGHASILAN_OPTIONS, pendaftaran.penghasilan_ortu)} />}
             <MetadataItem label="Nama Wali" value={pendaftaran.nama_wali} />
             <MetadataItem label="Telepon Wali" value={pendaftaran.telepon_wali} />
             <MetadataItem label="Alamat Orang Tua" value={pendaftaran.alamat_ortu} />
-            <MetadataItem label="Telepon Orang Tua" value={pendaftaran.telp_ortu} />
+            {pendaftaran.telp_ortu && <MetadataItem label="Telepon Orang Tua" value={pendaftaran.telp_ortu} />}
           </DetailSection>
 
           <DetailSection title="Status Verifikasi & Berkas" icon={FileCheck}>

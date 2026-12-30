@@ -33,6 +33,12 @@ export const PEKERJAAN_OPTIONS: SelectOption[] = [
   { value: 'tidak_bekerja', label: 'Tidak Bekerja' },
 ];
 
+/** Label pilihan untuk ditampilkan; nilai lama yang tidak dikenal dikembalikan apa adanya. */
+export function optionLabel(options: SelectOption[], value?: string | null): string | undefined {
+  if (!value) return undefined;
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
 export const ASAL_LULUSAN_OPTIONS: SelectOption[] = [
   { value: 'sekolah', label: 'Sekolah (SMA / SMK / MA / Sederajat)' },
   { value: 'pt', label: 'Perguruan Tinggi (Transfer / Alih Jenjang)' },

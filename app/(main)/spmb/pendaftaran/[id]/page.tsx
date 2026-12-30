@@ -57,6 +57,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/authStore';
 import { SPMB_STATUS_CONFIG, SpmbStatusBadge, SpmbPaymentBadge } from '@/components/spmb/SpmbStatusBadge';
 import { SpmbBackButton } from '@/components/spmb/SpmbBackButton';
+import { PEKERJAAN_OPTIONS, PENGHASILAN_OPTIONS, optionLabel } from '@/lib/spmb/registration-options';
 
 
 
@@ -940,11 +941,17 @@ export default function DetailPendaftaranPage({ params }: { params: Promise<{ id
           <DetailSection title="Data Orang Tua & Wali" icon={Users} defaultOpen={false}>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3 pt-1">
               <MetadataItem label="Nama Ayah" value={pendaftar.nama_ayah} />
-              <MetadataItem label="Pekerjaan Ayah" value={pendaftar.pekerjaan_ayah} />
+              <MetadataItem label="Pekerjaan Ayah" value={optionLabel(PEKERJAAN_OPTIONS, pendaftar.pekerjaan_ayah)} />
+              <MetadataItem label="Penghasilan Ayah" value={optionLabel(PENGHASILAN_OPTIONS, pendaftar.penghasilan_ayah)} />
+              <MetadataItem label="Telepon Ayah" value={pendaftar.telepon_ayah} />
               <MetadataItem label="Nama Ibu" value={pendaftar.nama_ibu} />
-              <MetadataItem label="Pekerjaan Ibu" value={pendaftar.pekerjaan_ibu} />
-              <MetadataItem label="Penghasilan Ortu" value={pendaftar.penghasilan_ortu} />
+              <MetadataItem label="Pekerjaan Ibu" value={optionLabel(PEKERJAAN_OPTIONS, pendaftar.pekerjaan_ibu)} />
+              <MetadataItem label="Penghasilan Ibu" value={optionLabel(PENGHASILAN_OPTIONS, pendaftar.penghasilan_ibu)} />
+              <MetadataItem label="Telepon Ibu" value={pendaftar.telepon_ibu} />
+              {pendaftar.penghasilan_ortu && <MetadataItem label="Penghasilan Orang Tua" value={optionLabel(PENGHASILAN_OPTIONS, pendaftar.penghasilan_ortu)} />}
               <MetadataItem label="Wali / Telepon" value={pendaftar.nama_wali ? `${pendaftar.nama_wali} (${pendaftar.telepon_wali || '-'})` : '-'} />
+              {pendaftar.alamat_ortu && <MetadataItem label="Alamat Orang Tua" value={pendaftar.alamat_ortu} />}
+              {pendaftar.telp_ortu && <MetadataItem label="Telepon Orang Tua" value={pendaftar.telp_ortu} />}
             </div>
           </DetailSection>
 

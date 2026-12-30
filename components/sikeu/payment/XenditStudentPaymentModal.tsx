@@ -481,7 +481,7 @@ export function XenditStudentPaymentModal({
                     </div>
                     {gatewayFee > 0 && (
                       <div className="flex justify-between text-amber-800">
-                        <span>Biaya admin gateway:</span>
+                        <span>Biaya admin:</span>
                         <span className="font-mono">{formatRupiah(gatewayFee)}</span>
                       </div>
                     )}
@@ -544,6 +544,10 @@ export function XenditStudentPaymentModal({
                   <div className="grid grid-cols-1 gap-2">
                     {vaChannels.map((channel) => {
                       const isSelected = activeChannelId === channel.id;
+                      const displayFee =
+                        channel.code === 'BSN' && existingH2hBilling
+                          ? Number(selectedBills[0].h2h_admin_fee ?? channel.fee)
+                          : Number(channel.fee ?? 0);
                       return (
                         <button
                           key={channel.id}
@@ -568,9 +572,9 @@ export function XenditStudentPaymentModal({
                               <div className="text-[11px] text-slate-500">
                                 {channel.description}
                               </div>
-                              {channel.fee > 0 && (
+                              {displayFee > 0 && (
                                 <div className="text-[10px] font-semibold text-amber-700">
-                                  Biaya admin {formatRupiah(channel.fee)}
+                                  Biaya admin {formatRupiah(displayFee)}
                                 </div>
                               )}
                             </div>
@@ -597,7 +601,7 @@ export function XenditStudentPaymentModal({
                 </div>
                 )}
 
-                {/* Instant Payment Group: Midtrans Snap / QRIS */}
+                {/* Instant Payment Group: Multi Channel Bank / QRIS */}
                 {instantChannels.length > 0 && (
                 <div className="space-y-2 pt-2">
                   <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">

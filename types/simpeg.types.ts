@@ -802,6 +802,7 @@ export interface MasterJenisIzinJamKerja {
   nama: string;
   kode: string;
   tipe_potongan: 'tidak_potong' | 'potong_jam';
+  is_exempt_app_attendance?: boolean;
   deskripsi?: string | null;
   urutan: number;
   is_active: boolean;

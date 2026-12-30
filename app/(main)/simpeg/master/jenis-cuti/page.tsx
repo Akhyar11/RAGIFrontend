@@ -55,6 +55,7 @@ const masterJenisIzinSchema = z.object({
   tipe_potongan: z.enum(['tidak_potong', 'potong_jam'], {
     message: 'Tipe potongan jam kerja wajib dipilih',
   }),
+  is_exempt_app_attendance: z.boolean(),
   urutan: z.number().min(0, 'Nomor urutan minimal 0'),
   deskripsi: z.string().optional(),
   is_active: z.boolean(),
@@ -146,6 +147,7 @@ export default function MasterJenisCutiPage() {
       nama: '',
       kode: '',
       tipe_potongan: 'tidak_potong',
+      is_exempt_app_attendance: false,
       urutan: 1,
       deskripsi: '',
       is_active: true,
@@ -287,6 +289,7 @@ export default function MasterJenisCutiPage() {
       nama: '',
       kode: '',
       tipe_potongan: 'tidak_potong',
+      is_exempt_app_attendance: false,
       urutan: (dataIzinList.length > 0 ? Math.max(...dataIzinList.map((d) => d.urutan || 0)) + 1 : 1),
       deskripsi: '',
       is_active: true,
@@ -300,6 +303,7 @@ export default function MasterJenisCutiPage() {
       nama: item.nama,
       kode: item.kode,
       tipe_potongan: item.tipe_potongan,
+      is_exempt_app_attendance: Boolean(item.is_exempt_app_attendance),
       urutan: item.urutan,
       deskripsi: item.deskripsi || '',
       is_active: item.is_active,
@@ -432,9 +436,16 @@ export default function MasterJenisCutiPage() {
       key: 'tipe_potongan',
       label: 'TIPE POTONGAN JAM',
       render: (row) => (
-        <Badge variant={row.tipe_potongan === 'tidak_potong' ? 'success' : 'danger'} className="text-2xs">
-          {row.tipe_potongan === 'tidak_potong' ? 'Tidak Memotong Jam' : 'Memotong Jam Kerja'}
-        </Badge>
+        <div className="flex flex-col items-start gap-1">
+          <Badge variant={row.tipe_potongan === 'tidak_potong' ? 'success' : 'danger'} className="text-2xs">
+            {row.tipe_potongan === 'tidak_potong' ? 'Tidak Memotong Jam' : 'Memotong Jam Kerja'}
+          </Badge>
+          {row.is_exempt_app_attendance && (
+            <Badge variant="info" className="text-2xs">
+              Bebas Absen Aplikasi
+            </Badge>
+          )}
+        </div>
       ),
     },
     {
@@ -952,6 +963,24 @@ export default function MasterJenisCutiPage() {
                 />
               )}
             />
+
+            <div className="md:col-span-2">
+              <Controller
+                name="is_exempt_app_attendance"
+                control={formIzin.control}
+                render={({ field }) => (
+                  <Select
+                    label="Kewajiban Absen Aplikasi *"
+                    value={field.value ? 'true' : 'false'}
+                    onChange={(val) => field.onChange(val === 'true')}
+                    options={[
+                      { value: 'false', label: 'Tetap Wajib Absen Masuk / Pulang di Aplikasi' },
+                      { value: 'true', label: 'Bebas Absen Aplikasi (Tidak Wajib Absen Saat Disetujui)' },
+                    ]}
+                  />
+                )}
+              />
+            </div>
 
             <div className="md:col-span-2">
               <Textarea

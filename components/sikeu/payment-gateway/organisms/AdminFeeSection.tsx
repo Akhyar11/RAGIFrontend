@@ -18,7 +18,7 @@ export const AdminFeeSection: React.FC<AdminFeeSectionProps> = ({
   onChange,
 }) => {
   const isH2h = gatewayName.toLowerCase() === 'bsn_h2h';
-  const feeValue = isH2h && (config.va_fee === undefined || config.va_fee === 0)
+  const feeValue = isH2h && (config.va_fee === undefined || config.va_fee === null)
     ? 1500
     : Number(config.va_fee ?? 0);
   const vatValue = Number(config.vat_percent ?? (isH2h ? 0 : 11));

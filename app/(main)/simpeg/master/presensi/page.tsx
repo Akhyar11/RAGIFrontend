@@ -30,6 +30,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { Badge } from '@/components/ui/Badge';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -61,6 +62,7 @@ const officeFormSchema = z.object({
   longitude: z.number().min(-180, 'Longitude minimal -180').max(180, 'Longitude maksimal 180'),
   radius_meters: z.number().int().optional(),
   is_active: z.boolean(),
+  is_allow_all: z.boolean(),
 });
 type OfficeFormValues = z.infer<typeof officeFormSchema>;
 
@@ -131,6 +133,7 @@ export default function MasterPresensiPage() {
   const [searchOffice, setSearchOffice] = useState('');
   const [showOfficeModal, setShowOfficeModal] = useState(false);
   const [editingOffice, setEditingOffice] = useState<any | null>(null);
+  const [selectedOfficePegawaiOptions, setSelectedOfficePegawaiOptions] = useState<{ value: number; label: string }[]>([]);
 
   // ── TAB 4: KALENDER LIBUR STATE ───────────────────────────
   const [loadingHolidays, setLoadingHolidays] = useState(false);
@@ -175,8 +178,30 @@ export default function MasterPresensiPage() {
       longitude: 110.8036,
       radius_meters: 50,
       is_active: true,
+      is_allow_all: true,
     },
   });
+
+  const watchOfficeAllowAll = formOffice.watch('is_allow_all');
+
+  const loadPegawaiOptions = useCallback(async (inputValue: string) => {
+    try {
+      const res = await simpegService.getPegawaiList({
+        search: inputValue.trim() || undefined,
+        per_page: 25,
+      });
+      const responseData = (res as any).data ?? res;
+      const items: any[] = Array.isArray(responseData)
+        ? responseData
+        : responseData?.items || responseData?.data || [];
+      return items.map((p: any) => ({
+        value: Number(p.id),
+        label: `${p.nama_lengkap}${p.nip ? ` — ${p.nip}` : ''}`,
+      }));
+    } catch {
+      return [];
+    }
+  }, []);
 
   const formHoliday = useForm<HolidayFormValues>({
     resolver: zodResolver(holidayFormSchema),
@@ -451,6 +476,7 @@ export default function MasterPresensiPage() {
 
   const handleOpenCreateOffice = () => {
     setEditingOffice(null);
+    setSelectedOfficePegawaiOptions([]);
     formOffice.reset({
       name: '',
       address: '',
@@ -458,12 +484,20 @@ export default function MasterPresensiPage() {
       longitude: 110.8036,
       radius_meters: 50,
       is_active: true,
+      is_allow_all: true,
     });
     setShowOfficeModal(true);
   };
 
   const handleOpenEditOffice = (office: any) => {
     setEditingOffice(office);
+    const initialAllowed = Array.isArray(office.additional_employees)
+      ? office.additional_employees.map((p: any) => ({
+          value: Number(p.id),
+          label: `${p.nama_lengkap}${p.nip ? ` — ${p.nip}` : ''}`,
+        }))
+      : [];
+    setSelectedOfficePegawaiOptions(initialAllowed);
     formOffice.reset({
       name: office.name,
       address: office.address || '',
@@ -471,16 +505,21 @@ export default function MasterPresensiPage() {
       longitude: office.longitude,
       radius_meters: office.radius_meters ?? 50,
       is_active: office.is_active,
+      is_allow_all: office.is_allow_all !== false,
     });
     setShowOfficeModal(true);
   };
 
   const onSubmitOffice = async (values: OfficeFormValues) => {
     try {
-      const payload = {
+      const payload: Record<string, any> = {
         ...values,
         radius_meters: values.radius_meters ?? 50,
+        is_allow_all: Boolean(values.is_allow_all),
       };
+      if (!values.is_allow_all) {
+        payload.allowed_pegawai_ids = selectedOfficePegawaiOptions.map((opt) => Number(opt.value));
+      }
       if (editingOffice) {
         await simpegService.updateOfficeLocation(editingOffice.id, payload);
         toast.success('Lokasi kantor berhasil diperbarui');
@@ -749,6 +788,25 @@ export default function MasterPresensiPage() {
           {row.latitude}, {row.longitude}
         </span>
       ),
+    },
+    {
+      key: 'access_scope',
+      label: 'Akses Pengguna',
+      render: (row) => {
+        const allowAll = row.is_allow_all !== false;
+        if (allowAll) {
+          return <Badge variant="green">Semua Pengguna</Badge>;
+        }
+        const assignedCount = Number(row.additional_employees_count ?? row.additional_employees?.length ?? 0);
+        const primaryCount = Number(row.employees_count ?? 0);
+        const totalHint = primaryCount > 0 ? `${assignedCount} khusus + ${primaryCount} utama` : `${assignedCount} pengguna`;
+        return (
+          <div className="flex flex-col items-start gap-0.5">
+            <Badge variant="amber">Terbatas</Badge>
+            <span className="text-2xs text-slate-500">{totalHint}</span>
+          </div>
+        );
+      },
     },
     {
       key: 'is_active',
@@ -1558,6 +1616,39 @@ export default function MasterPresensiPage() {
               />
             )}
           />
+
+          <Controller
+            control={formOffice.control}
+            name="is_allow_all"
+            render={({ field }) => (
+              <ToggleSwitch
+                checked={!!field.value}
+                onChange={field.onChange}
+                label="Izinkan Semua Pengguna (Allow for All)"
+                description={
+                  field.value
+                    ? 'Semua pengguna/pegawai aktif dapat melakukan presensi di lokasi ini.'
+                    : 'Hanya pengguna/pegawai yang dipilih di bawah (atau lokasi utamanya di sini) yang dapat presensi di lokasi ini.'
+                }
+              />
+            )}
+          />
+
+          {!watchOfficeAllowAll && (
+            <div className="pt-1">
+              <AsyncSelect
+                label="Pengguna / Pegawai yang Diizinkan"
+                isMulti
+                placeholder="Cari nama atau NIP pegawai..."
+                loadOptions={loadPegawaiOptions}
+                value={selectedOfficePegawaiOptions}
+                onChange={(vals: any) => {
+                  setSelectedOfficePegawaiOptions(Array.isArray(vals) ? vals : []);
+                }}
+                hint="Kosongkan jika belum ada pengguna yang diizinkan (hanya pegawai dengan lokasi utama di sini yang bisa absen)."
+              />
+            </div>
+          )}
         </form>
       </Modal>
 

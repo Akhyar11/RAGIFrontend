@@ -154,12 +154,14 @@ export default function AdminAuditLogsPage() {
       key: 'username',
       label: 'Pengguna',
       render: (row) => {
-        const displayName = row.user?.name || row.user?.username || row.username || 'System';
+        // Percobaan tanpa akun (mis. reset password) memakai email yang diketik sebagai label.
+        const attemptedEmail = !row.user && typeof row.new_values?.email === 'string' ? row.new_values.email : '';
+        const displayName = row.user?.name || row.user?.username || row.username || attemptedEmail || 'System';
         return (
           <div>
             <div className="font-bold text-slate-900 text-xs">{displayName}</div>
             <div className="text-2xs text-slate-400">
-              {row.user?.email || (row.user_id ? `ID #${row.user_id}` : '-')}
+              {row.user?.email || (row.user_id ? `ID #${row.user_id}` : attemptedEmail ? 'Email tidak terdaftar' : '-')}
             </div>
           </div>
         );

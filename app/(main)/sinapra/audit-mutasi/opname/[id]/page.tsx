@@ -27,7 +27,7 @@ import {
 import toast from 'react-hot-toast';
 
 const itemEditSchema = z.object({
-  status_keberadaan: z.enum(['sesuai', 'tidak_ditemukan', 'rusak', 'tertukar'], {
+  status_keberadaan: z.enum(['sesuai', 'tidak_ditemukan', 'rusak', 'berlebih'], {
     message: 'Status keberadaan barang wajib dipilih',
   }),
   kondisi_fisik: z.enum(['baik', 'rusak_ringan', 'rusak_berat'], {
@@ -249,7 +249,7 @@ export default function StockOpnameDetailPage() {
                     label="Status Keberadaan Barang *"
                     options={keberadaanOptions}
                     value={watchItemEdit('status_keberadaan')}
-                    onChange={(e) => setItemEditValue('status_keberadaan', e.target.value as any, { shouldValidate: true })}
+                    onChange={(val) => setItemEditValue('status_keberadaan', val as any, { shouldValidate: true })}
                     error={itemErrors.status_keberadaan?.message}
                   />
 
@@ -257,7 +257,7 @@ export default function StockOpnameDetailPage() {
                     label="Kondisi Fisik Barang *"
                     options={kondisiOptions}
                     value={watchItemEdit('kondisi_fisik')}
-                    onChange={(e) => setItemEditValue('kondisi_fisik', e.target.value as any, { shouldValidate: true })}
+                    onChange={(val) => setItemEditValue('kondisi_fisik', val as any, { shouldValidate: true })}
                     error={itemErrors.kondisi_fisik?.message}
                   />
                 </div>

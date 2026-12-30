@@ -354,7 +354,7 @@ export default function PengadaanPage() {
               { value: 'diajukan', label: 'Diajukan' },
               { value: 'disetujui', label: 'Disetujui' },
               { value: 'ditolak', label: 'Ditolak' },
-              { value: 'proses_beli', label: 'Proses Pembelian' },
+              { value: 'proses_pengadaan', label: 'Proses Pembelian / Pengadaan' },
               { value: 'selesai', label: 'Selesai' },
             ]}
           />
@@ -429,7 +429,9 @@ export default function PengadaanPage() {
                           </td>
                           <td className="p-2.5 text-center font-bold">{item.jumlah} {item.satuan}</td>
                           <td className="p-2.5 text-right font-mono">{formatCurrency(item.harga_satuan_estimasi)}</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-slate-900">{formatCurrency(item.subtotal_estimasi)}</td>
+                          <td className="p-2.5 text-right font-mono font-bold text-slate-900">
+                            {formatCurrency(item.total_estimasi ?? item.subtotal_estimasi ?? 0)}
+                          </td>
                         </tr>
                       ))
                     ) : (
@@ -507,7 +509,7 @@ export default function PengadaanPage() {
             options={[
               { value: 'disetujui', label: 'Setujui Pengadaan' },
               { value: 'ditolak', label: 'Tolak Pengadaan' },
-              { value: 'proses_beli', label: 'Proses Pembelian' },
+              { value: 'proses_pengadaan', label: 'Proses Pembelian / Pengadaan' },
               { value: 'selesai', label: 'Selesai / Barang Diterima' },
             ]}
           />

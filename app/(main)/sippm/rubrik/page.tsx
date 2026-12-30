@@ -169,7 +169,8 @@ export default function MasterRubrikPage() {
   };
 
   const onSubmit = async (data: RubrikFormValues) => {
-    if (!canCreate) {
+    const isAllowed = editingItem ? canUpdate : canCreate;
+    if (!isAllowed) {
       toast.error('Akses Ditolak: Anda tidak memiliki permission mengelola rubrik.');
       return;
     }

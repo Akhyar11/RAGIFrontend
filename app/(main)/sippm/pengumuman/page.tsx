@@ -229,7 +229,7 @@ export default function PengumumanHibahPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, limit, search, filterStatus, filterTahun, filterOrderBy, filterOrderDir]);
+  }, [canRead, page, limit, search, filterStatus, filterTahun, filterPeriodeId, filterOrderBy, filterOrderDir]);
 
   useEffect(() => {
     fetchLolosProposals();

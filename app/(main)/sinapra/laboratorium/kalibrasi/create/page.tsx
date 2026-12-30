@@ -70,7 +70,7 @@ export default function CreateKalibrasiPage() {
       const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
       return items.map((a: any) => ({
         value: String(a.id),
-        label: `${a.nama} [${a.kode}] - ${a.ruangan?.nama || 'Ruang Lab'}`,
+        label: `${a.nama} [${a.kode_aset ?? a.kode ?? '-'}] - ${a.ruangan?.nama || 'Ruang Lab'}`,
       }));
     } catch {
       return [];

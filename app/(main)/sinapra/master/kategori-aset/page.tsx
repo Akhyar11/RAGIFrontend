@@ -35,7 +35,7 @@ import type { PaginationMeta } from '@/types/api.types';
 const kategoriAsetSchema = z.object({
   kode: z.string().trim().min(1, 'Kode kategori wajib diisi').max(50, 'Kode maksimal 50 karakter'),
   nama: z.string().trim().min(1, 'Nama kategori wajib diisi').max(100, 'Nama maksimal 100 karakter'),
-  parent_id: z.number().nullable().optional(),
+  induk_id: z.number().nullable().optional(),
   masa_manfaat_tahun: z.number().min(1, 'Masa manfaat minimal 1 tahun').max(100, 'Masa manfaat maksimal 100 tahun'),
   tarif_penyusutan_persen: z.number().min(0, 'Tarif penyusutan tidak boleh negatif').max(100, 'Tarif penyusutan maksimal 100%'),
 });
@@ -80,7 +80,7 @@ export default function MasterKategoriAsetPage() {
     defaultValues: {
       kode: '',
       nama: '',
-      parent_id: null,
+      induk_id: null,
       masa_manfaat_tahun: 4,
       tarif_penyusutan_persen: 25.0,
     },
@@ -95,7 +95,7 @@ export default function MasterKategoriAsetPage() {
         per_page: limit,
         limit,
         search: activeSearch,
-        parent_id: parentFilter ? Number(parentFilter.value) : undefined,
+        induk_id: parentFilter ? Number(parentFilter.value) : undefined,
         masa_manfaat_tahun: masaManfaatFilter ? Number(masaManfaatFilter) : undefined,
         tarif_penyusutan_persen: tarifFilter ? Number(tarifFilter) : undefined,
         sort_by: sortBy,
@@ -146,7 +146,7 @@ export default function MasterKategoriAsetPage() {
     reset({
       kode: '',
       nama: '',
-      parent_id: null,
+      induk_id: null,
       masa_manfaat_tahun: 4,
       tarif_penyusutan_persen: 25.0,
     });
@@ -155,10 +155,11 @@ export default function MasterKategoriAsetPage() {
 
   const handleOpenEdit = (item: KategoriAset) => {
     setEditingItem(item);
-    if (item.parent) {
+    const parentObj = item.induk ?? item.parent ?? null;
+    if (parentObj) {
       setSelectedParent({
-        value: String(item.parent.id),
-        label: `${item.parent.kode} - ${item.parent.nama}`,
+        value: String(parentObj.id),
+        label: `${parentObj.kode} - ${parentObj.nama}`,
       });
     } else {
       setSelectedParent(null);
@@ -166,7 +167,7 @@ export default function MasterKategoriAsetPage() {
     reset({
       kode: item.kode,
       nama: item.nama,
-      parent_id: item.parent_id || null,
+      induk_id: item.induk_id ?? item.parent_id ?? null,
       masa_manfaat_tahun: item.masa_manfaat_tahun || 4,
       tarif_penyusutan_persen: Number(item.tarif_penyusutan_persen || 25),
     });
@@ -178,7 +179,7 @@ export default function MasterKategoriAsetPage() {
       const payload: KategoriAsetFormPayload = {
         kode: values.kode,
         nama: values.nama,
-        parent_id: values.parent_id || null,
+        induk_id: values.induk_id || null,
         masa_manfaat_tahun: values.masa_manfaat_tahun,
         tarif_penyusutan_persen: values.tarif_penyusutan_persen,
       };
@@ -246,17 +247,19 @@ export default function MasterKategoriAsetPage() {
       ),
     },
     {
-      key: 'parent',
+      key: 'induk',
       label: 'KATEGORI INDUK',
-      render: (item) =>
-        item.parent ? (
+      render: (item) => {
+        const parentObj = item.induk ?? item.parent ?? null;
+        return parentObj ? (
           <div className="flex items-center gap-2">
             <Layers size={12} className="text-slate-400 shrink-0" />
-            <span className="text-xs text-slate-700 font-medium">{item.parent.nama}</span>
+            <span className="text-xs text-slate-700 font-medium">{parentObj.nama}</span>
           </div>
         ) : (
           <span className="text-2xs text-slate-400 italic">Kategori Utama (Root)</span>
-        ),
+        );
+      },
     },
     {
       key: 'masa_manfaat_tahun',
@@ -373,8 +376,9 @@ export default function MasterKategoriAsetPage() {
               value={selectedParent}
               onChange={(val: any) => {
                 setSelectedParent(val);
-                setValue('parent_id', val ? Number(val.value) : null, { shouldValidate: true });
+                setValue('induk_id', val ? Number(val.value) : null, { shouldValidate: true });
               }}
+              isClearable
             />
             <p className="text-2xs text-slate-400">
               Kosongkan jika kategori ini merupakan kategori utama (root).

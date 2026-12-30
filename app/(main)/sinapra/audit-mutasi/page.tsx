@@ -1540,7 +1540,7 @@ export default function AuditMutasiPage() {
             label="Keputusan Serah Terima *"
             options={decisionMutasiOptions}
             value={watchApproveMutasi('is_approved')}
-            onChange={(e) => setApproveMutasiValue('is_approved', e.target.value as any, { shouldValidate: true })}
+            onChange={(val) => setApproveMutasiValue('is_approved', val as any, { shouldValidate: true })}
             error={approveMutasiErrors.is_approved?.message}
           />
 
@@ -1595,7 +1595,7 @@ export default function AuditMutasiPage() {
             label="Keputusan Penghapusan Buku *"
             options={decisionDisposalOptions}
             value={watchApproveDisposal('is_approved')}
-            onChange={(e) => setApproveDisposalValue('is_approved', e.target.value as any, { shouldValidate: true })}
+            onChange={(val) => setApproveDisposalValue('is_approved', val as any, { shouldValidate: true })}
             error={approveDisposalErrors.is_approved?.message}
           />
 

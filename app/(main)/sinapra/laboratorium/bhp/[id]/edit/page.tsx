@@ -97,9 +97,8 @@ export default function EditBhpPage() {
     const fetchBhpDetail = async () => {
       try {
         setIsLoadingData(true);
-        const res: any = await sinapraService.getLabBhpList({ per_page: 100 });
-        const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
-        const target = items.find((item: any) => item.id === bhpId);
+        const res: any = await sinapraService.getLabBhpDetail(bhpId);
+        const target = res?.data;
         if (target) {
           reset({
             ruangan_id: String(target.ruangan_id),

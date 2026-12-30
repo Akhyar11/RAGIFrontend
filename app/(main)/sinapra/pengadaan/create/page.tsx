@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { AsyncSelect } from '@/components/ui/AsyncSelect';
 import { formatCurrency } from '@/lib/utils';
 import { sinapraService } from '@/services/sinapra.service';
+import { simpegService } from '@/services/simpeg.service';
 import { referensiService } from '@/services/referensi.service';
 import type {
   PengajuanPengadaanFormPayload,
@@ -23,6 +24,8 @@ export default function CreatePengadaanPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [satuanOptions, setSatuanOptions] = useState<{ value: string; label: string }[]>([]);
+  const [selectedUnitKerja, setSelectedUnitKerja] = useState<{ value: string; label: string } | null>(null);
+  const [selectedKategoriMap, setSelectedKategoriMap] = useState<Record<number, { value: string; label: string } | null>>({});
 
   useEffect(() => {
     const fetchReferences = async () => {
@@ -51,6 +54,25 @@ export default function CreatePengadaanPage() {
       },
     ],
   });
+
+  const loadUnitKerjaOptions = async (inputValue: string) => {
+    try {
+      const res: any = await simpegService.getUnitKerjaList({
+        search: inputValue || undefined,
+        is_active: true,
+      });
+      const list = Array.isArray(res?.data) ? res.data : res?.data?.items || res || [];
+      if (Array.isArray(list)) {
+        return list.map((u: any) => ({
+          value: String(u.id),
+          label: `${u.kode ? `[${u.kode}] ` : ''}${u.nama}`,
+        }));
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  };
 
   const loadKategoriOptions = async (inputValue: string) => {
     try {
@@ -93,6 +115,15 @@ export default function CreatePengadaanPage() {
     const updated = [...formData.details];
     updated.splice(index, 1);
     setFormData({ ...formData, details: updated });
+
+    const nextMap: Record<number, { value: string; label: string } | null> = {};
+    updated.forEach((_, newIdx) => {
+      const oldIdx = newIdx >= index ? newIdx + 1 : newIdx;
+      if (selectedKategoriMap[oldIdx]) {
+        nextMap[newIdx] = selectedKategoriMap[oldIdx];
+      }
+    });
+    setSelectedKategoriMap(nextMap);
   };
 
   const handleItemChange = (index: number, field: keyof DetailPengadaanItemPayload, value: any) => {
@@ -109,6 +140,10 @@ export default function CreatePengadaanPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.unit_kerja_id) {
+      toast.error('Unit Kerja Pengaju wajib dipilih!');
+      return;
+    }
     if (!formData.judul || !formData.alasan_kebutuhan) {
       toast.error('Judul Usulan dan Alasan Kebutuhan wajib diisi!');
       return;
@@ -117,6 +152,10 @@ export default function CreatePengadaanPage() {
     // Check items valid
     for (let i = 0; i < formData.details.length; i++) {
       const item = formData.details[i];
+      if (!item.kategori_aset_id) {
+        toast.error(`Baris item #${i + 1}: Kategori Aset wajib dipilih!`);
+        return;
+      }
       if (!item.nama_barang || !item.jumlah || !item.harga_satuan_estimasi) {
         toast.error(`Baris item #${i + 1}: Nama barang, jumlah, dan harga satuan wajib diisi!`);
         return;
@@ -163,6 +202,22 @@ export default function CreatePengadaanPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AsyncSelect
+                label="Unit Kerja Pengaju"
+                required
+                placeholder="Pilih unit kerja / prodi / biro..."
+                isClearable
+                value={selectedUnitKerja}
+                onChange={(sel: any) => {
+                  setSelectedUnitKerja(sel);
+                  setFormData({
+                    ...formData,
+                    unit_kerja_id: sel ? parseInt(sel.value, 10) : null,
+                  });
+                }}
+                loadOptions={loadUnitKerjaOptions}
+              />
+
               <Input
                 label="Judul Usulan Pengadaan"
                 required
@@ -171,14 +226,16 @@ export default function CreatePengadaanPage() {
                 onChange={(e) => setFormData({ ...formData, judul: e.target.value })}
               />
 
-              <Textarea
-                label="Alasan Kebutuhan Pengadaan"
-                required
-                rows={2}
-                placeholder="Jelaskan mendesaknya kebutuhan pengadaan barang ini..."
-                value={formData.alasan_kebutuhan}
-                onChange={(e) => setFormData({ ...formData, alasan_kebutuhan: e.target.value })}
-              />
+              <div className="md:col-span-2">
+                <Textarea
+                  label="Alasan Kebutuhan Pengadaan"
+                  required
+                  rows={2}
+                  placeholder="Jelaskan mendesaknya kebutuhan pengadaan barang ini..."
+                  value={formData.alasan_kebutuhan}
+                  onChange={(e) => setFormData({ ...formData, alasan_kebutuhan: e.target.value })}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -231,10 +288,19 @@ export default function CreatePengadaanPage() {
                       />
 
                       <AsyncSelect
-                        label="Kategori Aset (Opsional)"
-                        placeholder="Pilih kategori..."
-                        value={item.kategori_aset_id ? { value: item.kategori_aset_id.toString(), label: `Kategori ID: ${item.kategori_aset_id}` } : null}
-                        onChange={(sel: any) => handleItemChange(idx, 'kategori_aset_id', sel ? parseInt(sel.value) : null)}
+                        label="Kategori Aset"
+                        required
+                        placeholder="Pilih kategori aset..."
+                        value={
+                          selectedKategoriMap[idx] ??
+                          (item.kategori_aset_id
+                            ? { value: item.kategori_aset_id.toString(), label: `Kategori #${item.kategori_aset_id}` }
+                            : null)
+                        }
+                        onChange={(sel: any) => {
+                          setSelectedKategoriMap((prev) => ({ ...prev, [idx]: sel }));
+                          handleItemChange(idx, 'kategori_aset_id', sel ? parseInt(sel.value, 10) : null);
+                        }}
                         loadOptions={loadKategoriOptions}
                       />
                     </div>

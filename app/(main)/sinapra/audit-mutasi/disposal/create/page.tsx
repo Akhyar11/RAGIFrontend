@@ -156,7 +156,7 @@ export default function CreateDisposalPage() {
               label="Metode Pemutihan / Penghapusan *"
               options={metodeOptions}
               value={watch('metode_disposal')}
-              onChange={(e) => setValue('metode_disposal', e.target.value as any, { shouldValidate: true })}
+              onChange={(val) => setValue('metode_disposal', val as any, { shouldValidate: true })}
               error={errors.metode_disposal?.message}
             />
 

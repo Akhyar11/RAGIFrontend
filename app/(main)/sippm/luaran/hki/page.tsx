@@ -127,6 +127,7 @@ export default function HkiRegistryPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSisterModalOpen, setIsSisterModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [createDosenOption, setCreateDosenOption] = useState<{ value: string; label: string } | null>(null);
 
   const {
     register,
@@ -317,9 +318,16 @@ export default function HkiRegistryPage() {
   };
 
   const onSubmit = async (data: HkiFormValues) => {
+    const resolvedPegawaiId = createDosenOption ? Number(createDosenOption.value) : ownPegawaiId;
+    if (!resolvedPegawaiId) {
+      toast.error('Silakan pilih Dosen / Pengusul pemilik HKI terlebih dahulu.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await sippmService.storeHki({
+        pegawai_id: resolvedPegawaiId,
         judul_hki: data.judul_hki,
         judul: data.judul_hki,
         kategori_hki: data.kategori_hki,
@@ -332,6 +340,7 @@ export default function HkiRegistryPage() {
       } as any);
       toast.success('HKI / Buku baru berhasil didaftarkan!');
       setIsModalOpen(false);
+      setCreateDosenOption(null);
       reset();
       fetchHki();
     } catch (err: any) {
@@ -807,6 +816,22 @@ export default function HkiRegistryPage() {
         size="lg"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {(canSyncAllSister || !ownPegawaiId) && (
+            <AsyncSelect
+              label="Dosen / Pengusul (Pegawai)"
+              required={!ownPegawaiId}
+              placeholder={
+                ownPegawaiId
+                  ? 'Kosongkan untuk pakai akun Anda, atau cari dosen...'
+                  : 'Cari nama dosen atau NIDN...'
+              }
+              isClearable
+              loadOptions={loadDosenOptions}
+              value={createDosenOption}
+              onChange={(opt: any) => setCreateDosenOption(opt)}
+            />
+          )}
+
           <Input
             label="Judul HKI / Ciptaan / Buku"
             required

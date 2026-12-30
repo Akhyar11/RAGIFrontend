@@ -679,6 +679,7 @@ export const sikeuService = {
 
   directReconcilePaymentMatch: async (payload: {
     mahasiswa_id: number;
+    is_calon?: boolean;
     tagihan_id: number;
     pembayaran_ids: number[];
     catatan_keputusan?: string;

@@ -74,6 +74,7 @@ export default function KoreksiPencocokanPage() {
     try {
       await sikeuService.directReconcilePaymentMatch({
         mahasiswa_id: selectedStudent.id,
+        is_calon: Boolean(selectedStudent.is_calon_mahasiswa),
         tagihan_id: Number(directTagihanId),
         pembayaran_ids: directPembayaranIds,
         catatan_keputusan: directNote.trim() || undefined,

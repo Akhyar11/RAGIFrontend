@@ -186,11 +186,19 @@ export default function IzinKerjaDetailPage() {
 
               <div>
                 <p className="text-xs font-medium text-slate-400">Jenis Izin</p>
-                <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-white">
-                  {data.jenis_izin?.nama}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-white">
+                    {data.jenis_izin?.nama}
+                  </p>
+                  {data.jenis_izin?.is_exempt_app_attendance && (
+                    <Badge variant="info" className="text-2xs">
+                      Bebas Absen Aplikasi
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-xs text-slate-500">
                   Tipe: {data.jenis_izin?.tipe_potongan === 'potong_jam' ? 'Potong Jam' : 'Tidak Ada Potongan'}
+                  {data.jenis_izin?.is_exempt_app_attendance ? ' • Tidak mewajibkan absen aplikasi saat disetujui' : ''}
                 </p>
               </div>
 

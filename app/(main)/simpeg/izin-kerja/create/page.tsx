@@ -63,6 +63,7 @@ export default function CreateIzinKerjaPage() {
     handleSubmit,
     control,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<IzinKerjaFormValues>({
     resolver: zodResolver(izinKerjaFormSchema),
@@ -136,10 +137,15 @@ export default function CreateIzinKerjaPage() {
     }
   }, []);
 
+  const selectedJenisIzinId = watch('master_jenis_izin_id');
+  const selectedJenisIzin = masters?.jenis_izin.find(
+    (item) => item.id.toString() === selectedJenisIzinId
+  );
+
   const jenisIzinOptions =
     masters?.jenis_izin.map((item) => ({
       value: item.id.toString(),
-      label: item.nama,
+      label: item.is_exempt_app_attendance ? `${item.nama} (Bebas Absen Aplikasi)` : item.nama,
     })) || [];
 
   // Form Submit
@@ -264,6 +270,11 @@ export default function CreateIzinKerjaPage() {
                 <p className="mt-1 text-xs text-rose-500">
                   {errors.master_jenis_izin_id.message}
                 </p>
+              )}
+              {selectedJenisIzin?.is_exempt_app_attendance && (
+                <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-200">
+                  Jenis izin ini membebaskan pegawai dari kewajiban absen masuk/pulang melalui aplikasi apabila pengajuan telah disetujui.
+                </div>
               )}
             </div>
 

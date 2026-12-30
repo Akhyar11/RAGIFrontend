@@ -250,19 +250,23 @@ export interface CheckKetersediaanResponse {
 // ------------------------------------------------------------
 export interface KategoriAset {
   id: number;
-  parent_id?: number;
+  induk_id?: number | null;
+  parent_id?: number | null;
   kode: string;
   nama: string;
   deskripsi?: string;
   masa_manfaat_tahun?: number;
   tarif_penyusutan_persen?: number;
+  sub_kategori?: KategoriAset[];
   children?: KategoriAset[];
-  parent?: KategoriAset;
+  induk?: KategoriAset | null;
+  parent?: KategoriAset | null;
   created_at?: string;
   updated_at?: string;
 }
 
 export interface KategoriAsetFormPayload {
+  induk_id?: number | null;
   parent_id?: number | null;
   kode: string;
   nama: string;
@@ -697,7 +701,8 @@ export interface DetailPengadaan {
   jumlah: number;
   satuan: string;
   harga_satuan_estimasi: number;
-  subtotal_estimasi: number;
+  total_estimasi?: number;
+  subtotal_estimasi?: number;
   kategori?: KategoriAset;
   created_at?: string;
   updated_at?: string;
@@ -745,7 +750,7 @@ export interface PengajuanPengadaanFormPayload {
 }
 
 export interface UpdateStatusPengadaanPayload {
-  status: 'disetujui' | 'ditolak' | 'proses_beli' | 'selesai';
+  status: 'disetujui' | 'ditolak' | 'proses_pengadaan' | 'selesai';
   catatan?: string;
 }
 
@@ -755,6 +760,7 @@ export interface UpdateStatusPengadaanPayload {
 export interface SinapraFilterParams extends PaginationParams {
   limit?: number;
   sort_order?: 'asc' | 'desc';
+  induk_id?: number;
   parent_id?: number;
   masa_manfaat_tahun?: number;
   tarif_penyusutan_persen?: number;
@@ -955,7 +961,7 @@ export interface StockOpnameItem {
   id: number;
   stock_opname_id: number;
   aset_id: number;
-  status_keberadaan: 'sesuai' | 'tidak_ditemukan' | 'rusak' | 'tertukar';
+  status_keberadaan: 'sesuai' | 'tidak_ditemukan' | 'rusak' | 'berlebih';
   kondisi_fisik: 'baik' | 'rusak_ringan' | 'rusak_berat';
   catatan?: string;
   aset?: Aset;
@@ -986,7 +992,7 @@ export interface StockOpnameFormPayload {
 }
 
 export interface StockOpnameItemUpdatePayload {
-  status_keberadaan?: 'sesuai' | 'tidak_ditemukan' | 'rusak' | 'tertukar';
+  status_keberadaan?: 'sesuai' | 'tidak_ditemukan' | 'rusak' | 'berlebih';
   kondisi_fisik?: 'baik' | 'rusak_ringan' | 'rusak_berat';
   catatan?: string;
 }

@@ -203,7 +203,7 @@ export default function AsetPage() {
   const [selectedParentKategoriObj, setSelectedParentKategoriObj] = useState<{ value: string; label: string } | null>(null);
 
   const [kategoriForm, setKategoriForm] = useState<KategoriAsetFormPayload>({
-    parent_id: null,
+    induk_id: null,
     kode: '',
     nama: '',
     deskripsi: '',
@@ -332,7 +332,7 @@ export default function AsetPage() {
     setEditingKategori(null);
     setSelectedParentKategoriObj(null);
     setKategoriForm({
-      parent_id: null,
+      induk_id: null,
       kode: '',
       nama: '',
       deskripsi: '',
@@ -343,13 +343,14 @@ export default function AsetPage() {
 
   const handleOpenEditKategori = (k: KategoriAset) => {
     setEditingKategori(k);
-    if (k.parent) {
-      setSelectedParentKategoriObj({ value: k.parent.id.toString(), label: `${k.parent.kode} - ${k.parent.nama}` });
+    const parentObj = k.induk ?? k.parent ?? null;
+    if (parentObj) {
+      setSelectedParentKategoriObj({ value: parentObj.id.toString(), label: `${parentObj.kode} - ${parentObj.nama}` });
     } else {
       setSelectedParentKategoriObj(null);
     }
     setKategoriForm({
-      parent_id: k.parent_id || null,
+      induk_id: k.induk_id ?? k.parent_id ?? null,
       kode: k.kode,
       nama: k.nama,
       deskripsi: k.deskripsi || '',

@@ -11,6 +11,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, ColumnDef } from '@/components/ui/DataTable';
@@ -27,6 +28,7 @@ const skemaSchema = z.object({
   jenis_kegiatan: z.enum(['penelitian', 'pengabdian'] as const),
   sumber_dana: z.enum(['internal', 'dikti_bima', 'mitra_industri', 'mandiri'] as const),
   maksimal_dana: z.number().min(1000000, 'Dana minimal Rp 1.000.000'),
+  is_active: z.boolean(),
 });
 
 type SkemaFormValues = z.infer<typeof skemaSchema>;
@@ -73,6 +75,7 @@ export default function MasterSkemaPage() {
       jenis_kegiatan: 'penelitian',
       sumber_dana: 'internal',
       maksimal_dana: 25000000,
+      is_active: true,
     },
   });
 
@@ -126,6 +129,7 @@ export default function MasterSkemaPage() {
       jenis_kegiatan: 'penelitian',
       sumber_dana: 'internal',
       maksimal_dana: 25000000,
+      is_active: true,
     });
     setIsModalOpen(true);
   };
@@ -138,6 +142,7 @@ export default function MasterSkemaPage() {
       jenis_kegiatan: (item.tipe || item.jenis_kegiatan || 'penelitian') as any,
       sumber_dana: ((item.sumber_dana || 'internal') as any),
       maksimal_dana: Number(item.maksimal_anggaran || item.maksimal_dana || 25000000),
+      is_active: item.is_active !== false,
     });
     setIsModalOpen(true);
   };
@@ -165,7 +170,8 @@ export default function MasterSkemaPage() {
   };
 
   const onSubmit = async (data: SkemaFormValues) => {
-    if (!canCreate) {
+    const isAllowed = editingItem ? canUpdate : canCreate;
+    if (!isAllowed) {
       toast.error('Akses Ditolak: Anda tidak memiliki permission mengelola skema.');
       return;
     }
@@ -529,6 +535,14 @@ export default function MasterSkemaPage() {
                 { value: 'mandiri', label: 'Mandiri' },
               ]}
               error={errors.sumber_dana?.message}
+            />
+          </div>
+
+          <div className="pt-1">
+            <Checkbox
+              label="Skema Aktif (dapat dipilih saat pengajuan hibah)"
+              checked={watch('is_active')}
+              onChange={(e) => setValue('is_active', e.target.checked)}
             />
           </div>
         </form>

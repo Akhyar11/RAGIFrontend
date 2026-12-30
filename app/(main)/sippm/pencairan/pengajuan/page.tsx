@@ -139,6 +139,25 @@ function PengajuanPencairanContent() {
     };
   }, [canCreateBundle, filterParams]);
 
+  const bundleSummary = useMemo(() => {
+    const groups = new Map<number, { periodeLabel: string; count: number; total: number }>();
+    rows.forEach((r) => {
+      const curr = groups.get(r.periode_id) || { periodeLabel: r.periode_label, count: 0, total: 0 };
+      curr.count += 1;
+      curr.total += Number(r.nominal) || 0;
+      groups.set(r.periode_id, curr);
+    });
+    return Array.from(groups.entries()).map(([periodeId, info]) => ({
+      periodeId,
+      ...info,
+    }));
+  }, [rows]);
+
+  const grandTotal = useMemo(
+    () => rows.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0),
+    [rows]
+  );
+
   if (!canCreateBundle) {
     return (
       <div className="animate-fade-in space-y-6 w-full">
@@ -199,25 +218,6 @@ function PengajuanPencairanContent() {
   const handleRemoveRow = (kontrakId: number) => {
     setRows((prev) => prev.filter((row) => row.kontrak.id !== kontrakId));
   };
-
-  const bundleSummary = useMemo(() => {
-    const groups = new Map<number, { periodeLabel: string; count: number; total: number }>();
-    rows.forEach((r) => {
-      const curr = groups.get(r.periode_id) || { periodeLabel: r.periode_label, count: 0, total: 0 };
-      curr.count += 1;
-      curr.total += Number(r.nominal) || 0;
-      groups.set(r.periode_id, curr);
-    });
-    return Array.from(groups.entries()).map(([periodeId, info]) => ({
-      periodeId,
-      ...info,
-    }));
-  }, [rows]);
-
-  const grandTotal = useMemo(
-    () => rows.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0),
-    [rows]
-  );
 
   const handleSubmitBundle = async () => {
     if (rows.length === 0) {

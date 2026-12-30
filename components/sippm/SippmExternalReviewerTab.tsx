@@ -442,7 +442,7 @@ export function SippmExternalReviewerTab({
 
       {/* MODAL CREATE / EDIT EXTERNAL REVIEWER */}
       <Modal
-        isOpen={modalOpen && canCreate}
+        isOpen={modalOpen && (editingItem ? canUpdate : canCreate)}
         onClose={closeModal}
         title={editingItem ? 'Edit Akun Reviewer Eksternal' : 'Tambah Akun Reviewer Eksternal'}
         size="md"
